@@ -16,3 +16,6 @@ Tests/driver-coverage.actual
 Tests/coverage-actual/
 .gate-runs/*.log
 !.gate-runs/.gitkeep
+
+# reference checkouts of other repos (not build inputs)
+/deps/
