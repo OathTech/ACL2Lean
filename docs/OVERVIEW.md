@@ -212,7 +212,7 @@ capstone is still future work.
 ## Getting started
 
 **Prerequisites.** [Lake + the pinned Lean toolchain](../lean-toolchain)
-(currently `leanprover/lean4:v4.28.0`, installed automatically by
+(the version in that file; installed automatically by
 [`elan`](https://github.com/leanprover/elan)),
 [`just`](https://github.com/casey/just) for the convenience recipes, and a
 Common Lisp (SBCL is what the build uses) to build the instrumented ACL2.

@@ -1,0 +1,82 @@
+# Decisions
+
+The record of rulings that shape how this project is worked on. One line per
+decision: the date it was made, who made it ([USER] = Mike Dodds, [AGENT] = the
+coding agent), and what was decided. `CLAUDE.md` states the rules that result;
+this file says when and by whom they were set. Add a line when a decision is
+made; do not rewrite old lines (supersede them with a new one).
+
+Rationale and incident history for the older entries are in the dated plans,
+notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
+2026-12-09 trim (`git log -- CLAUDE.md`).
+
+## 2026-12
+
+- 2026-12-09 [USER] Trim `CLAUDE.md` to its standing rules; move the decision
+  record here and leave pipeline description to `docs/OVERVIEW.md`.
+- 2026-12-09 [USER] Keep the allowance for `sorry` / registered `sorryAx` debt
+  in work in progress: a whole proof cannot be expected to land in one step.
+  The zero-debt requirement for anything claimed done is unchanged.
+- 2026-12-09 [USER] Drop the "small increments, surface them, don't run long"
+  rule: agents manage their own increments.
+- 2026-12-09 [USER] Drop the "write the skeleton first, one `sorry` per tree
+  node" rule.
+- 2026-12-09 [USER] Drop the requirement to get sign-off on an audit plan before
+  launching any audit subagent.
+- 2026-12-09 [USER] Merge sign-off applies to merges into `main` only, and not
+  to docs-only merges. (Pushes still need approval each time, per the global
+  instructions.)
+- 2026-12-09 [AGENT] A docs-only merge to `main` uses the fast gate (static
+  checks) instead of the full claim gate. Proposed with the trim; awaiting the
+  user's confirmation.
+- 2026-12-09 [USER] Keep only a light version of the audit procedure in
+  `CLAUDE.md`; the five-step pattern is retired as too heavy.
+- 2026-12-09 [USER] Remote branch cleanup: delete the 11 branches already
+  contained in `main`, plus `mdd/soundness-experiment` (a subset of the
+  proof-producer archive) and `mdd/boolean-properties` (stale, unused lemmas);
+  keep `mdd/proof-producer` and `archive/demo-2026-08` as tags
+  (`archive/proof-producer`, `archive/demo-2026-08`), never to be landed.
+- 2026-12-09 [USER] Uncommitted NS1-R work left on the previous machine is not
+  being recovered from backup (judged low value; the fork emitter work and the
+  Lean consumers are pushed).
+- 2026-12-09 [USER] The next main task is to investigate proving this project's
+  model of the ACL2 logic sound with respect to the Kestrel Institute model
+  (`acl2-in-lean`); this motivates the bump to Lean v4.35.0.
+
+## Carried over from `CLAUDE.md` (dates as recorded there)
+
+- 2026-06-09 [USER] Decision-procedure leaves are the sole carve-out from
+  "mirror every step": a clause ACL2 closes by a verdict-only procedure is
+  discharged by a kernel-checked Lean decision procedure on the emitted clause.
+- 2026-06-10 [USER] Design invariants L1–L3 (generality plan §7) bind.
+- 2026-06-11 [USER] The carve-out extends to a defun's emitted admission
+  decrease obligations.
+- 2026-07-22 [USER] Authored ACL2 books are allowed when run through real ACL2
+  and the capture pipeline; hand-built artifacts stay banned. The pattern map
+  is the coverage source of truth.
+- 2026-07-28 [USER] Merges to local `main` gate on local `just ci`, not remote
+  CI; remote CI is checked at the next networked push.
+- 2026-08-05 [USER] Every goal needs an early-exit condition the agent can
+  declare; a user goal without one is flagged before work starts.
+- 2026-08-07 [USER] Two-tier gating: full `just claim-gate` at claim points,
+  fast gate for intermediate commits, labelled so the tiers cannot be confused.
+- 2026-08-07 [USER] Module-size norm: new modules under about 1500 lines,
+  enforced by the file-weight ratchet.
+- 2026-08-11 [USER] The two-standard rule: adversarial review for semantics,
+  claims and records; gates and lints are reviewed to the deterrent standard
+  and are not hardened against evasion.
+- 2026-08-12 [USER] "Mirror" means only the product (idiomatic Lean, zero ACL2
+  notions); the ACL2-like restatement layer is "waypoint". Mathlib is excluded
+  from the mirror layer's allowed imports.
+- 2026-08-13 [USER] The win state is zero `sorryAx` anywhere; an ACL2 verdict
+  may gate admissibility but never substitute for proof.
+- 2026-08-13 [USER] Vocabulary practice: own-definitions for waypoint readings
+  and mirrored book functions; mirror-spec names must not collide with
+  core/Std/Batteries/Mathlib names.
+- 2026-08-14 [USER] The four-line canon.
+- 2026-08-19 [USER] Heartbeat and recursion-limit raises are defects; fix by
+  decomposition, no budget tuning in either direction.
+- 2026-08-19 [USER] Wiring `gen-world` into statement derivation is automation
+  convenience, not a trust prerequisite: the user writes the mirror `Prop` and
+  the kernel covers it end to end.
+- 2026-08-19 [USER] `TODO.md` is a backlog, not a journal.

@@ -30,7 +30,8 @@ so at their heads:
 
 Also binding, but outside `docs/`: [`../CLAUDE.md`](../CLAUDE.md) (the working
 rules — fidelity requirements, gating tiers, audit practices) and
-[`../TODO.md`](../TODO.md) (the live backlog).
+[`../TODO.md`](../TODO.md) (the live backlog). [`DECISIONS.md`](DECISIONS.md)
+records when and by whom each standing rule was decided.
 
 ## Dated categories
 

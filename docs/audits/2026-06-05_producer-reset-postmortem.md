@@ -11,7 +11,7 @@ reconstructed proof tree**, it replayed **zero** nodes, and was found to lack th
 entire recursive driver layer. Rather than salvage it, `main` was reset to
 `2f180d1` — the last pre-2026-06-05 commit: the trusted foundation plus an early
 producer skeleton. All the discarded work is archived on
-`origin/mdd/proof-producer` (tip `bfda555`).
+tag `archive/proof-producer` (tip `bfda555`; until 2026-12-09 the branch `origin/mdd/proof-producer`).
 
 ## The single most important thing to internalize
 
@@ -88,7 +88,7 @@ Hand-prove-then-automate is the right method. In order:
    (this discipline WAS respected throughout — no `sorry`/fallbacks were introduced
    in the producer; keep it that way).
 
-## What's on the archive branch `origin/mdd/proof-producer` (tip `bfda555`)
+## What's on the archive tag `archive/proof-producer` (tip `bfda555`)
 
 Mineable for ideas, NOT a base to build on:
 
