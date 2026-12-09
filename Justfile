@@ -1,3 +1,8 @@
+# Script-bodied recipes are written to a temporary file before they run. Keep
+# that file in the project's own scratch directory: the system default
+# (XDG_RUNTIME_DIR or /tmp) is not writable inside a sandbox.
+set tempdir := ".tmp"
+
 # Book manifest: lists all ACL2 files to translate and test
 books := "acl2_samples/books.txt"
 
