@@ -46,8 +46,11 @@ charter or the archive carry the record.
       any proof that reduces string-literal equality, which every `Symbol`
       literal's canonicity proof does. Core-only repro, accepted by `lean`
       and rejected by the replay:
-      `theorem t : ("ACL2" == "A") = false := Eq.refl false`. The bundled
-      nanoda overflows its stack on the same export. Unresolved; (c) `lake check` outside
+      `theorem t : ("ACL2" == "A") = false := Eq.refl false`. The same
+      theorem passes when the WHOLE module is exported, which is what
+      `lake check` does, so only the selected-declaration export is
+      affected. The bundled nanoda overflows its stack on the same export.
+      Unresolved; (c) `lake check` outside
       the sandbox.
 - [ ] **Driver scaling (branch `mdd/driver-scaling`, 2026-12-10, unmerged).**
       Landed on the branch: ground facts are kernel-checked once each as
