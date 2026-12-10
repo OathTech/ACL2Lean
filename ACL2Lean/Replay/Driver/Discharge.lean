@@ -622,12 +622,11 @@ partial def dpSplitAndClose (tac : Lean.TSyntax `tactic) (l : Lean.MVarId)
     return true
 
 /-- The only axioms a DP-leaf proof term may reach: the standard trio.
-    TRIAL (wip/lean-4.35-investigation): v4.35 (#14953) REMOVED
-    `Lean.ofReduceBool`/`Lean.ofReduceNat`, and since 4.29 (#12217)
-    `native_decide` asserts one freshly-named axiom per computation, so a
-    name DENYLIST can no longer name it. The scan is therefore an
-    ALLOWLIST: any axiom outside the trio (which covers `sorryAx` and every
-    per-computation native axiom) is rejected. Owner decision pending. -/
+    An ALLOWLIST, not a name denylist: `native_decide` asserts one
+    freshly-named axiom per computation (Lean #12217), so no fixed list of
+    forbidden names can catch it; anything outside the trio — `sorryAx`,
+    every per-computation native axiom — is rejected. A speedbump against
+    honest mistakes (do not harden it); [USER] decision 2026-12-09. -/
 def dpPermittedAxioms : List Name :=
   [``propext, ``Classical.choice, ``Quot.sound]
 

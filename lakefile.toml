@@ -9,9 +9,15 @@ rev = "v4.35.0"
 
 [[lean_lib]]
 name = "ACL2Lean"
+# allowNonModules: Mathlib v4.35 declares `requiresModuleSystem`, so Lake warns
+# on every non-`module` file importing it. This project has not migrated to the
+# module system (tracked in TODO.md); the opt-out is per library, the narrowest
+# scope Lake offers.
+allowNonModules = true
 
 [[lean_lib]]
 name = "Tests"
+allowNonModules = true  # as above
 
 [[lean_exe]]
 name = "acl2lean"

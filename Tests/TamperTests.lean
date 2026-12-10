@@ -96,6 +96,11 @@ private def assertRejected (label expect : String) (cp : ClauseProof)
                     joint — wanted …{expect}…, got: {msg}"
       logInfo m!"tamper rejected as expected ({label}): …{expect}…"
 
+/-- Fixture for T5: a proof that really goes through `native_decide`, so the
+    scan is tested against the per-computation axiom it must reject. Used
+    only as a rejected input; nothing depends on it. -/
+theorem nativeFixture : (2 : Nat) + 2 = 4 := by native_decide
+
 elab "run_tamper_tests% " : command => Lean.Elab.Command.liftTermElabM do
   let cpOpt ← unsafe evalExpr (Option ClauseProof)
     (mkApp (mkConst ``Option [0]) (mkConst ``ACL2.ClauseProof))
@@ -132,10 +137,10 @@ elab "run_tamper_tests% " : command => Lean.Elab.Command.liftTermElabM do
   -- Deterrent standard — this pins that the speedbump is ARMED; it is not an
   -- attempt to enumerate every way a hole could be built. DO NOT HARDEN IT.
   let holed ← Meta.mkSorry (mkConst ``True) (synthetic := false)
-  -- TRIAL (wip/lean-4.35-investigation): the `ofReduceBool`/`ofReduceNat`
-  -- fixtures are GONE with the constants (v4.35 #14953); the native half of
-  -- this arming test needs a real replacement fixture (owner decision).
-  for (label, bad) in [("sorryAx", holed)] do
+  -- The native half uses a REAL `native_decide` proof (`nativeFixture`): its
+  -- axiom is freshly named per computation, which is what the allowlist is for.
+  for (label, bad) in [("sorryAx", holed),
+      ("native_decide", mkConst ``nativeFixture)] do
     try
       checkDpProofClean bad
       throwError "DP-AXIOM SCAN NOT REJECTED ({label}): checkDpProofClean \
@@ -147,7 +152,7 @@ elab "run_tamper_tests% " : command => Lean.Elab.Command.liftTermElabM do
         throwError "DP-AXIOM SCAN ({label}): threw, but not at the scan — \
                     got: {msg}"
   checkDpProofClean (mkConst ``trivial)
-  logInfo m!"DP-leaf axiom scan armed: sorryAx \
+  logInfo m!"DP-leaf axiom scan armed: sorryAx and native_decide \
     rejected, a clean term accepted"
 
 run_tamper_tests%

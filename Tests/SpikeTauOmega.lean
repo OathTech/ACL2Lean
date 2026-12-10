@@ -51,7 +51,7 @@ theorem tau_leaf_07_subgoal_1'
   | .nil => simp [zp, toInt] at h
   | .cons a b => simp [zp, toInt] at h
 
-/-- info: 'ACL2.Tests.SpikeTauOmega.tau_leaf_07_subgoal_1'' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'ACL2.Tests.SpikeTauOmega.tau_leaf_07_subgoal_1'' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms tau_leaf_07_subgoal_1'
 

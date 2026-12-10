@@ -35,6 +35,14 @@ charter or the archive carry the record.
 
 ## In flight
 
+- [ ] **Lean v4.35 move (this branch, 2026-12-10, unmerged).** Toolchain and
+      Mathlib at v4.35.0; deprecation renames applied; DP-leaf axiom scan is
+      an allowlist with a real `native_decide` tamper fixture. Open:
+      (a) module-system migration — `lakefile.toml` opts both libraries out
+      of Lake's non-module warning with `allowNonModules`, a suppression to
+      retire by migrating; (b) `validation/` tools (comparator, lean4export)
+      need their v4.35 builds, which needs network; (c) `lake check` outside
+      the sandbox.
 - [ ] **Driver scaling (branch `mdd/driver-scaling`, 2026-12-10, unmerged).**
       Landed on the branch: ground facts are kernel-checked once each as
       private lemmas (`groundLemma`), the world is a constant, world lookups
