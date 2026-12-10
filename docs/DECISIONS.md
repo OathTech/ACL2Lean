@@ -2,7 +2,7 @@
 
 The record of rulings that shape how this project is worked on. One line per
 decision: the date it was made, who made it ([USER] = Mike Dodds, [AGENT] = the
-coding agent), and what was decided. `CLAUDE.md` states the rules that result;
+coding agent), and what was decided. `AGENTS.md` states the rules that result;
 this file says when and by whom they were set. Add a line when a decision is
 made; do not rewrite old lines (supersede them with a new one).
 
@@ -12,6 +12,9 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-10 [USER] `AGENTS.md` is the canonical working-rules file;
+  `CLAUDE.md` is a symlink to it. Dated docs that cite `CLAUDE.md` still
+  resolve through the link.
 - 2026-12-09 [USER] Trim `CLAUDE.md` to its standing rules; move the decision
   record here and leave pipeline description to `docs/OVERVIEW.md`.
 - 2026-12-09 [USER] Keep the allowance for `sorry` / registered `sorryAx` debt

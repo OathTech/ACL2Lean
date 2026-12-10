@@ -28,7 +28,7 @@ so at their heads:
 | [`plans/2026-09-05_master-plan.md`](plans/2026-09-05_master-plan.md) | The governing post-sorting goal sequence: word-library mirrors, reusable imports, and x86 program correctness. Retains METRIC/PRODUCT and Track FREE / Track REAL; supersedes the sorting plan's sequencing. |
 | [`notes/2026-07-22_pattern-map.md`](notes/2026-07-22_pattern-map.md) | The COVERAGE source of truth (ci-gated by `just check-pattern-map`): the frame over ACL2's situation space and the pinned frontiers per layer. Consult before building new support. |
 
-Also binding, but outside `docs/`: [`../CLAUDE.md`](../CLAUDE.md) (the working
+Also binding, but outside `docs/`: [`../AGENTS.md`](../AGENTS.md) (the working
 rules — fidelity requirements, gating tiers, audit practices) and
 [`../TODO.md`](../TODO.md) (the live backlog). [`DECISIONS.md`](DECISIONS.md)
 records when and by whom each standing rule was decided.

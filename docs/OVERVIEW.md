@@ -13,7 +13,7 @@ does not count here.
 This document is the technical entry point: the pipeline, the trust model, the
 product layer, how to build and reproduce, and what the system cannot yet do.
 The root [`README.md`](../README.md) is the short front page;
-[`CLAUDE.md`](../CLAUDE.md) is the binding working rules.
+[`AGENTS.md`](../AGENTS.md) is the binding working rules.
 
 **The words matter here.** *Replayed statement* (the metric's unit), *waypoint*
 (ACL2-like Lean, the scoreboard, never a result), and *mirror* (the product:
@@ -295,7 +295,7 @@ lake exe acl2lean eval "<expr>"         # evaluate an s-expression
 `just validate-products` re-checks the mirror products through the external
 comparator + nanoda kernels (see *Trust model*; tools fetched per
 `validation/README.md`). `just ci` is the conformance gate for a merge; `just claim-gate` is the full
-recorded gate required at any commit claiming green (see `CLAUDE.md` on the
+recorded gate required at any commit claiming green (see `AGENTS.md` on the
 two gating tiers). When inspecting a proof, use `dump-proof-tree` — the flat
 log misleads about how nodes compose.
 
@@ -337,7 +337,7 @@ Set either to any value to enable, e.g.
 | `docs/archive/` | Retired material kept verbatim (passages moved out of live docs, the pre-2026-08-19 `TODO.md` journal) |
 | `docs/reference/` | Parked material — not built, not trusted, not part of any result |
 | `TODO.md` | The live backlog across all tracks (open items only) |
-| `CLAUDE.md` | The working rules (fidelity requirements, audit practices) |
+| `AGENTS.md` | The working rules (fidelity requirements, audit practices); `CLAUDE.md` is a symlink to it |
 
 ## Known limitations
 
