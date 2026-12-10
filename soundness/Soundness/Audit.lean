@@ -18,6 +18,9 @@ open ACL2.Soundness
 #print axioms fragment_provable_evalOpt
 #print axioms core_provable_evalOpt
 #print axioms full_soundness_false
+#print axioms fragment_provable_evalOpt_defs
+#print axioms fragment_provable_evalOpt_kestrelWorld
+#print axioms core_provable_evalOpt_defs
 
 -- their main ingredients
 #print axioms soundness_from
@@ -26,10 +29,52 @@ open ACL2.Soundness
 #print axioms ourPropCore
 #print axioms ordLt_wf
 #print axioms bridge
+#print axioms bridge_defs
+#print axioms evT_sound
+#print axioms agree_schema
+#print axioms defined_agree
 #print axioms formulaAxioms_valid
 #print axioms provedTermAxioms_valid
 #print axioms symPkgTermAxioms_valid
 #print axioms coreTermAxioms_valid
+
+-- the 15 agreement theorems: `evalOpt` on ACL2's definition converges to
+-- the `Ext` value (value form `agree_*`, call form `evalOpt_*`)
+#print axioms agree_ACL2_COUNT
+#print axioms agree_BAD_ATOM
+#print axioms agree_CHARACTER_LISTP
+#print axioms agree_INTEGER_ABS
+#print axioms agree_LENGTH
+#print axioms agree_MAKE_CHARACTER_LIST
+#print axioms agree_MEMBER_EQUAL
+#print axioms agree_NO_DUPLICATESP_EQUAL
+#print axioms agree_O_FINP
+#print axioms agree_O_FIRST_COEFF
+#print axioms agree_O_FIRST_EXPT
+#print axioms agree_OLt
+#print axioms agree_O_P
+#print axioms agree_O_RST
+#print axioms agree_SYMBOL_LISTP
+#print axioms evalOpt_ACL2_COUNT
+#print axioms evalOpt_BAD_ATOM
+#print axioms evalOpt_CHARACTER_LISTP
+#print axioms evalOpt_INTEGER_ABS
+#print axioms evalOpt_LENGTH
+#print axioms evalOpt_MAKE_CHARACTER_LIST
+#print axioms evalOpt_MEMBER_EQUAL
+#print axioms evalOpt_NO_DUPLICATESP_EQUAL
+#print axioms evalOpt_O_FINP
+#print axioms evalOpt_O_FIRST_COEFF
+#print axioms evalOpt_O_FIRST_EXPT
+#print axioms evalOpt_OLt
+#print axioms evalOpt_O_P
+#print axioms evalOpt_O_RST
+#print axioms evalOpt_SYMBOL_LISTP
+
+-- the 16th: `MEMBER-SYMBOL-NAME` (agreement false on a cons; true on a non-cons)
+#print axioms memberSymbolName_diverges
+#print axioms memberSymbolName_diverges_kestrelWorld
+#print axioms memberSymbolName_atom
 
 -- refuted axioms
 #print axioms not_ax_SquareOfI

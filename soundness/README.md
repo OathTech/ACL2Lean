@@ -38,22 +38,127 @@ every per-axiom obligation; each line should read
    the project's evaluator: if the logic proves `t ≠ NIL` and `t` is
    `Evaluable`, then `evalOpt` converges on `t` to a non-`NIL` value in the
    empty world, in every environment binding `t`'s variables.
-5. **`ordLt_wf`** (`Soundness/Ordinal.lean`) — `O<` restricted to `O-P` is
+5. **The 15 agreement theorems** (`Soundness/Agree.lean`: `agree_<fn>`,
+   `evalOpt_<fn>`, together `defined_agree`) — for 15 of the 16 functions the
+   Kestrel logic DEFINES and the evaluator has no builtin for, `evalOpt`
+   running ACL2's own definition converges, on every argument, to the value
+   of the Lean function `ourStruct` interprets the symbol by. See "Defined
+   functions" below.
+6. **`bridge_defs`** (`Soundness/BridgeDefs.lean`) and its corollaries
+   **`fragment_provable_evalOpt_defs`** / **`core_provable_evalOpt_defs`** —
+   item 4 lifted to any world holding those definitions and to terms that may
+   call the 15 functions: `evalOpt` runs the definitions.
+7. **`memberSymbolName_diverges`** — a finding: for the 16th function,
+   `MEMBER-SYMBOL-NAME`, the agreement statement is FALSE.
+8. **`ordLt_wf`** (`Soundness/Ordinal.lean`) — `O<` restricted to `O-P` is
    well-founded on `SExpr` (needed by the induction rule), by an order
    embedding into Mathlib's `ONote`.
 
 Obligation count (11 rules + 33 formula axioms + 87 term axioms + `ordLt_wf`
-+ `bridge` = 133):
++ `bridge` + 16 agreement statements + `bridge_defs` = 150):
 
 | status | count | what |
 | --- | --- | --- |
-| proved | 110 | 11 rules, 33 formula axioms, 64 term axioms, `ordLt_wf`, `bridge` |
-| refuted | 3 | `square-of-i`, `imagpart-complex`, `coerce-inverse-2` |
+| proved | 126 | 11 rules, 33 formula axioms, 64 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
+| refuted | 4 | `square-of-i`, `imagpart-complex`, `coerce-inverse-2`; agreement for `MEMBER-SYMBOL-NAME` |
 | assumed | 20 | the symbol/package term axioms (`SymPkgAxioms`) |
 | open (`sorry`) | 0 | |
 
 Of the 64 proved term axioms, 5 are proved for a concrete interpretation of
 two missing primitives chosen in this work (`ComplexBadAtomInterp`, below).
+
+## Defined functions: `evalOpt` on ACL2's definitions
+
+The Kestrel logic introduces 16 functions by definitional axioms that
+`callBuiltin` does not carry. `ourStruct` interprets them by Lean functions
+(`Ext.*`, table `defFn`, `Soundness/Interp.lean`), which are proved to satisfy
+the Kestrel defining axioms (`ax_<X>Def`). In the pipeline these functions are
+`World` entries: ACL2's own defuns, run by `evalOpt`.
+
+**The definitions.** `soundness/defs/ground-zero-defuns.txt` holds the 16
+`(:DEFUN … :SOURCE :GROUND-ZERO)` records the instrumented ACL2 (`acl2/`, commit
+in `ground-zero-defuns.meta`) emits for the capture book
+`soundness/defs/kestrel-defined.lisp`; `soundness/defs/capture.sh` regenerates
+the file, `capture.sh --check` compares it with a fresh capture (needs the ACL2
+image; the Lean build does not). 12 of the 16 records are byte-identical to
+records already in `acl2_samples/**/*.proof-log`; `BAD-ATOM`,
+`MAKE-CHARACTER-LIST`, `MEMBER-SYMBOL-NAME` and `NO-DUPLICATESP-EQUAL` occur
+in no corpus log. `Soundness/Defs.lean` has the same definitions as Lean data
+(`kdef`, world `kestrelWorld`); `Soundness/DefsProvenance.lean` runs the
+pipeline's own `ProofLog.parse`, `buildDevelopment` and `Development.toWorld`
+on the records file at build time and checks (`#guard`) that the world they
+produce has exactly `kestrelWorld`'s 16 entries.
+
+The bodies are ACL2's NORMALIZED bodies (`(body fn t wrld)`), which is what
+the pipeline evaluates: macros expanded (`cond`, `and`, `or`, `caar`, `+`),
+constants quoted, `IF` tests re-oriented, guards absent. None uses `let`,
+`lambda` or `mbe`.
+
+**The theorems.** `HasKestrelDefs w` says a world holds these definitions and
+defines nothing under a name `callBuiltin` answers for (the pipeline's
+invariant: `Development.toWorld` drops snapshot defuns named in
+`builtinNames`). `kestrelWorld` is an instance. For every such `w`:
+
+    agree_<fn> : ∀ vs v, defFn sym "<FN>" vs = some v → ApplyConv w "<FN>" vs v
+    evalOpt_O_P (a env) :
+      ∃ N, ∀ n ≥ N, evalOpt n w env (Tm.call "O-P" [.quote a]).toSExpr = some (Ext.oP a)
+
+where `ApplyConv w f vs v` is `∃ N, ∀ n ≥ N, applyFn n w f vs = some v` and
+`applyFn` is literally what `evalOptStep` does with a function symbol once its
+arguments are values (world definition first: formals bound, body evaluated;
+else `callBuiltin`). The recursive ones (`ACL2-COUNT`, `O<`, `O-P`,
+`MEMBER-EQUAL`, `NO-DUPLICATESP-EQUAL`, `CHARACTER-LISTP`, `SYMBOL-LISTP`,
+`MAKE-CHARACTER-LIST`) are by strong induction on a size of the measured
+argument (`agree_schema`).
+
+| function | Kestrel axiom vs ACL2's body as captured | agreement |
+| --- | --- | --- |
+| `ACL2-COUNT` | same shape; both have the complex branch, which `Ext.acl2Count` omits (`complex-rationalp` is constantly `NIL` in the model) | proved |
+| `BAD-ATOM` | axiom `(not (or …))`; body an `IF` nest ending `'NIL … 'T` | proved |
+| `CHARACTER-LISTP` | same test `(consp l)`; `and` expanded | proved |
+| `INTEGER-ABS` | same | proved |
+| `LENGTH` | axiom names the symbol `LIST` by a term (`symList`, read through `SymLayer`); body has the constant `'LIST` | proved |
+| `MAKE-CHARACTER-LIST` | axiom tests `(atom x)` and calls `(code-char 0)`; body tests `(consp x)`, branches swapped, the character constant folded in | proved |
+| `MEMBER-EQUAL` | axiom tests `(atom lst)`; body `(consp lst)`, branches swapped | proved |
+| `MEMBER-SYMBOL-NAME` | axiom tests `(not (consp l))`; body `(consp l)`, branches swapped; both call `SYMBOL-NAME` | **false** (below) |
+| `NO-DUPLICATESP-EQUAL` | axiom tests `(atom l)` and returns the term `symT`; body `(consp l)`, swapped, constant `'T` | proved |
+| `O-FINP` | axiom `(atom x)`; body `(IF (CONSP X) 'NIL 'T)` | proved |
+| `O-FIRST-COEFF`, `O-FIRST-EXPT` | same (`cdar`/`caar` expanded) | proved |
+| `O<` | axiom `(or (not (o-finp y)) (< x y))` and `(not (equal …))` tests; body `(IF (O-FINP Y) (< X Y) 'T)` and the `not`s removed by swapping branches (source `=` is `EQUAL` in the body) | proved |
+| `O-P` | axiom one `and` with `(not (equal 0 …))`; body nested `IF`s with `(IF (EQUAL '0 …) 'NIL …)` (source `eql` is `EQUAL` in the body) | proved |
+| `O-RST` | same | proved |
+| `SYMBOL-LISTP` | axiom tests `(atom lst)`; body `(consp lst)`, swapped (source `eq` is `EQUAL` in the body) | proved |
+
+No difference in VALUE between a Kestrel axiom and ACL2's body was found for
+the 15: each `Ext` function satisfies the axiom and is what `evalOpt` computes
+from the body.
+
+**`MEMBER-SYMBOL-NAME` (finding).** Its body calls the ACL2 primitive
+`SYMBOL-NAME`, which has no defun (so no world entry) and is not in
+`callBuiltin`. `memberSymbolName_diverges`: in a world that holds the
+definition and does not define `SYMBOL-NAME`, `evalOpt` returns `none` at
+EVERY fuel on a cons list argument. On a non-cons it converges to the `Ext`
+value `NIL` (`memberSymbolName_atom`). The fault is the evaluator's primitive
+table, not `Ext` (which satisfies the Kestrel axiom for any `sym`) and not the
+captured definition. So for this function the soundness result remains about
+the Lean stand-in `Ext.memberSymbolName sym` only, and terms calling it are
+outside `bridge_defs`.
+
+**Lifted bridge.** `EvaluableDefs t`: every call in `t` is a 3-argument `IF`, a
+`callBuiltin` entry at that arity, or one of the 15 functions at its arity
+(`definedSig`). `bridge_defs`: for such `t` and any `HasKestrelDefs` world,
+`evalOpt` converges to the Tarski value. `fragment_provable_evalOpt_defs`: if
+the logic (minus the 23 excluded axioms) proves `t ≠ NIL`, then `evalOpt`
+converges on `t` to a non-`NIL` value in that world. `Evaluable t →
+EvaluableDefs t`, so builtin-only terms are covered in these worlds too; the
+empty-world theorems of item 4 are unchanged.
+
+Dispatch order matters to the statement and is handled, not assumed away:
+`evalOptStep` tries the special forms `QUOTE`/`IF`/`LET`/`LET*`, then the world
+definition, then `callBuiltin`, all by NAME; `ourFn` tries `IF`, then
+`callBuiltin`, then `defFn`. They agree on `EvaluableDefs` terms because the
+world shadows no builtin (`HasKestrelDefs.noShadow`) and none of the 15 names
+is a builtin or a special form (`defined_agree`).
 
 ## What is refuted (findings about the model)
 
@@ -64,6 +169,12 @@ Each is false in `ourStruct sym` for every `sym` and proved so in
   complex numbers (docs/BUGS.md BUG-009).
 - `not_ax_CoerceInverse2` — strings are Unicode `String`s and `coerce`
   truncates code points to bytes (docs/BUGS.md BUG-028). Needs `SymLayer sym`.
+
+And, about the evaluator rather than `ourStruct` (`Soundness/Agree.lean`):
+
+- `memberSymbolName_diverges` — `evalOpt` cannot run ACL2's
+  `MEMBER-SYMBOL-NAME` on a cons: no `SYMBOL-NAME` primitive. Not yet in
+  docs/BUGS.md.
 
 ## What is assumed
 
@@ -109,19 +220,27 @@ has to relabel values. Whether one exists is not proved either way here.
 
 It establishes that the project's VALUE UNIVERSE and PRIMITIVES (`SExpr`,
 `Logic.if_`, the `callBuiltin` table) satisfy the stated part of the Kestrel
-logic, and that for `Evaluable` terms the evaluator agrees with that reading.
+logic; that `evalOpt` running ACL2's definitions of 15 defined functions
+computes the functions that reading uses; and that for `EvaluableDefs` terms
+the evaluator, in a world holding those definitions, agrees with that reading.
 
 It does not establish:
 
 - anything about the 3 refuted axioms (the model is NOT a model of the full
   logic) or, unconditionally, about the 20 symbol/package axioms;
-- anything about functions defined in a `World`. `bridge` is for the empty
-  world and for terms built from `IF` and `callBuiltin` primitives only. The
-  16 functions the Kestrel logic introduces by definitional axioms and
-  `callBuiltin` lacks (`O-P`, `O<`, `ACL2-COUNT`, `MEMBER-EQUAL`, …) are
-  interpreted by Lean functions written here (`Ext`, `Soundness/Interp.lean`);
-  their agreement with `evalOpt` running the corresponding defuns is not
-  proved;
+- anything about `evalOpt` on `MEMBER-SYMBOL-NAME` beyond the divergence
+  above, or on any world function other than the 15: user defuns, `let`,
+  `lambda` and the other special forms are outside `EvaluableDefs`;
+- that a world the pipeline builds from a full proof log satisfies
+  `HasKestrelDefs`. The instance is proved for `kestrelWorld`, and
+  `kestrelWorld` is checked (by `#guard`, not by a theorem) to be what
+  `Development.toWorld` builds from the 16 captured records. For a larger
+  world the two fields are lookups, decidable per world; `noShadow` also
+  relies on `builtinNames` listing every `callBuiltin` arm, which the main
+  project checks by script (`scripts/check-no-shadow.sh`), not in Lean;
+- that the captured bodies are ACL2's definitions, beyond the capture itself:
+  the records come from the instrumented fork's emission
+  (`emit-ground-zero-defuns`, `acl2/ld.lisp`), which is our code;
 - anything about the replay pipeline, proof logs, or the faithfulness of the
   Kestrel formalisation to ACL2 itself;
 - anything about package-qualified dispatch: `ourStruct` interprets a function
@@ -132,7 +251,10 @@ It does not establish:
 `Semantics.lean` (Tarski semantics) → `Rules.lean` (`soundness_from`: the 11
 rules, any structure) → `Interp.lean` (`ourStruct`) → `Eval.lean`, `Prims.lean`,
 `Arith.lean` (numbers as `ℚ`), `Strings.lean` → `Axioms.lean` (one obligation
-per Kestrel axiom) → `Symbols.lean`, `Ordinal.lean`, `Bridge.lean` →
+per Kestrel axiom) → `Symbols.lean`, `Ordinal.lean`, `Bridge.lean`;
+`Conv.lean` (oracle evaluation of first-order terms) → `Defs.lean` (ACL2's
+definitions, `kestrelWorld`) → `DefsProvenance.lean` (checks against the
+capture in `defs/`) and `Agree.lean` (agreement) → `BridgeDefs.lean` →
 `Target.lean` (statements) → `Audit.lean`.
 
 ## Known warnings

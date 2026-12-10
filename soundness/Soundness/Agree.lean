@@ -13,6 +13,12 @@ value `defFn` gives (`ApplyConv`), for 15 of the 16. The exception is
 `MEMBER-SYMBOL-NAME`, whose body calls the primitive `SYMBOL-NAME`: the
 evaluator has no such builtin, and `evalOpt` does not converge on it
 (`memberSymbolName_diverges`).
+
+Every proof has the same three steps (`agree_schema`): the definition is in
+the world; its body is evaluated by `evT` (`Soundness/Conv.lean`) to the
+`Ext` value, by `simp` and case analysis on the argument; and every call the
+body made was answered by a builtin, by a function already proved, or by a
+recursive call on a smaller argument.
 -/
 
 namespace ACL2.Soundness

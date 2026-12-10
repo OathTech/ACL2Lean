@@ -1,6 +1,7 @@
 import Soundness.Symbols
 import Soundness.Ordinal
 import Soundness.Bridge
+import Soundness.BridgeDefs
 
 /-!
 # Target statements: this project's model versus the Kestrel ACL2 logic
@@ -20,7 +21,14 @@ Read this file for the state of the work. In order:
    proves such an interpretation exists.
 4. `fragment_provable_evalOpt` / `core_provable_evalOpt`: the same two
    results read back in the project's evaluator `evalOpt`, through `bridge`
-   (`Soundness/Bridge.lean`).
+   (`Soundness/Bridge.lean`): empty world, terms over `IF` and the builtins.
+5. `fragment_provable_evalOpt_defs` / `core_provable_evalOpt_defs`: the same
+   again, through `bridge_defs` (`Soundness/BridgeDefs.lean`), in any world
+   holding ACL2's own definitions of the Kestrel-defined functions and for
+   terms that may call 15 of those 16 — `evalOpt` runs the definitions. The
+   agreement theorems behind it are in `Soundness/Agree.lean`;
+   `MEMBER-SYMBOL-NAME` is excluded because the evaluator does not converge
+   on it (`memberSymbolName_diverges`).
 -/
 
 namespace ACL2.Soundness
@@ -386,5 +394,65 @@ theorem core_provable_evalOpt (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInt
   obtain ⟨N, hN⟩ := bridge sym t ht ρ env hρ
   have hv := soundness_core sym (Φ := ∅) (by simp) h ρ
   exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
+
+/-! ## 5. Back to the evaluator, running ACL2's definitions -/
+
+/-- `fragment_provable_evalOpt` with defined functions. If the Kestrel logic
+    minus the 23 excluded axioms proves `t ≠ NIL` (from no assumptions) and
+    every call in `t` is a 3-argument `IF`, an evaluator builtin, or one of
+    the 15 functions of `definedSig` (`EvaluableDefs t`), then in ANY world
+    `w` that holds ACL2's definitions of the Kestrel-defined functions and
+    shadows no builtin (`HasKestrelDefs w`), `evalOpt` converges on `t` to a
+    non-`NIL` value, in every environment that binds `t`'s variables. For
+    the 15 functions `evalOpt` is running the world's definitions (ACL2's
+    normalized defun bodies, `Soundness/Defs.lean`), not the `Ext` stand-ins:
+    the two are related by the agreement theorems of `Soundness/Agree.lean`.
+    No hypothesis on any interpretation `sym` remains. -/
+theorem fragment_provable_evalOpt_defs (w : World) [HasKestrelDefs w] {t : KTerm}
+    (ht : EvaluableDefs t)
+    (h : ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
+  let ρ : Valuation SExpr := fun x => (env.get? (toSym x)).getD SExpr.nil
+  have hρ : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x) := by
+    intro x hx
+    obtain ⟨v, hv⟩ := henv x hx
+    simp [ρ, hv]
+  obtain ⟨N, hN⟩ := bridge_defs w symWitness t ht ρ env hρ
+  have hv := soundness_fragment symWitness (Φ := ∅) (by simp) h ρ
+  exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
+
+/-- `fragment_provable_evalOpt_defs` at the world that holds exactly the 16
+    captured definitions. -/
+theorem fragment_provable_evalOpt_kestrelWorld {t : KTerm} (ht : EvaluableDefs t)
+    (h : ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f kestrelWorld env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
+  fragment_provable_evalOpt_defs kestrelWorld ht h env henv
+
+/-- `core_provable_evalOpt` with defined functions: the logic minus the three
+    refuted axioms only, for any `sym` meeting `soundness_core`'s assumptions
+    (including the ASSUMED `SymPkgAxioms sym`). -/
+theorem core_provable_evalOpt_defs (w : World) [HasKestrelDefs w] (sym : SymPrims)
+    [SymLayer sym] [ComplexBadAtomInterp sym] [SymPkgAxioms sym] {t : KTerm}
+    (ht : EvaluableDefs t)
+    (h : ProvableFrom (↑formulaAxioms) coreTermAxioms ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
+  let ρ : Valuation SExpr := fun x => (env.get? (toSym x)).getD SExpr.nil
+  have hρ : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x) := by
+    intro x hx
+    obtain ⟨v, hv⟩ := henv x hx
+    simp [ρ, hv]
+  obtain ⟨N, hN⟩ := bridge_defs w sym t ht ρ env hρ
+  have hv := soundness_core sym (Φ := ∅) (by simp) h ρ
+  exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
+
+/-- `kestrelWorld` does not define `SYMBOL-NAME` (nor does any world built
+    from ACL2 defuns: it is a primitive), so `memberSymbolName_diverges`
+    applies to it. -/
+theorem memberSymbolName_diverges_kestrelWorld (s a b : SExpr) (n : Nat) :
+    applyFn n kestrelWorld "MEMBER-SYMBOL-NAME" [s, .cons a b] = none :=
+  memberSymbolName_diverges kestrelWorld (by rw [kestrelWorld_get]; rfl) s a b n
 
 end ACL2.Soundness

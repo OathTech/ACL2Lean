@@ -17,9 +17,10 @@ value universe `SExpr`:
    DEFINITIONAL axiom and our `callBuiltin` does not carry (`O-P`, `O<`,
    `ACL2-COUNT`, `MEMBER-EQUAL`, …), by the Lean functions in `Ext` below.
    These are NOT part of this project's trusted core: in the pipeline such
-   functions are `World` entries evaluated by `evalOpt`. Relating the two is
-   NOT done in this workspace (`bridge`, `Soundness/Bridge.lean`, covers only
-   terms built from `IF` and `callBuiltin` primitives);
+   functions are `World` entries evaluated by `evalOpt`. The two are related
+   in `Soundness/Agree.lean`: for 15 of the 16, `evalOpt` running ACL2's
+   definition converges to the `Ext` value on every argument; for
+   `MEMBER-SYMBOL-NAME` it does not converge (no `SYMBOL-NAME` primitive);
 4. otherwise — the 7 primitives the Kestrel logic axiomatises and our model
    has no counterpart for at all (`COMPLEX`, `SYMBOL-NAME`,
    `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`,
