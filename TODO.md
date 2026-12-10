@@ -35,7 +35,7 @@ charter or the archive carry the record.
 
 ## In flight
 
-- [ ] **Lean v4.35 move (this branch, 2026-12-10, unmerged).** Toolchain and
+- [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and
       Mathlib at v4.35.0; deprecation renames applied; DP-leaf axiom scan is
       an allowlist with a real `native_decide` tamper fixture. Open:
       (a) module-system migration — `lakefile.toml` opts both libraries out
@@ -52,7 +52,7 @@ charter or the archive carry the record.
       affected. The bundled nanoda overflows its stack on the same export.
       Unresolved; (c) `lake check` outside
       the sandbox.
-- [ ] **Driver scaling (branch `mdd/driver-scaling`, 2026-12-10, unmerged).**
+- [ ] **Driver scaling (merged to `main` 2026-12-10).**
       Landed on the branch: ground facts are kernel-checked once each as
       private lemmas (`groundLemma`), the world is a constant, world lookups
       go through a code table (`Replay/Lemmas/WorldCodes`), `tryReplay` makes
