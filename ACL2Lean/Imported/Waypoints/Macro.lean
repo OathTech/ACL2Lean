@@ -109,8 +109,7 @@ elab "driver_replayed%" devId:ident worldId:ident nm:str
     deps:(depsClauseDR)? : term => do
   let devName ← Lean.resolveGlobalConstNoOverload devId
   let worldName ← Lean.resolveGlobalConstNoOverload worldId
-  let dev ← unsafe Meta.evalExpr Development (mkConst ``ACL2.Development)
-    (mkConst devName)
+  let dev ← unsafe Driver.evalDevelopmentConst devName
   let some cp := Driver.findThm dev nm.getString
     | throwError "{nm.getString}: not found in the development (or ambiguous \
                   up to case — findThm refuses to guess)"
@@ -126,8 +125,7 @@ elab "driver_replayed%" devId:ident worldId:ident nm:str
     -- depsClauseDR children: [0] atom " deps " [1] "[" [2] sepBy [3] "]"
     for depId in (d.raw[2].getSepArgs.map (fun a => (⟨a⟩ : Ident))) do
       let depName ← Lean.resolveGlobalConstNoOverload depId
-      let depDev ← unsafe Meta.evalExpr Development
-        (mkConst ``ACL2.Development) (mkConst depName)
+      let depDev ← unsafe Driver.evalDevelopmentConst depName
       crossTrees := crossTrees ++ ACL2.Replay.Runner.bookTrees depDev
       crossDevs := crossDevs ++ [(depName.toString, depDev)]
       -- P3 cross-rules: the dep book's stored rules ride with its trees
@@ -437,8 +435,7 @@ elab "driver_replayed%" devId:ident worldId:ident nm:str
 elab "parametric_replayed%" devId:ident nm:str
     deps:(depsClauseDR)? : term => do
   let devName ← Lean.resolveGlobalConstNoOverload devId
-  let dev ← unsafe Meta.evalExpr Development (mkConst ``ACL2.Development)
-    (mkConst devName)
+  let dev ← unsafe Driver.evalDevelopmentConst devName
   let some cp := Driver.findThm dev nm.getString
     | throwError "{nm.getString}: not found in the development (or ambiguous \
                   up to case — findThm refuses to guess)"
@@ -466,8 +463,7 @@ elab "parametric_replayed%" devId:ident nm:str
   if let some d := deps then
     for depId in (d.raw[2].getSepArgs.map (fun a => (⟨a⟩ : Ident))) do
       let depName ← Lean.resolveGlobalConstNoOverload depId
-      let depDev ← unsafe Meta.evalExpr Development
-        (mkConst ``ACL2.Development) (mkConst depName)
+      let depDev ← unsafe Driver.evalDevelopmentConst depName
       crossTrees := crossTrees ++ ACL2.Replay.Runner.bookTrees depDev
       crossRules := crossRules
         ++ (ACL2.Replay.Runner.allBookRules depDev).filter
@@ -523,8 +519,7 @@ elab "instantiate_parametric%" constId:ident devId:ident worldId:ident
   let constName ← Lean.resolveGlobalConstNoOverload constId
   let devName ← Lean.resolveGlobalConstNoOverload devId
   let worldName ← Lean.resolveGlobalConstNoOverload worldId
-  let dev ← unsafe Meta.evalExpr Development (mkConst ``ACL2.Development)
-    (mkConst devName)
+  let dev ← unsafe Driver.evalDevelopmentConst devName
   unless (Driver.findThm dev nm.getString).isSome do
     throwError "instantiate_parametric%: {nm.getString} not found"
   let mut crossTrees : List (String × ClauseProof) := []
@@ -533,8 +528,7 @@ elab "instantiate_parametric%" constId:ident devId:ident worldId:ident
   if let some d := deps then
     for depId in (d.raw[2].getSepArgs.map (fun a => (⟨a⟩ : Ident))) do
       let depName ← Lean.resolveGlobalConstNoOverload depId
-      let depDev ← unsafe Meta.evalExpr Development
-        (mkConst ``ACL2.Development) (mkConst depName)
+      let depDev ← unsafe Driver.evalDevelopmentConst depName
       crossTrees := crossTrees ++ ACL2.Replay.Runner.bookTrees depDev
       crossRules := crossRules
         ++ (ACL2.Replay.Runner.allBookRules depDev).filter

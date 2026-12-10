@@ -181,7 +181,7 @@ elab "coverage_book% " nameLit:str : command => do
         | .error _ => pure acc
         | .ok consumerDev =>
           let wVal := consumerDev.toWorld
-          let wExpr ← ACL2.Replay.Driver.reflectWorld consumerDev.toWorld
+          let wExpr ← ACL2.Replay.Driver.worldConstant consumerDev.toWorld
           -- consumer-world recorded-termination pre-pass for the dep
           -- books whose trees the bridges re-replay (D2-b ii)
           let mut termByFn :

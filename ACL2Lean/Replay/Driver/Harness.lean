@@ -1058,7 +1058,7 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
       -- could under-report). Every occurrence test below goes through this
       -- helper, which instantiates first.
       let usesFVar (e : Expr) (v : Expr) : MetaM Bool := do
-        pure ((← instantiateMVars e).containsFVar v.fvarId!)
+        pure ((← fvarsOf e).contains v.fvarId!)
       -- ONE discharge attempt: run `mk` under a fresh heartbeat window and
       -- let-bind the result (every use site shares one copy); a TAGGED
       -- frontier-class failure keeps the hypothesis (D6, like totality),
@@ -1178,8 +1178,8 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
       let hypFVarsAll := condsAll.zip ((totalVs ++ tpAllVs ++ ruleVs ++ congVs ++ useVs ++ equivVs ++ equivFullVs ++ tpThmVs ++ linearVs ++ dpVs ++ useFiVs).toList)
       let hypVsAll := hypFVarsAll.map (·.2)
       let freeCount (e : Expr) : MetaM Nat := do
-        let ei ← instantiateMVars e
-        pure (hypVsAll.filter (fun v => ei.containsFVar v.fvarId!)).length
+        let fvs ← fvarsOf e
+        pure (hypVsAll.filter (fun v => fvs.contains v.fvarId!)).length
       -- ONE hypothesis's discharge, shared by the `used` pass and the
       -- SECOND pass below (extracted 2026-08-14 — the two were about to be
       -- byte-identical copies). `totalEnv` is a PARAMETER (P6): the loop
@@ -1258,7 +1258,7 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
           return prf0
         let prf1 ← dischargeTotalOrTp totalEnv prf0 c v
         if c.startsWith "tp:"
-            && (← instantiateMVars prf1).containsFVar v.fvarId! then
+            && (← fvarsOf prf1).contains v.fvarId! then
           tpFailedRef.modify (· ++ [c])
         pure prf1
       let mut prf ← instantiateMVars prfR
@@ -1294,7 +1294,8 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
         -- sweep's discharges introduced. An unconsumed offer is never bound
         -- (hypothesis types are mutually independent, so dropping unused
         -- ones is well-formed).
-        let used := hypFVarsAll.filter fun (_, v) => prf.containsFVar v.fvarId!
+        let prfFvs ← fvarsOf prf
+        let used := hypFVarsAll.filter fun (_, v) => prfFvs.contains v.fvarId!
         -- #37 LAZY discharge: prove admission totality only for the USED
         -- total: hypotheses and SUBSTITUTE; likewise the TP prover for USED
         -- tp: hypotheses (whose walks also need totality facts — the bound
@@ -1338,15 +1339,15 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
         -- which rebuilds for it — that is the quiescence property.
         if discharge then
           let usedNames := used.map (·.1)
-          let mut prfMid ← instantiateMVars prf
+          let mut midFvs ← fvarsOf prf
           for (c, v) in hypFVarsAll do
             if c.startsWith "tp:" && !usedNames.contains c
-                && prfMid.containsFVar v.fvarId! then
+                && midFvs.contains v.fvarId! then
               prf ← attemptTotalOrTp totalEnv prf c v
-          prfMid ← instantiateMVars prf
+          midFvs ← fvarsOf prf
           for (c, v) in hypFVarsAll do
             if c.startsWith "total:" && !usedNames.contains c
-                && prfMid.containsFVar v.fvarId! then
+                && midFvs.contains v.fvarId! then
               prf ← attemptTotalOrTp totalEnv prf c v
         -- (3) the ground-zero rule pass (close-out 2026-08-08): the
         -- totality/TP discharge proofs above may pull in gz-rule hyp fvars
@@ -1360,9 +1361,9 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
         -- for, and what retires `rule:TRUE-LISTP-BNEXT` +
         -- `linear:HOW-MANY-BAD-PAIRS-BNEXT` at BSORT-IS-ISORT).
         if discharge then
-          let prfMid ← instantiateMVars prf
+          let midFvs ← fvarsOf prf
           for (spec, hypV) in rules.zip ruleVs.toList do
-            if prfMid.containsFVar hypV.fvarId! then
+            if midFvs.contains hypV.fvarId! then
               if let some (decl, nsFns) := d5GzRules.lookup spec.name then
                 try
                   let pf ← withRealMaxHeartbeats dischargeBudget <|
@@ -1388,7 +1389,8 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
       -- termination totality proof may pull in tp:/rule: fvars the replay
       -- itself never touched — they surface here as honest conditions.
       let prfF ← instantiateMVars prf
-      let kept := hypFVarsAll.filter (fun (_, v) => prfF.containsFVar v.fvarId!)
+      let keptFvs ← fvarsOf prfF
+      let kept := hypFVarsAll.filter (fun (_, v) => keptFvs.contains v.fvarId!)
       let p ← mkLambdaFVars (kept.map (·.2)).toArray prfF
       -- FI SELF-VACUITY marker (audit 2026-08-09, outside D1 — verified by
       -- an `rfl` probe on BSORT-IS-ISORT): a KEPT usefi hypothesis whose
@@ -1479,10 +1481,11 @@ def replayProofParametric (cfg0 : ReplayConfig) (sigFns : List Symbol)
         depProofs [] equivRefls [] (congTrees := congTrees)
         (discharge := false)
       let prfI ← instantiateMVars prf
+      let fvsI ← fvarsOf prfI
       let pinKept := (pins.zip pinVs.toList).filter
-        fun (_, v) => prfI.containsFVar v.fvarId!
+        fun (_, v) => fvsI.contains v.fvarId!
       let shadowKept := (shadowSyms.zip shadowVs.toList).filter
-        fun (_, v) => prfI.containsFVar v.fvarId!
+        fun (_, v) => fvsI.contains v.fvarId!
       let p ← mkLambdaFVars
         (#[wE] ++ (pinKept.map (·.2)).toArray ++ (shadowKept.map (·.2)).toArray) prfI
       return (p,

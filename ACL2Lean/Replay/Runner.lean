@@ -334,8 +334,8 @@ def tryReplay (dev : Development) (w : World) (wExpr : Expr)
           (congTrees := some ch.localTrees)
           (usefiDischarge := usefiDischarge.map (fun mk => mk dev cfg))
         return (← Meta.mkLambdaFVars #[envFV] prf, conds)
-      Meta.check p.1
-      -- ✓ must mean AXIOM-CLEAN, not just type-correct: Meta.check accepts
+      kernelCheck p.1
+      -- ✓ must mean AXIOM-CLEAN, not just type-correct: a type check accepts
       -- sorryAx (audit 2026-07-06) — collect the proof's axioms and reject
       -- anything beyond the classical trio
       let axioms ← collectProofAxioms p.1
@@ -553,7 +553,7 @@ def tryTransportDepAdmission (bookKey src : String) (dw w : World)
   let depDecl := Name.mkStr2 "ReplayedTermination" (xSan s!"term_{src}_{fn}")
   unless (← Lean.getEnv).contains depDecl do return false
   unless worldIncludes dw w do return false
-  let dwE ← reflectWorld dw
+  let dwE ← worldConstant dw
   match ← tryBuildPairTransport bookKey src dw w dwE wExpr with
   | some pn =>
     tryTransportDepConst pn dwE wExpr depDecl
@@ -730,7 +730,7 @@ def crossBookRegistry (bookKey : String) (w : World) (wExpr : Expr)
       || recTerms.any (fun (fn, _) => envNow.contains (depTermDecl fn))
     let (pair?, dwExpr?) ←
       if anyDep then do
-        let dwE ← reflectWorld dw
+        let dwE ← worldConstant dw
         pure (← tryBuildPairTransport bookKey src dw w dwE wExpr, some dwE)
       else pure (none, none)
     -- RECORDED ADMISSIONS of the dep book, at the CONSUMER's world. An
@@ -913,8 +913,8 @@ def tryDischarge (w : World) (wExpr : Expr) (tps : List (String × SExpr))
         let (prf, conds) ← replayDischargeLeaf cfg clause tps (assumeFact := true)
           (totalEnv := totalEnv)
         return (← Meta.mkLambdaFVars #[envFV] prf, conds)
-      Meta.check p
-      -- axiom filter (audit F8 residue, 2026-07-26): Meta.check accepts
+      kernelCheck p
+      -- axiom filter (audit F8 residue, 2026-07-26): a type check accepts
       -- sorryAx, so the ✓ column was type-checked only. This probe's proof
       -- is never addDecl'd (the composed replayed-statement path is separately filtered
       -- at tryReplay), so this is REPORTING accuracy for the DP scoreboard,
@@ -1011,9 +1011,9 @@ def runBook (name : String) (content : String) (upTo : Option String := none)
       -- per-FILE hoists (A3): the reflected world and the leaf harness's
       -- totality environment are env-independent — build each ONCE here
       -- instead of per theorem / per leaf
-      let wExpr ← reflectWorld w
+      let wExpr ← worldConstant w
       let tW1 ← IO.monoMsNow
-      if timings then IO.println s!"[t] toWorld+reflectWorld: {tW1 - tRecon} ms"
+      if timings then IO.println s!"[t] toWorld+worldConstant: {tW1 - tRecon} ms"
       -- LAZY per-book totality environment (perf WP1b, 2026-07-18): built on
       -- the FIRST DP-leaf attempt, then cached for the book (the A3
       -- once-per-file property preserved). Eager construction cost ~9 s on a

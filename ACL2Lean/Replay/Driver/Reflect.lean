@@ -90,67 +90,196 @@ def isFrontierErr : Exception → Bool
   | .error _ md => md.hasTag (· == frontierTag)
   | _ => false
 
-/-- Memo cache for `proveByDecide` (quality pass P1, measured 2026-07-21:
-    3869 calls / ~3.4 s on HOW-MANY-APPEND alone — the same small Prop set
-    recurs constantly). Keyed by the WHOLE Prop `Expr` (structural `==` with
-    the pointer-eq fast path; the reflected world subterm is shared, so keys
-    embedding different worlds never collide and lookups stay cheap).
-    Only SUCCESSFUL proofs are cached — failures still hard-fail live. -/
-initialize proveByDecideCache : IO.Ref (Array (Expr × Expr)) ←
-  IO.mkRef #[]
-
 /-- `a ≡ b` decided by the KERNEL's reducer, in the current local context.
-    For ground evaluation at a concrete `World` (a `DefMap` lookup, an `evalOpt`
-    run): the elaborator's `whnf`/`isDefEq` recurse on their own stack once per
-    list cell and per string byte, so a world of ~200 defuns exceeded the
-    default `maxRecDepth`. The kernel evaluates the same terms without that
-    limit, and it is the checker that must accept the resulting `Eq.refl`
-    anyway. Both sides must be type-correct and metavariable-free. -/
+    Used only for a ground obligation that mentions local hypotheses and so
+    cannot be stated as a closed lemma (`groundLemma`'s inline route). Both
+    sides must be type-correct and metavariable-free. -/
 def kernelDefEq (a b : Expr) : MetaM Bool := do
   Lean.ofExceptKernelException <|
     Lean.Kernel.isDefEq (← getEnv) (← getLCtx) (← instantiateMVars a) (← instantiateMVars b)
 
+/-! ## Ground facts: ONE checked route
+
+A GROUND FACT is a closed proposition settled by evaluation alone: a world
+lookup (`w.defs.get? s = some …` / `= none`), a symbol test, a syntactic
+side-condition (`WellScoped t = true`), a substitution instance
+(`substTerm σ t = t'`), an executable-counterpart run
+(`evalOpt F w env t = some v`). The driver reads the answer natively; the
+obligation is that Lean's KERNEL agrees.
+
+Each distinct ground fact is checked EXACTLY ONCE: it is added to the
+environment as a private theorem (the kernel evaluates it then, synchronously)
+and every later use — in this theorem or any later one in the module — is the
+constant. Consequences, which are the point of the design:
+
+* the ELABORATOR never evaluates: no `whnf`/`isDefEq`/`decide` over a concrete
+  world or over symbol names runs at Meta level, so the cost of a replay does
+  not ride the elaborator's heartbeat or recursion budgets;
+* the KERNEL evaluates a fact once per module, not once per use and not again
+  inside every consumer's proof term (a consumer mentions the constant, whose
+  type is syntactically the fact);
+* the unit of cost is the fact, so a world of n defuns costs O(n) per symbol
+  LOOKED UP in the module — never O(n) per proof step.
+
+`ACL2Lean.groundFact_<i>` names are private to the module being elaborated,
+so two modules stating the same fact do not collide when both are imported. -/
+
+/-- Ground facts proved so far in this process: statement ↦ proof. A proof is
+    the lemma constant (closed statement) or an inline term (statement over
+    local hypotheses, keyed with its fvars). A constant hit is re-validated
+    against the environment, which the elaborator may have rolled back. -/
+initialize groundFactCache : IO.Ref (Std.HashMap Expr Expr) ← IO.mkRef {}
+
+/-- Source of fresh `groundFact_<i>` indices. -/
+initialize groundFactCounter : IO.Ref Nat ← IO.mkRef 0
+
+/-- Prove the ground fact `stmt` by the proof term `mkValue` builds, checked by
+    the kernel now. `mkValue` must produce a term whose type the KERNEL accepts
+    as `stmt` by evaluation (`of_decide_eq_true … (Eq.refl true)`, `Eq.refl`, …);
+    it is run only on a cache miss.
+
+    Closed `stmt` (no free variables, no metavariables): declared as a private
+    theorem with the asynchronous check disabled, so a fact the kernel rejects
+    hard-fails HERE; returns the constant.
+    `stmt` over local hypotheses (a parametric world, a bound value): no lemma
+    can state it, so `inlineCheck` decides it in the local context and the
+    proof term is returned inline — the kernel re-checks it where it lands. -/
+def groundLemma (stmt : Expr) (label : String) (mkValue : MetaM Expr)
+    (inlineCheck : MetaM Bool) : MetaM Expr := do
+  let stmt ← instantiateMVars stmt
+  if let some prf := (← groundFactCache.get)[stmt]? then
+    match prf with
+    | .const n _ => if (← getEnv).contains n then return prf
+    | _ => return prf
+  let value ← instantiateMVars (← mkValue)
+  let closed := !(stmt.hasFVar || stmt.hasMVar || value.hasFVar || value.hasMVar)
+  let prf ←
+    if closed then
+      let env ← getEnv
+      let mut name := Name.anonymous
+      repeat
+        let i ← groundFactCounter.modifyGet fun i => (i, i + 1)
+        name := mkPrivateName env (Name.mkStr2 "ACL2Lean" s!"groundFact_{i}")
+        unless env.contains name do break
+      try
+        withOptions (Elab.async.set · false) <|
+          addDecl (.thmDecl { name, levelParams := [], type := stmt, value })
+      catch e =>
+        throwError "ground fact ({label}): the kernel rejected{indentExpr stmt}\n\
+          {e.toMessageData}"
+      pure (mkConst name)
+    else
+      unless ← inlineCheck do
+        throwError "ground fact ({label}): {← ppExpr stmt} does not hold by evaluation"
+      pure value
+  groundFactCache.modify (·.insert stmt prf)
+  return prf
+
+/-- The ground equation `lhs = rhs` (at type `α : Type`), closed by `Eq.refl rhs`:
+    the kernel evaluates `lhs` to the literal `rhs`. -/
+def groundEq (α lhs rhs : Expr) (label : String) : MetaM Expr :=
+  groundLemma (mkApp3 (mkConst ``Eq [1]) α lhs rhs) label
+    (pure (mkApp2 (mkConst ``Eq.refl [1]) α rhs)) (kernelDefEq lhs rhs)
+
 /-- Restate a proof whose statement mentions `substTerm formals args t`
     unreduced (the substN bridges `evalOpt_substTerm_substN …`, the definition
     unfolds `evalOpt_unfold*_conv` / `re_unfold*_conv`) over the LITERAL
-    substituted term. The driver computes that term natively anyway, and every
-    consumer states its facts over the literal; left unreduced, each downstream
-    unification made the ELABORATOR evaluate `substTerm` (a symbol comparison
-    per node — the heartbeat cost that tripped default budgets at Lean v4.35).
-    The restatement is a type hint: the kernel checks the two forms agree when
-    the declaration is added. Hard-fails if the expected unreduced subterm is
-    not in the statement. -/
+    substituted term, which is what every consumer states its facts over.
+    The step is explicit: the ground equation `substTerm formals args t = lit`
+    (one lemma per distinct instance) rewrites the statement by `Eq.mp ∘
+    congrArg` — nothing is left for a later unification to evaluate.
+    Hard-fails if the expected unreduced subterm is not in the statement. -/
 def restateAtSubstLiteral (raw : Expr) (formals : List Symbol) (args : List SExpr)
     (t : SExpr) : MetaM Expr := do
+  let sexprTy := mkConst ``SExpr
   let unred := mkApp3 (mkConst ``ACL2.Replay.substTerm)
     (← mkListLit (mkConst ``Symbol) (formals.map reflectSymbol))
-    (← mkListLit (mkConst ``SExpr) (args.map reflectSExpr)) (reflectSExpr t)
+    (← mkListLit sexprTy (args.map reflectSExpr)) (reflectSExpr t)
   let lit := reflectSExpr (ACL2.Replay.substTerm formals args t)
   let ty ← instantiateMVars (← inferType raw)
   unless (ty.find? (· == unred)).isSome do
     throwError "restateAtSubstLiteral: the statement does not mention the \
       expected `substTerm` application (internal): {ty}"
-  mkExpectedTypeHint raw (ty.replace fun e => if e == unred then some lit else none)
+  let hEq ← groundEq sexprTy unred lit "substTerm instance"
+  let motive ← withLocalDeclD `x sexprTy fun x => do
+    mkLambdaFVars #[x] (ty.replace fun e => if e == unred then some x else none)
+  let tyLit := ty.replace fun e => if e == unred then some lit else none
+  -- congrArg motive hEq : motive unred = motive lit, i.e. `ty = tyLit` up to β
+  let hTy := mkApp6 (mkConst ``congrArg [1, 1]) sexprTy (mkSort .zero) unred lit motive hEq
+  return mkApp4 (mkConst ``Eq.mp [0]) ty tyLit hTy raw
 
 /-- Prove a decidable proposition `p` by **kernel decision** — deterministic ground
-    computation (evaluate the `Decidable` instance in the kernel, then `of_decide_eq_true`).
+    computation (the kernel evaluates the `Decidable` instance; `of_decide_eq_true`).
     NOT heuristic: no simp set, no search. The single side-condition discharger the
-    driver uses for all ground facts (non-special symbols, world non-shadowing, …).
-    Hard-fails if `p` does not reduce to `true`. Successful results are memoized
-    (`proveByDecideCache`). -/
+    driver uses for all ground facts (non-special symbols, world non-shadowing, …),
+    on the `groundLemma` route: checked once, then a constant.
+    Hard-fails if `p` does not reduce to `true`. -/
 def proveByDecide (p : Expr) (label : String) : MetaM Expr := do
-  if let some (_, prf) := (← proveByDecideCache.get).find? (·.1 == p) then
-    return prf
-  let prf ← proveByDecideCore p label
-  proveByDecideCache.modify (·.push (p, prf))
-  return prf
-where proveByDecideCore (p : Expr) (label : String) : MetaM Expr := do
-  let inst ← synthInstance (mkApp (mkConst ``Decidable) p)
-  let ok ← kernelDefEq (mkApp2 (mkConst ``decide) p inst) (mkConst ``Bool.true)
-  unless ok do
-    throwError "proveByDecide ({label}): {← ppExpr p} did not reduce to true"
-  return mkApp3 (mkConst ``of_decide_eq_true) p inst
-    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
+  let p ← instantiateMVars p
+  let instRef ← IO.mkRef (none : Option Expr)
+  let getInst : MetaM Expr := do
+    if let some i ← instRef.get then return i
+    let i ← synthInstance (mkApp (mkConst ``Decidable) p)
+    instRef.set (some i)
+    return i
+  groundLemma p label
+    (do
+      let inst ← getInst
+      return mkApp3 (mkConst ``of_decide_eq_true) p inst
+        (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
+    (do kernelDefEq (mkApp2 (mkConst ``decide) p (← getInst)) (mkConst ``Bool.true))
+
+/-- Type-check a proof term with the KERNEL, in the current local context —
+    the same checker the declared constant must satisfy. The driver ASSEMBLES
+    and the kernel CHECKS: an elaborator-side `Meta.check` of an assembled
+    proof would re-run at Meta level every evaluation the kernel performs. -/
+def kernelCheck (e : Expr) : MetaM Unit := do
+  discard <| Lean.ofExceptKernelException <|
+    Lean.Kernel.check (← getEnv) (← getLCtx) (← instantiateMVars e)
+
+/-- World literals already declared in this process: literal ↦ constant. -/
+initialize worldConstCache : IO.Ref (Std.HashMap Expr Name) ← IO.mkRef {}
+
+/-- The reflected `World` as a CONSTANT (`reflectWorld`'s literal, declared
+    once per module as a private reducible definition) — the form every
+    replay states its facts over. A literal world inlined in a statement is
+    re-type-checked by the kernel in EVERY declaration that mentions it (each
+    symbol's canonicity proof is a string computation), so per-declaration
+    cost would ride the world's size; a constant is checked once. Equal world
+    values share one constant. -/
+def worldConstant (w : World) : MetaM Expr := do
+  let lit ← reflectWorld w
+  if let some n := (← worldConstCache.get)[lit]? then
+    if (← getEnv).contains n then return mkConst n
+  let env ← getEnv
+  let mut name := Name.anonymous
+  repeat
+    let i ← groundFactCounter.modifyGet fun i => (i, i + 1)
+    name := mkPrivateName env (Name.mkStr2 "ACL2Lean" s!"replayWorld_{i}")
+    unless env.contains name do break
+  withOptions (Elab.async.set · false) <|
+    addDecl <| .defnDecl
+      { name, levelParams := [], type := mkConst ``ACL2.World,
+        value := lit, hints := .abbrev, safety := .safe }
+  Lean.enableRealizationsForConst name
+  worldConstCache.modify (·.insert lit name)
+  return mkConst name
+
+/-- Last `fvarsOf` result (a discharge pass asks about the SAME proof term
+    once per hypothesis). -/
+initialize fvarsOfMemo : IO.Ref (Option (Expr × FVarIdSet)) ← IO.mkRef none
+
+/-- The free variables of `e` (metavariables instantiated), collected in one
+    pass that visits each SHARED subterm once. `Expr.containsFVar` walks its
+    argument as a tree, so asking it once per hypothesis re-walked every
+    shared subproof once per path to it. -/
+def fvarsOf (e : Expr) : MetaM FVarIdSet := do
+  let e ← instantiateMVars e
+  if let some (e', s) ← fvarsOfMemo.get then
+    if e' == e then return s
+  let s := (collectFVars {} e).fvarSet
+  fvarsOfMemo.set (some (e, s))
+  return s
 
 /-- Prove `fn.isNamed "QUOTE" = false ∧ "if" = false ∧ "let" = false ∧ "let*" = false`
     — the `…_not_special` side-condition every congruence wants. -/

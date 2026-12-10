@@ -1444,14 +1444,27 @@ def replayExecGround (cfg : ReplayConfig) (lhs v : SExpr) : MetaM Expr := do
         convergence proof for {repr lhs} does not state the recorded value \
         {repr v} (dp value form/recorded constant mismatch)"
     return ← mkExpectedTypeHint p target
-  let lhsApp := mkApp4 (mkConst ``evalOpt) (mkNatLit F) cfg.worldExpr cfg.envExpr
-    (reflectSExpr lhs)
-  let someV ← mkAppM ``Option.some #[reflectSExpr v]
-  unless ← kernelDefEq lhsApp someV do
-    throwError "executable-counterpart: evalOpt {F} … {repr lhs} does not REDUCE \
-                to {repr v} (env-dependence or reflected-world mismatch?)"
-  let hAt ← mkExpectedTypeHint (← mkEqRefl someV) (← mkEq lhsApp someV)
-  mkAppM ``conv_of_eval_at
+  -- the run is a GROUND FACT (`groundLemma`): `lhs` is closed, so the
+  -- evaluation never consults the env — state it for EVERY env, check it
+  -- once, and instantiate. A world that is not a closed term (it mentions
+  -- local hypotheses) keeps the statement at this env, checked in context.
+  let optTy := mkApp (mkConst ``Option [0]) (mkConst ``SExpr)
+  let someV := mkApp2 (mkConst ``Option.some [0]) (mkConst ``SExpr) (reflectSExpr v)
+  let runAt (env : Expr) : Expr :=
+    mkApp4 (mkConst ``evalOpt) (mkNatLit F) cfg.worldExpr env (reflectSExpr lhs)
+  let refl := mkApp2 (mkConst ``Eq.refl [1]) optTy someV
+  let label := s!"executable-counterpart {repr lhs}"
+  let hAt ←
+    if cfg.worldExpr.hasFVar then
+      groundLemma (mkApp3 (mkConst ``Eq [1]) optTy (runAt cfg.envExpr) someV) label
+        (pure refl) (kernelDefEq (runAt cfg.envExpr) someV)
+    else do
+      let stmt ← withLocalDeclD `env (mkConst ``Env) fun env => do
+        mkForallFVars #[env] (mkApp3 (mkConst ``Eq [1]) optTy (runAt env) someV)
+      let lem ← groundLemma stmt label
+        (pure (mkLambda `env .default (mkConst ``Env) refl)) (pure false)
+      pure (mkApp lem cfg.envExpr)
+  return mkAppN (mkConst ``conv_of_eval_at)
     #[mkNatLit F, cfg.worldExpr, cfg.envExpr, reflectSExpr lhs, reflectSExpr v, hAt]
 
 -- `mkAppListExpr` / `mkConvPropEx` / `mkValConvPropEx` / `mkEvalEqPropEx`

@@ -71,6 +71,28 @@ def findThm (dev : Development) (nm : String) : Option ClauseProof :=
   | [cp] => some cp
   | _ => none
 
+/-- Developments already evaluated in this process: constant ↦ (its
+    definition, the value). -/
+initialize devEvalCache : IO.Ref (List (Lean.Name × Lean.Expr × ACL2.Development)) ←
+  IO.mkRef []
+
+/-- The `Development` a constant denotes, evaluated ONCE per process. A
+    `load_development%` constant re-parses and re-reconstructs its whole proof
+    log each time it is evaluated, so evaluating it per `driver_replayed%`
+    made every theorem pay for the size of its book (and of every `deps`
+    book). A hit requires the constant's definition to be the SAME object as
+    when it was cached, so a re-elaborated constant is evaluated afresh. -/
+unsafe def evalDevelopmentConst (devName : Lean.Name) : Lean.MetaM ACL2.Development := do
+  let run := Lean.Meta.evalExpr ACL2.Development (Lean.mkConst ``ACL2.Development)
+    (Lean.mkConst devName)
+  let some v := ((← Lean.getEnv).find? devName).bind (·.value?) | run
+  if let some (_, _, d) := (← devEvalCache.get).find? fun (n, v', _) =>
+      n == devName && ptrAddrUnsafe v' == ptrAddrUnsafe v then
+    return d
+  let d ← run
+  devEvalCache.modify fun l => (devName, v, d) :: l.filter (·.1 != devName)
+  return d
+
 open Lean.Elab Lean.Elab.Command in
 /-- `derive_world name from devTerm` — define `name : World` as the world
     PROJECTED from a `Development` (`Development.toWorld`), REFLECTED to a

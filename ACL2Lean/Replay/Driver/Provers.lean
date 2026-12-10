@@ -433,7 +433,8 @@ def buildTotalEnv (cfg : ReplayConfig)
     measured 3.87e9 Expr nodes (without sharing) from duplicated rule-hyp
     discharge proofs alone. No-op when the fvar does not occur. -/
 def letBindFVar (body v value : Expr) : MetaM Expr := do
-  if !body.containsFVar v.fvarId! then return body
+  let body ← instantiateMVars body
+  if !(← fvarsOf body).contains v.fvarId! then return body
   let ty ← inferType v
   let name ← v.fvarId!.getUserName
   return .letE name ty value (body.abstract #[v]) false
