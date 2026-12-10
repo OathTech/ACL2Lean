@@ -30,16 +30,12 @@ partial def ipGo (dischargeOne : String → Expr → MetaM (Option Expr))
   else
     return (← Meta.mkLambdaFVars kept acc, keptNames, ty)
 
-/-- WORLD-SCALE kernel decision: check the `Decidable` proposition by
-    COMPILED evaluation (fast, no deep symbolic reduction on the
-    elaborator's stack — the W4c overflow), then emit `mkDecideProof`,
-    verified by the kernel's own reducer at declaration. -/
-def proveByDecideKernel (p : Expr) (what : String) : MetaM Expr := do
-  let b ← unsafe Lean.Meta.evalExpr Bool (mkConst ``Bool)
-    (← Lean.Meta.mkDecide p)
-  unless b do
-    throwError "proveByDecideKernel: {what} evaluated FALSE"
-  Lean.Meta.mkDecideProof p
+/-- WORLD-SCALE kernel decision, on the driver's ground-fact route
+    (`Driver.proveByDecide`): the proposition becomes a lemma the kernel
+    evaluates once, so nothing is reduced on the elaborator's stack (the W4c
+    overflow) and no code is compiled to pre-check it. -/
+def proveByDecideKernel (p : Expr) (what : String) : MetaM Expr :=
+  Driver.proveByDecide p what
 
 /-- The REUSABLE instantiation core (Phase 3 2c wiring): apply a
     parametric proof at an arbitrary WORLD (value + reflected Expr) and
@@ -513,29 +509,12 @@ def mkUseFiDischarger (crossDevs : List (String × Development))
       (names.map Driver.reflectSymbol)
     let hagree ← mkAppM ``ACL2.Replay.withAliases_agree
       #[cfg.worldExpr, σE]
-    -- the ONE world-scale fact: declared ONCE per (world, names) and
-    -- referenced — an inline decide term makes tryReplay's Meta.check
-    -- whnf the whole 200+-defun traversal on the elaborator stack (the
-    -- W4f SIGABRT); as a constant the kernel checks it once at addDecl
+    -- the ONE world-scale fact: a ground lemma, checked by the kernel once
+    -- per (world, names) and referenced (an inline decide term had the
+    -- elaborator whnf the whole 200+-defun traversal — the W4f SIGABRT)
     let hwProp ← mkEq (← mkAppM ``ACL2.Replay.aliasFreeWorld
       #[namesE, cfg.worldExpr]) (mkConst ``Bool.true)
-    let hwKey := (cfg.worldExpr.constName?.map (·.toString)).getD "anon"
-      ++ "_" ++ String.intercalate "_" (names.map (·.name))
-    let hwName := Lean.Name.mkStr2 "UsefiAliasFree"
-      (String.map (fun c => if c.isAlphanum then c else '_') hwKey)
-    let hw ← do
-      if (← Lean.getEnv).contains hwName then
-        pure (mkConst hwName)
-      else do
-        let b ← unsafe Lean.Meta.evalExpr Bool (mkConst ``Bool)
-          (← Lean.Meta.mkDecide hwProp)
-        unless b do
-          throwError "usefi: aliasFreeWorld evaluated FALSE"
-        Lean.Meta.check hwProp
-        Lean.addDecl <| .thmDecl
-          { name := hwName, levelParams := [], type := hwProp,
-            value := ← Lean.Meta.mkDecideProof hwProp }
-        pure (mkConst hwName)
+    let hw ← proveByDecideKernel hwProp "usefi aliasFreeWorld"
     -- hoisted σ-side conditions (shared by the crossing tail and the
     -- Class-2 rule lifts)
     let entryTy := (← inferType σE).appArg!

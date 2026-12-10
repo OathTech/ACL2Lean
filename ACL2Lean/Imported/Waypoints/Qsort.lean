@@ -291,6 +291,10 @@ theorem how_many_qsort_native_driver (ev : SExpr) (xs : List SExpr) :
 
 #print axioms how_many_qsort_native_driver
 
+-- hb guard: measured 701k user units vs bound 4M (2026-08-19 sweep).
+-- Needed — over Lean's 200k default. TRIAGE SITE for the next perf/design
+-- round: see the TODO heartbeat/recursion sweep item.
+set_option maxHeartbeats 4000000 in
 /-- PERM-QSORT's conditional replayed statement (THE FLAGSHIP — twelve
     hypotheses: PCE/O< totality, the HOW-MANY/ACL2-COUNT TP corollaries,
     and the seven rule conditions incl. CONVERT-PERM-TO-HOW-MANY). -/

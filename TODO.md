@@ -35,8 +35,29 @@ charter or the archive carry the record.
 
 ## In flight
 
-*Nothing recorded here right now.* The 2026-08-19 docs-polish round left this
-zone empty on purpose, so in-flight arcs land their entries in a clean file.
+- [ ] **Driver scaling (branch `mdd/driver-scaling`, 2026-12-10, unmerged).**
+      Landed on the branch: ground facts are kernel-checked once each as
+      private lemmas (`groundLemma`), the world is a constant, world lookups
+      go through a code table (`Replay/Lemmas/WorldCodes`), `tryReplay` makes
+      one kernel pass. Open, in the order measurement suggests:
+  - [ ] the `deps [...]` cross-book transfer re-replays the dependency's
+        theorems at every consumer world (~200k heartbeats per consumer
+        module; the reason Bsort/Isort/Msort/OrderedPerms/Qsort's first
+        `deps` site still needs a raise) — replay once world-parametrically
+        and instantiate, or persist the transferred constants;
+  - [ ] the driver runs INTERPRETED inside `driver_replayed%`; the same
+        replay is several times cheaper in the compiled CLI — decide whether
+        the driver library should be precompiled;
+  - [ ] per-theorem telescope declares one totality hypothesis per world
+        defun, and a failed cross-book replay is retried by every consumer;
+  - [ ] remaining elaborator checks: `Meta.check` at
+        `ParametricInstantiate.lean` (three sites) and `Decrease.lean`;
+        `checkDpProofClean` / `collectProofAxioms` re-walk the constant
+        closure on every call.
+  - [ ] seven `set_option maxHeartbeats` raises on `driver_replayed%` sites
+        remain needed (Qsort ×3, OrderedPerms, Bsort, Isort, Msort) plus
+        EquisortParametric ×2; their bounds are now far above the measured
+        cost.
 
 ## Live backlog
 
