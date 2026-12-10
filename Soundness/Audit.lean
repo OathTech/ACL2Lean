@@ -13,6 +13,8 @@ open ACL2.Soundness
 
 -- headline theorems
 #print axioms soundness_fragment
+#print axioms holds_not_refutable
+#print axioms valid_not_refutable
 #print axioms soundness_fragment_exists
 #print axioms soundness_core
 #print axioms fragment_provable_evalOpt

@@ -341,6 +341,21 @@ theorem soundness_fragment_exists :
       (∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) → Valid (ourStruct sym) φ :=
   ⟨symWitness, fun _ _ h hΦ => soundness_fragment symWitness hΦ h⟩
 
+/-- NON-REFUTATION. A formula that holds in this project's model at even one
+    valuation cannot be refuted by the fragment: the logic never proves the
+    negation of something the model makes true. This is the contrapositive
+    of `soundness_fragment`, stated in the direction the replay relies on. -/
+theorem holds_not_refutable (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym]
+    {φ : KFormula} {ρ : Valuation SExpr} (hφ : Holds (ourStruct sym) ρ φ) :
+    ¬ ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.not φ) :=
+  fun h => soundness_fragment sym (Φ := ∅) (by simp) h ρ hφ
+
+/-- `holds_not_refutable` for a formula valid in the model. -/
+theorem valid_not_refutable (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym]
+    {φ : KFormula} (hφ : Valid (ourStruct sym) φ) :
+    ¬ ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.not φ) :=
+  holds_not_refutable sym (ρ := fun _ => SExpr.nil) (hφ _)
+
 /-- CONDITIONAL on `SymPkgAxioms sym`. Soundness of the Kestrel logic minus
     the three refuted axioms: for an interpretation `sym` of the primitives
     our model lacks that satisfies the 20 symbol/package axioms (ASSUMED —

@@ -29,6 +29,11 @@ every per-axiom obligation; each line should read
    the 87 term axioms (`provedTermAxioms`: all but the 3 refuted and the 20
    symbol/package axioms), every formula provable from valid assumptions is
    valid in `ourStruct symWitness`.
+   Its contrapositive is stated separately as **`holds_not_refutable`** /
+   **`valid_not_refutable`**: a formula that holds in the model cannot have
+   its negation proved in the fragment. (The converse of soundness, "true in
+   the model implies provable", is not proved and cannot hold for all
+   formulas; for ground evaluation facts it is open.)
 3. **`soundness_core`** — conditional. For the logic minus only the 3 refuted
    axioms (`coreTermAxioms`, 84 term axioms), the same holds in `ourStruct
    sym` for any `sym` satisfying three assumptions, one of which
