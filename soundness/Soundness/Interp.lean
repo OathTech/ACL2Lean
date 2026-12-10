@@ -18,7 +18,8 @@ value universe `SExpr`:
    `ACL2-COUNT`, `MEMBER-EQUAL`, …), by the Lean functions in `Ext` below.
    These are NOT part of this project's trusted core: in the pipeline such
    functions are `World` entries evaluated by `evalOpt`. Relating the two is
-   a separate obligation (`Soundness/Target.lean`, `bridge`);
+   NOT done in this workspace (`bridge`, `Soundness/Bridge.lean`, covers only
+   terms built from `IF` and `callBuiltin` primitives);
 4. otherwise — the 7 primitives the Kestrel logic axiomatises and our model
    has no counterpart for at all (`COMPLEX`, `SYMBOL-NAME`,
    `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`,

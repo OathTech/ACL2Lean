@@ -4,8 +4,9 @@ import Soundness.Interp
 # Evaluating Kestrel terms in our structure
 
 Simp infrastructure (`ksimp`) that turns "`axiomX` is valid in `ourStruct`"
-into a statement about the `Logic` primitives, plus the one assumption the
-whole development makes about the unmodelled symbol layer (`SymLayer`).
+into a statement about the `Logic` primitives, plus the assumption the whole
+development makes about how the unmodelled symbol layer denotes four symbols
+(`SymLayer`).
 -/
 
 namespace ACL2.Soundness
@@ -61,10 +62,11 @@ theorem evalTerm_string (codes : List UInt8) :
   rw [this, makeCharacterList_chars]
   simp
 
-/-- The ONE assumption made about the symbol layer our model does not have
-    (`INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`): the four symbols the
-    Kestrel axioms spell out as terms (`T`, `NIL`, `LIST`, `STRING`) denote
-    the values our model uses for them. -/
+/-- The assumption every result here makes about the symbol layer our model
+    does not have (`INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`): the four
+    symbols the Kestrel axioms spell out as terms (`T`, `NIL`, `LIST`,
+    `STRING`) denote the values our model uses for them. Satisfiable
+    (`symWitness`, `Soundness/Target.lean`). -/
 class SymLayer (sym : SymPrims) : Prop where
   t : ∀ ρ, evalTerm (ourStruct sym) ρ symT = SExpr.t
   nil : ∀ ρ, evalTerm (ourStruct sym) ρ symNil = SExpr.nil

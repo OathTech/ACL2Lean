@@ -668,3 +668,31 @@ type is modeled, so it stays fail-closed (`<refused>`), pinned
 `known-bug bug:BUG-011 lean <refused>` in sharp-numeric.lisp; needs the df type
 first (a modeling decision, deferred). Distinct from BUG-004 (bare `.`-token
 floats, no `#`) and BUG-005 (radix `#x/#b/#o/#Nr`, the standard CL reader).
+
+## BUG-028 — strings are Unicode `String`s: non-byte characters, and `coerce` truncates them
+Status: open
+Pinned-by: none (found by proof, 2026-12-10: `not_ax_CoerceInverse2` in
+`soundness/Soundness/Axioms.lean`; not yet pinned in the differential corpus —
+how the harness and real ACL2 treat non-ASCII source bytes has not been run)
+An ACL2 string is a sequence of ACL2 characters, i.e. of codes 0–255
+(`coerce-inverse-2`: `(implies (stringp x) (equal (coerce (coerce x 'list)
+'string) x))`). Our `Atom.string` carries a Lean `String` (Unicode scalar
+values), so the value universe contains strings that are not ACL2 objects at
+all — any string with a code point ≥ 256 — while `Atom.char` is a byte.
+`Logic.coerce x 'list` maps each code point through `UInt8.ofNat c.toNat`
+(truncation mod 256), so on such a string the `'list`/`'string` round trip is
+not the identity and `coerce-inverse-2` is FALSE in the model: proved in Lean
+as `not_ax_CoerceInverse2` (counterexample: the one-character string with
+code point 256), which is why that axiom is excluded from the Kestrel
+soundness target (`soundness/README.md`). It is reachable from source text,
+not only from hand-built values: the reader keeps a non-ASCII character in a
+string literal as ONE code point (observed 2026-12-10: parsing `"€"` gives a
+string whose `(coerce … 'list)` is the single character with code 172 and
+whose round trip differs from the original), where ACL2's byte-oriented
+reader is expected to see the UTF-8 bytes as three characters (inferred from
+the ACL2 character model; real ACL2 was not run on this input). Same
+pattern as BUG-012 (junk outside ACL2's value space), in the string space.
+Fix options: restrict `Atom.string` to byte strings at the type level (the
+BUG-012 Option A route) with the reader decoding source bytes, or make the
+reader refuse non-Latin-1 string characters (fail-closed) and carry the
+invariant.
