@@ -94,10 +94,10 @@ theorem defMap_get?_go_mem {s : Symbol} {v : List Symbol × SExpr} :
   | (k, v') :: rest, h => by
     by_cases hk : (k == s) = true
     · refine ⟨k, ?_, hk⟩
-      rw [DefMap.get?.go, if_pos hk] at h
+      rw [DefMap.get?.go, ite_eq_left hk] at h
       simp at h
       simp [h]
-    · rw [DefMap.get?.go, if_neg hk] at h
+    · rw [DefMap.get?.go, ite_eq_right hk] at h
       obtain ⟨k', hm, hks⟩ := defMap_get?_go_mem rest h
       exact ⟨k', List.mem_cons_of_mem _ hm, hks⟩
 
@@ -200,9 +200,9 @@ theorem evalOpt_fnfree_agree (names : List Symbol) (w w' : World)
       simp only [fnFreeTerm, Bool.and_eq_true] at hfree
       simp only [evalOptStep_cons_lam]
       by_cases hlam : lam.isNamed "LAMBDA" = true
-      case neg => rw [if_neg hlam, if_neg hlam]
+      case neg => rw [ite_eq_right hlam, ite_eq_right hlam]
       case pos =>
-        rw [if_pos hlam, if_pos hlam]
+        rw [ite_eq_left hlam, ite_eq_left hlam]
         match hfl : lamFormals? formalsE, hal : argsExpr.toList? with
         | some formals, some args =>
           dsimp
@@ -213,10 +213,10 @@ theorem evalOpt_fnfree_agree (names : List Symbol) (w w' : World)
           | some argVals =>
             dsimp only [Option.bind]
             by_cases hlen : formals.length = argVals.length
-            · simp only [hlen, if_true]
+            · simp only [hlen, ite_true]
               exact IH (bindArgsOver env formals argVals) lamBody
                 hfree.1.2.2.1
-            · simp only [hlen, if_false]
+            · simp only [hlen, ite_false]
         | none, some _ => rfl
         | none, none => rfl
         | some _, none => rfl
@@ -224,10 +224,10 @@ theorem evalOpt_fnfree_agree (names : List Symbol) (w w' : World)
       simp only [fnFreeTerm, Bool.and_eq_true] at hfree
       simp only [evalOptStep_cons_symbol]
       by_cases hq : s.isNamed "QUOTE" = true
-      · rw [if_pos hq, if_pos hq]
-      · rw [if_neg hq, if_neg hq]
+      · rw [ite_eq_left hq, ite_eq_left hq]
+      · rw [ite_eq_right hq, ite_eq_right hq]
         by_cases hif : s.isNamed "IF" = true
-        · rw [if_pos hif, if_pos hif]
+        · rw [ite_eq_left hif, ite_eq_left hif]
           match hal : argsExpr.toList? with
           | some [c, tt, e] =>
             dsimp only []
@@ -240,9 +240,9 @@ theorem evalOpt_fnfree_agree (names : List Symbol) (w w' : World)
           | some [_, _] => rfl
           | some (_ :: _ :: _ :: _ :: _) => rfl
           | none => rfl
-        · rw [if_neg hif, if_neg hif]
+        · rw [ite_eq_right hif, ite_eq_right hif]
           by_cases hlet : (s.isNamed "LET" || s.isNamed "LET*") = true
-          · rw [if_pos hlet, if_pos hlet]
+          · rw [ite_eq_left hlet, ite_eq_left hlet]
             match hal : argsExpr.toList? with
             | some [bindings, body] =>
               dsimp only []
@@ -278,7 +278,7 @@ theorem evalOpt_fnfree_agree (names : List Symbol) (w w' : World)
             | some [_] => dsimp only []
             | some (_ :: _ :: _ :: _) => dsimp only []
             | none => dsimp only []
-          · rw [if_neg hlet, if_neg hlet]
+          · rw [ite_eq_right hlet, ite_eq_right hlet]
             match hal : argsExpr.toList? with
             | some args =>
               try dsimp only []
@@ -300,12 +300,12 @@ theorem evalOpt_fnfree_agree (names : List Symbol) (w w' : World)
                 | some (formals, body) =>
                   dsimp only []
                   by_cases hlen : formals.length = argVals.length
-                  · simp only [hlen, if_true]
+                  · simp only [hlen, ite_true]
                     have hbF : fnFreeTerm names body = true := by
                       obtain ⟨k, hmem, _⟩ := defMap_get?_mem hget
                       exact List.all_eq_true.mp hw _ hmem
                     exact IH (bindArgs formals argVals) body hbF
-                  · simp only [hlen, if_false]
+                  · simp only [hlen, ite_false]
                 | none => rfl
             | none => rfl
 
@@ -395,7 +395,7 @@ theorem evalOpt_fnexpand_transport
       -- translated let: WellScoped supplies the invariants
       obtain ⟨hlam, ⟨lformals, hform, hclosed⟩, hbws, hspineWs⟩ :=
         WellScoped_lam_parts hws
-      simp only [evalOptStep_cons_lam, hlam, if_true, hform] at h
+      simp only [evalOptStep_cons_lam, hlam, ite_true, hform] at h
       revert h
       match hal : argsExpr.toList? with
       | none => intro h; exact absurd h (by simp)
@@ -414,7 +414,7 @@ theorem evalOpt_fnexpand_transport
               else none) : Option SExpr)
               = if lformals.length = argVals.length then
                 evalOpt F w' (bindArgsOver env lformals argVals) lamBody
-              else none from rfl, if_neg hlen] at h
+              else none from rfl, ite_eq_right hlen] at h
             exact absurd h (by simp)
           case pos =>
             rw [show ((some argVals >>= fun argVals =>
@@ -423,7 +423,7 @@ theorem evalOpt_fnexpand_transport
               else none) : Option SExpr)
               = if lformals.length = argVals.length then
                 evalOpt F w' (bindArgsOver env lformals argVals) lamBody
-              else none from rfl, if_pos hlen] at h
+              else none from rfl, ite_eq_left hlen] at h
             -- the substituted term: the dedicated lambda arm keeps the
             -- binder; body and actuals are substituted — conv_lam
             -- reassembles from the IHs
@@ -455,13 +455,13 @@ theorem evalOpt_fnexpand_transport
         -- QUOTE: the guard leaves the whole term; the step ignores rec
         have hid : substFnCalls σ (.cons (.atom (.symbol s)) argsExpr)
             = .cons (.atom (.symbol s)) argsExpr := by
-          rw [substFnCalls, if_pos (show (s.name == "QUOTE") = true from hq)]
+          rw [substFnCalls, ite_eq_left (show (s.name == "QUOTE") = true from hq)]
         rw [hid]
-        simp only [evalOptStep_cons_symbol, if_pos hq] at h
+        simp only [evalOptStep_cons_symbol, ite_eq_left hq] at h
         exact ⟨1, fun f hf => by
           obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
           show evalOptStep (evalOpt g) w' env _ = some v
-          simp only [evalOptStep_cons_symbol, if_pos hq]
+          simp only [evalOptStep_cons_symbol, ite_eq_left hq]
           exact h⟩
       case neg =>
       have hqf : s.isNamed "QUOTE" = false := Bool.eq_false_iff.mpr hq
@@ -472,7 +472,7 @@ theorem evalOpt_fnexpand_transport
       case pos =>
         -- IF: recompose branchwise; assembled by hand (the step
         -- dispatches on isNamed, so no literal-symbol coupling)
-        simp only [evalOptStep_cons_symbol, if_neg hq, if_pos hif] at h
+        simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_left hif] at h
         have hfind : σ.find? (fun e => e.1 == s) = none := by
           rw [List.find?_eq_none]
           intro e he hbeq
@@ -494,7 +494,7 @@ theorem evalOpt_fnexpand_transport
             have hid : substFnCalls σ (.cons (.atom (.symbol s)) argsExpr)
                 = .cons (.atom (.symbol s))
                     (substFnList σ argsExpr) := by
-              rw [substFnCalls, if_neg hqname]
+              rw [substFnCalls, ite_eq_right hqname]
               dsimp only []
               rw [hfind]
             rw [hid]
@@ -505,33 +505,33 @@ theorem evalOpt_fnexpand_transport
               rw [substFnList_toList?, hal]; rfl
             cases htb : Logic.toBool cv with
             | true =>
-              rw [if_pos htb] at h
+              rw [ite_eq_left htb] at h
               obtain ⟨Nt, htC⟩ := IH env tt v (hels tt (by simp)) h
               refine ⟨max Nc Nt + 1, fun f hf => ?_⟩
               obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
               show evalOptStep (evalOpt g) w' env _ = some v
-              simp only [evalOptStep_cons_symbol, if_neg hq, if_pos hif,
+              simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_left hif,
                 hargs']
               rw [hcC g (by omega)]
               have hbr : (if Logic.toBool cv then
                   evalOpt g w' env (substFnCalls σ tt)
                 else evalOpt g w' env (substFnCalls σ e)) = some v := by
-                rw [if_pos htb]
+                rw [ite_eq_left htb]
                 exact htC g (by omega)
               exact hbr
             | false =>
-              rw [if_neg (by rw [htb]; simp)] at h
+              rw [ite_eq_right (by rw [htb]; simp)] at h
               obtain ⟨Ne, heC⟩ := IH env e v (hels e (by simp)) h
               refine ⟨max Nc Ne + 1, fun f hf => ?_⟩
               obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
               show evalOptStep (evalOpt g) w' env _ = some v
-              simp only [evalOptStep_cons_symbol, if_neg hq, if_pos hif,
+              simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_left hif,
                 hargs']
               rw [hcC g (by omega)]
               have hbr : (if Logic.toBool cv then
                   evalOpt g w' env (substFnCalls σ tt)
                 else evalOpt g w' env (substFnCalls σ e)) = some v := by
-                rw [if_neg (by rw [htb]; simp)]
+                rw [ite_eq_right (by rw [htb]; simp)]
                 exact heC g (by omega)
               exact hbr
         | some [] => intro h; exact absurd h (by simp)
@@ -541,8 +541,8 @@ theorem evalOpt_fnexpand_transport
         | none => intro h; exact absurd h (by simp)
       case neg =>
         -- general application: alias / defined / builtin
-        simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hif,
-          if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+        simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hif,
+          ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
             ¬((s.isNamed "LET" || s.isNamed "LET*") = true))] at h
         revert h
         match hal : argsExpr.toList? with
@@ -587,15 +587,15 @@ theorem evalOpt_fnexpand_transport
                   evalOpt F w' (bindArgs formals argVals) body
                 else none) = some v := h
               by_cases hlen2 : formals.length = argVals.length
-              case neg => rw [if_neg hlen2] at h; exact absurd h (by simp)
-              rw [if_pos hlen2] at h
+              case neg => rw [ite_eq_right hlen2] at h; exact absurd h (by simp)
+              rw [ite_eq_left hlen2] at h
               have hid : substFnCalls σ (.cons (.atom (.symbol fn)) argsExpr)
                   = substTerm formals (args.map (substFnCalls σ)) body := by
-                rw [substFnCalls, if_neg hqname]
+                rw [substFnCalls, ite_eq_right hqname]
                 dsimp only []
                 rw [hσf, hspine']
                 dsimp only []
-                rw [if_pos (by
+                rw [ite_eq_left (by
                   simp [hlen2, ← hlenAV])]
               rw [hid]
               obtain ⟨Ns, hsub⟩ := evalOpt_substTerm_substN w' env formals
@@ -623,7 +623,7 @@ theorem evalOpt_fnexpand_transport
               -- non-alias: rebuilt application; body/builtin untouched
               have hid : substFnCalls σ (.cons (.atom (.symbol s)) argsExpr)
                   = .cons (.atom (.symbol s)) (substFnList σ argsExpr) := by
-                rw [substFnCalls, if_neg hqname]
+                rw [substFnCalls, ite_eq_right hqname]
                 dsimp only []
                 rw [hσf]
               rw [hid]
@@ -637,21 +637,20 @@ theorem evalOpt_fnexpand_transport
                     evalOpt F w' (bindArgs formals argVals) body
                   else none) = some v := h
                 by_cases hlen2 : formals.length = argVals.length
-                case neg => rw [if_neg hlen2] at h; exact absurd h (by simp)
-                rw [if_pos hlen2] at h
+                case neg => rw [ite_eq_right hlen2] at h; exact absurd h (by simp)
+                rw [ite_eq_left hlen2] at h
                 refine ⟨max Nm F + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v
-                simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hif,
-                  if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+                simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hif,
+                  ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
                     ¬((s.isNamed "LET" || s.isNamed "LET*") = true)),
                   hspine']
-                try dsimp only []
                 rw [hm g (by omega), hget]
                 replace : (if formals.length = argVals.length then
                     evalOpt g w' (bindArgs formals argVals) body
                   else none) = some v := by
-                  rw [if_pos hlen2]
+                  rw [ite_eq_left hlen2]
                   exact evalOpt_ge_fuel F g w' _ body v h (by omega)
                 exact this
               | none =>
@@ -660,11 +659,10 @@ theorem evalOpt_fnexpand_transport
                 refine ⟨Nm + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v
-                simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hif,
-                  if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+                simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hif,
+                  ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
                     ¬((s.isNamed "LET" || s.isNamed "LET*") = true)),
                   hspine']
-                try dsimp only []
                 rw [hm g (by omega), hget]
                 exact h
     | .cons (.atom (.number _)) _ | .cons (.atom (.string _)) _
@@ -728,19 +726,19 @@ theorem defMap_get?_go_filter (s s' : Symbol) (hne : (s' == s) = false) :
   | (k, v) :: rest => by
     rw [List.filter_cons]
     by_cases hk : (k != s) = true
-    · rw [if_pos (by simpa using hk)]
+    · rw [ite_eq_left (by simpa using hk)]
       by_cases hks : (k == s') = true
-      · rw [DefMap.get?.go, if_pos hks, DefMap.get?.go, if_pos hks]
-      · rw [DefMap.get?.go, if_neg hks, DefMap.get?.go, if_neg hks]
+      · rw [DefMap.get?.go, ite_eq_left hks, DefMap.get?.go, ite_eq_left hks]
+      · rw [DefMap.get?.go, ite_eq_right hks, DefMap.get?.go, ite_eq_right hks]
         exact defMap_get?_go_filter s s' hne rest
-    · rw [if_neg (by simpa using hk)]
+    · rw [ite_eq_right (by simpa using hk)]
       have hkeq : k = s := by simpa [bne] using hk
       have hks : (k == s') = false := by
         subst hkeq
         cases hb : (k == s') with
         | false => rfl
         | true => rw [eq_of_beq hb] at hne; simp at hne
-      rw [DefMap.get?.go, if_neg (by simp [hks])]
+      rw [DefMap.get?.go, ite_eq_right (by simp [hks])]
       exact defMap_get?_go_filter s s' hne rest
 
 /-- `DefMap.insert` affects only its key. -/
@@ -750,9 +748,9 @@ theorem defMap_get?_insert (m : DefMap) (s s' : Symbol)
   show DefMap.get?.go s' ((s, v) :: m.entries.filter (fun kv => kv.1 != s))
     = _
   by_cases h : (s' == s) = true
-  · rw [if_pos h, DefMap.get?.go, if_pos (by
+  · rw [ite_eq_left h, DefMap.get?.go, ite_eq_left (by
       rw [eq_of_beq h]; simp)]
-  · rw [if_neg h, DefMap.get?.go, if_neg (by
+  · rw [ite_eq_right h, DefMap.get?.go, ite_eq_right (by
       cases hb : (s == s') with
       | false => simp
       | true => rw [eq_of_beq hb] at h; simp at h)]
@@ -780,7 +778,7 @@ theorem withAliases_agree (w : World) :
       | false => rfl
       | true => rw [show s = e.1 from eq_of_beq hb] at h; simp at h
     show ((World.withAliases w rest).defs.insert e.1 _).get? s = _
-    rw [defMap_get?_insert, if_neg (by simp [hs])]
+    rw [defMap_get?_insert, ite_eq_right (by simp [hs])]
     refine withAliases_agree w rest s ?_
     simp at h
     simpa using h.2
@@ -795,7 +793,7 @@ theorem withAliases_get (w : World) :
   | e0 :: rest, hnd, e, he => by
     rcases List.mem_cons.mp he with rfl | hmem
     · show ((World.withAliases w rest).defs.insert e.1 _).get? e.1 = _
-      rw [defMap_get?_insert, if_pos (by simp)]
+      rw [defMap_get?_insert, ite_eq_left (by simp)]
     · have hne : (e.1 == e0.1) = false := by
         have h0 := (List.nodup_cons.mp hnd).1
         cases hb : (e.1 == e0.1) with
@@ -806,7 +804,7 @@ theorem withAliases_get (w : World) :
             exact List.mem_map_of_mem hmem
           exact absurd this h0
       show ((World.withAliases w rest).defs.insert e0.1 _).get? e.1 = _
-      rw [defMap_get?_insert, if_neg (by simp [hne])]
+      rw [defMap_get?_insert, ite_eq_right (by simp [hne])]
       exact withAliases_get w rest (List.nodup_cons.mp hnd).2 e hmem
 
 /-! ## B″ prerequisites: simple alias arguments
@@ -914,10 +912,10 @@ theorem simpleArg_conv (σ : List (Symbol × List Symbol × SExpr))
     | none => cases x.isNamed "T" <;> rfl
   | .cons (.atom (.symbol q)) (.cons u .nil), h => by
     have hq : (q.name == "QUOTE") = true := by simpa [simpleArg] using h
-    refine ⟨by rw [substFnCalls, if_pos hq], u, fun f hf => ?_⟩
+    refine ⟨by rw [substFnCalls, ite_eq_left hq], u, fun f hf => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     show evalOptStep (evalOpt g) w env _ = some u
-    simp only [evalOptStep_cons_symbol, if_pos (show q.isNamed "QUOTE" = true from hq)]
+    simp only [evalOptStep_cons_symbol, ite_eq_left (show q.isNamed "QUOTE" = true from hq)]
 
 /-- `spineAllSimple` spines are proper and their elements simple. -/
 theorem spineAllSimple_toList? :
@@ -988,7 +986,7 @@ theorem evalOpt_fncontract_transport
         (.cons formalsE (.cons lamBody .nil))) argsExpr =>
       obtain ⟨hlam, ⟨lformals, hform, hclosed⟩, hbws, hspineWs⟩ :=
         WellScoped_lam_parts hws
-      simp only [aliasArgsSimple, hlam, if_true, Bool.and_eq_true] at hsimp
+      simp only [aliasArgsSimple, hlam, ite_true, Bool.and_eq_true] at hsimp
       -- the image (the binder-preserving lambda arm)
       rw [show substFnCalls σ (.cons (.cons (.atom (.symbol lam))
             (.cons formalsE (.cons lamBody .nil))) argsExpr)
@@ -999,7 +997,7 @@ theorem evalOpt_fncontract_transport
             (.cons formalsE (.cons (substFnCalls σ lamBody) .nil)))
             (substFnList σ argsExpr))
           = evalOptStep (evalOpt F) w' env _ from rfl] at h
-      simp only [evalOptStep_cons_lam, hlam, if_true, hform] at h
+      simp only [evalOptStep_cons_lam, hlam, ite_true, hform] at h
       revert h
       match hal : argsExpr.toList? with
       | none =>
@@ -1013,7 +1011,6 @@ theorem evalOpt_fncontract_transport
             = (argsExpr.toList?).map (List.map (substFnCalls σ))
           from substFnList_toList? σ argsExpr, hal]
         simp only [Option.map_some]
-        try dsimp only []
         intro h
         cases hmap : (args.map (substFnCalls σ)).mapM
             (fun a => evalOpt F w' env a) with
@@ -1030,7 +1027,7 @@ theorem evalOpt_fncontract_transport
               = if lformals.length = argVals.length then
                 evalOpt F w' (bindArgsOver env lformals argVals)
                   (substFnCalls σ lamBody)
-              else none from rfl, if_neg hlen] at h
+              else none from rfl, ite_eq_right hlen] at h
             exact absurd h (by simp)
           case pos =>
             rw [show ((some argVals >>= fun argVals =>
@@ -1041,7 +1038,7 @@ theorem evalOpt_fncontract_transport
               = if lformals.length = argVals.length then
                 evalOpt F w' (bindArgsOver env lformals argVals)
                   (substFnCalls σ lamBody)
-              else none from rfl, if_pos hlen] at h
+              else none from rfl, ite_eq_left hlen] at h
             have hlenA : args.length = argVals.length := by
               have := mapM_some_length
                 (f := fun a => evalOpt F w' env a) hmap
@@ -1087,7 +1084,7 @@ theorem evalOpt_fncontract_transport
         -- the guard leaves the image = t: h is already about t
         rw [show substFnCalls σ (.cons (.atom (.symbol s)) argsExpr)
             = .cons (.atom (.symbol s)) argsExpr from by
-          rw [substFnCalls, if_pos (show (s.name == "QUOTE") = true from hq)]]
+          rw [substFnCalls, ite_eq_left (show (s.name == "QUOTE") = true from hq)]]
           at h
         exact ⟨F + 1, fun f hf =>
           evalOpt_ge_fuel (F + 1) f w' env _ v h hf⟩
@@ -1116,7 +1113,7 @@ theorem evalOpt_fncontract_transport
           have := List.find?_some hσf; simpa using this)
         subst hfs
         have hsimp' : spineAllSimple argsExpr = true := by
-          simp only [aliasArgsSimple, if_neg hqname, hcont, if_pos] at hsimp
+          simp only [aliasArgsSimple, ite_eq_right hqname, hcont, ite_eq_left] at hsimp
           exact hsimp
         obtain ⟨args, hal, hallSimple⟩ := spineAllSimple_toList? hsimp'
         -- per-arg trivial convergence + substFn-invariance
@@ -1138,11 +1135,11 @@ theorem evalOpt_fncontract_transport
         case pos =>
           have hid : substFnCalls σ (.cons (.atom (.symbol fn)) argsExpr)
               = substTerm formals args body := by
-            rw [substFnCalls, if_neg hqname]
+            rw [substFnCalls, ite_eq_right hqname]
             dsimp only []
             rw [hσf, hspine']
             dsimp only []
-            rw [if_pos (by simp [hlen])]
+            rw [ite_eq_left (by simp [hlen])]
           rw [hid] at h
           have hlenFV : formals.length = vals.length := by omega
           have hconvE : ∀ p ∈ args.zip vals,
@@ -1170,10 +1167,9 @@ theorem evalOpt_fncontract_transport
           refine ⟨max (max Ns (F + 1)) Nm + 1, fun f hf => ?_⟩
           obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
           show evalOptStep (evalOpt g) w' env _ = some v
-          simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hifF,
-            if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+          simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hifF,
+            ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
               ¬((fn.isNamed "LET" || fn.isNamed "LET*") = true)), hal]
-          try dsimp only []
           rw [hm g (by omega), hσdef _ hmem]
           have hbody : evalOpt g w' (bindArgs formals vals) body
               = some v := by
@@ -1182,23 +1178,23 @@ theorem evalOpt_fncontract_transport
           have hfin : (if formals.length = vals.length then
               evalOpt g w' (bindArgs formals vals) body
             else none) = some v := by
-            rw [if_pos hlenFV]; exact hbody
+            rw [ite_eq_left hlenFV]; exact hbody
           exact hfin
         case neg =>
           -- arity mismatch: the image is the REBUILT application, whose
           -- step's own length check refutes the convergence hypothesis
           have hid : substFnCalls σ (.cons (.atom (.symbol fn)) argsExpr)
               = .cons (.atom (.symbol fn)) (substFnList σ argsExpr) := by
-            rw [substFnCalls, if_neg hqname]
+            rw [substFnCalls, ite_eq_right hqname]
             dsimp only []
             rw [hσf, hspine']
             dsimp only []
-            rw [if_neg (by simpa using hlen)]
+            rw [ite_eq_right (by simpa using hlen)]
           rw [hid, show evalOpt (F+1) w' env (.cons (.atom (.symbol fn))
               (substFnList σ argsExpr))
             = evalOptStep (evalOpt F) w' env _ from rfl] at h
-          simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hifF,
-            if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+          simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hifF,
+            ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
               ¬((fn.isNamed "LET" || fn.isNamed "LET*") = true)),
             hspine'] at h
           revert h
@@ -1212,12 +1208,12 @@ theorem evalOpt_fncontract_transport
             replace h : (if formals.length = rvals.length then
                 evalOpt F w' (bindArgs formals rvals) body
               else none) = some v := h
-            rw [if_neg (by omega)] at h
+            rw [ite_eq_right (by omega)] at h
             exact absurd h (by simp)
       | false =>
         -- non-alias: bodies untouched; mirror of B′'s general arm
         have hsimp' : aliasArgsSpine (σ.map (·.1)) argsExpr = true := by
-          simp only [aliasArgsSimple, if_neg hqname, hcont] at hsimp
+          simp only [aliasArgsSimple, ite_eq_right hqname, hcont] at hsimp
           simpa using hsimp
         have hσf : σ.find? (fun e => e.1 == s) = none := by
           rw [List.find?_eq_none]
@@ -1229,7 +1225,7 @@ theorem evalOpt_fncontract_transport
           rw [hcont] at this; exact absurd this (by simp)
         have hid : substFnCalls σ (.cons (.atom (.symbol s)) argsExpr)
             = .cons (.atom (.symbol s)) (substFnList σ argsExpr) := by
-          rw [substFnCalls, if_neg hqname]
+          rw [substFnCalls, ite_eq_right hqname]
           dsimp only []
           rw [hσf]
         rw [hid, show evalOpt (F+1) w' env (.cons (.atom (.symbol s))
@@ -1237,7 +1233,7 @@ theorem evalOpt_fncontract_transport
           = evalOptStep (evalOpt F) w' env _ from rfl] at h
         by_cases hif : s.isNamed "IF" = true
         case pos =>
-          simp only [evalOptStep_cons_symbol, if_neg hq, if_pos hif] at h
+          simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_left hif] at h
           revert h
           match hal : argsExpr.toList? with
           | some [c, tt, e] =>
@@ -1245,7 +1241,6 @@ theorem evalOpt_fncontract_transport
                 = (argsExpr.toList?).map (List.map (substFnCalls σ))
               from substFnList_toList? σ argsExpr, hal]
             simp only [Option.map_some, List.map_cons, List.map_nil]
-            try dsimp only []
             intro h
             have hels := WellScoped_of_mem_spine hal hspineWs
             have hsimps := aliasArgs_of_mem_spine hsimp' hal
@@ -1260,35 +1255,35 @@ theorem evalOpt_fncontract_transport
                 (hsimps c (by simp)) hc
               cases htb : Logic.toBool cv with
               | true =>
-                rw [if_pos htb] at h
+                rw [ite_eq_left htb] at h
                 obtain ⟨Nt, htC⟩ := IH env tt v (hels tt (by simp))
                   (hsimps tt (by simp)) h
                 refine ⟨max Nc Nt + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v
-                simp only [evalOptStep_cons_symbol, if_neg hq,
-                  if_pos hif, hal]
+                simp only [evalOptStep_cons_symbol, ite_eq_right hq,
+                  ite_eq_left hif, hal]
                 rw [hcC g (by omega)]
                 have hbr : (if Logic.toBool cv then
                     evalOpt g w' env tt
                   else evalOpt g w' env e) = some v := by
-                  rw [if_pos htb]
+                  rw [ite_eq_left htb]
                   exact htC g (by omega)
                 exact hbr
               | false =>
-                rw [if_neg (by rw [htb]; simp)] at h
+                rw [ite_eq_right (by rw [htb]; simp)] at h
                 obtain ⟨Ne, heC⟩ := IH env e v (hels e (by simp))
                   (hsimps e (by simp)) h
                 refine ⟨max Nc Ne + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v
-                simp only [evalOptStep_cons_symbol, if_neg hq,
-                  if_pos hif, hal]
+                simp only [evalOptStep_cons_symbol, ite_eq_right hq,
+                  ite_eq_left hif, hal]
                 rw [hcC g (by omega)]
                 have hbr : (if Logic.toBool cv then
                     evalOpt g w' env tt
                   else evalOpt g w' env e) = some v := by
-                  rw [if_neg (by rw [htb]; simp)]
+                  rw [ite_eq_right (by rw [htb]; simp)]
                   exact heC g (by omega)
                 exact hbr
           | some [] =>
@@ -1317,8 +1312,8 @@ theorem evalOpt_fncontract_transport
               from substFnList_toList? σ argsExpr, hal]
             intro h; exact absurd h (by simp)
         case neg =>
-          simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hif,
-            if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+          simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hif,
+            ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
               ¬((s.isNamed "LET" || s.isNamed "LET*") = true))] at h
           revert h
           match hal : argsExpr.toList? with
@@ -1332,7 +1327,6 @@ theorem evalOpt_fncontract_transport
                 = (argsExpr.toList?).map (List.map (substFnCalls σ))
               from substFnList_toList? σ argsExpr, hal]
             simp only [Option.map_some]
-            try dsimp only []
             intro h
             have hels := WellScoped_of_mem_spine hal hspineWs
             have hsimps := aliasArgs_of_mem_spine hsimp' hal
@@ -1371,20 +1365,19 @@ theorem evalOpt_fncontract_transport
                     evalOpt F w' (bindArgs formals argVals) body
                   else none) = some v := h
                 by_cases hlen : formals.length = argVals.length
-                case neg => rw [if_neg hlen] at h; exact absurd h (by simp)
-                rw [if_pos hlen] at h
+                case neg => rw [ite_eq_right hlen] at h; exact absurd h (by simp)
+                rw [ite_eq_left hlen] at h
                 refine ⟨max Nm F + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v
-                simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hif,
-                  if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+                simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hif,
+                  ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
                     ¬((s.isNamed "LET" || s.isNamed "LET*") = true)), hal]
-                try dsimp only []
                 rw [hm g (by omega), hget]
                 have hfin : (if formals.length = argVals.length then
                     evalOpt g w' (bindArgs formals argVals) body
                   else none) = some v := by
-                  rw [if_pos hlen]
+                  rw [ite_eq_left hlen]
                   exact evalOpt_ge_fuel F g w' _ body v h (by omega)
                 exact hfin
               | none =>
@@ -1393,10 +1386,9 @@ theorem evalOpt_fncontract_transport
                 refine ⟨Nm + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v
-                simp only [evalOptStep_cons_symbol, if_neg hq, if_neg hif,
-                  if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+                simp only [evalOptStep_cons_symbol, ite_eq_right hq, ite_eq_right hif,
+                  ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
                     ¬((s.isNamed "LET" || s.isNamed "LET*") = true)), hal]
-                try dsimp only []
                 rw [hm g (by omega), hget]
                 exact h
 

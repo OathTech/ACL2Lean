@@ -893,8 +893,9 @@ partial def replayNodeWith (rec : NodeRec) (cfg : ReplayConfig) (ctx : ReplayCtx
       let hWellScoped ← proveByDecide
         (← mkEq (← mkAppM ``ACL2.Replay.WellScoped #[reflectSExpr t]) (mkConst ``Bool.true))
         s!"WellScoped rule term ({rname})"
-      mkAppM ``evalOpt_substTerm_substN
-        #[w, env, formalsE, argsE, valsE, reflectSExpr t, hWellScoped, hlenPf, hargs]
+      restateAtSubstLiteral (← mkAppM ``evalOpt_substTerm_substN
+        #[w, env, formalsE, argsE, valsE, reflectSExpr t, hWellScoped, hlenPf, hargs])
+        σvars σterms t
     -- premises: EvTrue w env' hᵢ from the recorded relief. Sources, per hyp:
     -- a silent-relief MARKER whose hyp matches hσ (recompute-and-check) —
     -- clause-context lookup; else the recorded relief chain (v1: one hyp

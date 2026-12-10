@@ -149,7 +149,7 @@ private theorem bindArgs_ax_x (va vx : SExpr) :
   -- v4.33 (4.29 #12244 family): simp no longer decides the ground
   -- `xS = aS` ite condition through the unreduced `Decidable` instance;
   -- discharge the mismatch branch explicitly (same for the two below).
-  rw [Env.get?_insert, if_neg (by decide)]; simp [Env.get?_insert]
+  rw [Env.get?_insert, ite_eq_right (by decide)]; simp [Env.get?_insert]
 private theorem bindArgs_ex_e (ve vx : SExpr) :
     (bindArgs [eS, xS] [ve, vx]).get? eS = some ve := by
   show ((({} : Env).insert xS vx).insert eS ve).get? eS = some ve
@@ -157,7 +157,7 @@ private theorem bindArgs_ex_e (ve vx : SExpr) :
 private theorem bindArgs_ex_x (ve vx : SExpr) :
     (bindArgs [eS, xS] [ve, vx]).get? xS = some vx := by
   show ((({} : Env).insert xS vx).insert eS ve).get? xS = some vx
-  rw [Env.get?_insert, if_neg (by decide)]; simp [Env.get?_insert]
+  rw [Env.get?_insert, ite_eq_right (by decide)]; simp [Env.get?_insert]
 private theorem bindArgs_xy_x (vx vy : SExpr) :
     (bindArgs [xS, yS] [vx, vy]).get? xS = some vx := by
   show ((({} : Env).insert yS vy).insert xS vx).get? xS = some vx
@@ -165,7 +165,7 @@ private theorem bindArgs_xy_x (vx vy : SExpr) :
 private theorem bindArgs_xy_y (vx vy : SExpr) :
     (bindArgs [xS, yS] [vx, vy]).get? yS = some vy := by
   show ((({} : Env).insert yS vy).insert xS vx).get? yS = some vy
-  rw [Env.get?_insert, if_neg (by decide)]; simp [Env.get?_insert]
+  rw [Env.get?_insert, ite_eq_right (by decide)]; simp [Env.get?_insert]
 
 /-! ## Exec functions (the two-stage lift, stage 1)
 
@@ -523,25 +523,25 @@ theorem perm_cons_native_of_replayed (w : World)
       show e.get? aS = some av
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   -- the antecedent: (memb a x) computes contains = t
   have hP : ∃ N, ∀ f ≥ N, evalOpt f w e (membT aT xT) = some SExpr.t := by
     have h := corr_memb_enc w h_memb h_no_consp h_no_equal h_no_car h_no_cdr
       xs e aT xT av ha hx
-    simpa only [hmem, cond_true] using h
+    simpa only [hmem, Bool.cond_true] using h
   -- (cons a y) encodes (av :: ys)
   have hcons : ∃ N, ∀ f ≥ N,
       evalOpt f w e (consT aT yT) = some (enc (av :: ys)) :=
@@ -630,13 +630,13 @@ theorem perm_symmetric_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = (({} : Env).insert yS (enc ys)).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
       rw [show e = (({} : Env).insert yS (enc ys)).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hA := corr_perm_enc w h_perm h_memb h_rm h_no_consp h_no_equal
     h_no_car h_no_cdr h_no_cons xs ys e xT yT hx hy
   have hC := corr_perm_enc w h_perm h_memb h_rm h_no_consp h_no_equal
@@ -670,21 +670,21 @@ theorem memb_rm_native_of_replayed (w : World)
       show e.get? aS = some av
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hb : ∃ N, ∀ f ≥ N, evalOpt f w e bT = some bv :=
     re_val_var_get w e { name := "B" } bv (by
       show e.get? bS = some bv
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hrm := corr_rm_enc w h_rm h_no_consp h_no_equal h_no_car h_no_cdr
     h_no_cons xs e bT xT bv hb hx
   have hA := corr_memb_enc w h_memb h_no_consp h_no_equal h_no_car h_no_cdr
@@ -718,21 +718,21 @@ theorem comm_rm_native_of_replayed (w : World)
       show e.get? aS = some av
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hb : ∃ N, ∀ f ≥ N, evalOpt f w e bT = some bv :=
     re_val_var_get w e { name := "B" } bv (by
       show e.get? bS = some bv
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hL := corr_rm_enc w h_rm h_no_consp h_no_equal h_no_car h_no_cdr
     h_no_cons (xs.erase bv) e aT (rmT bT xT) av ha
     (corr_rm_enc w h_rm h_no_consp h_no_equal h_no_car h_no_cdr h_no_cons
@@ -771,21 +771,21 @@ theorem perm_memb_native_of_replayed (w : World)
       show e.get? aS = some av
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hAnd := conv_and_conds w e (permT xT yT) (membT aT xT)
     (xs.isPerm ys) (xs.contains av)
     (corr_perm_enc w h_perm h_memb h_rm h_no_consp h_no_equal h_no_car
@@ -825,21 +825,21 @@ theorem perm_rm_native_of_replayed (w : World)
       show e.get? aS = some av
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
       rw [show e = ((({} : Env).insert yS (enc ys)).insert xS (enc xs)).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hA := corr_perm_enc w h_perm h_memb h_rm h_no_consp h_no_equal
     h_no_car h_no_cdr h_no_cons xs ys e xT yT hx hy
   have hC := corr_perm_enc w h_perm h_memb h_rm h_no_consp h_no_equal
@@ -880,21 +880,21 @@ theorem perm_transitive_native_of_replayed (w : World)
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert zS (enc zs)).insert yS (enc ys)).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
       rw [show e = ((({} : Env).insert zS (enc zs)).insert yS (enc ys)).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hz : ∃ N, ∀ f ≥ N, evalOpt f w e zT = some (enc zs) :=
     re_val_var_get w e { name := "Z" } (enc zs) (by
       show e.get? zS = some (enc zs)
       rw [show e = ((({} : Env).insert zS (enc zs)).insert yS (enc ys)).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hAnd := conv_and_conds w e (permT xT yT) (permT yT zT)
     (xs.isPerm ys) (ys.isPerm zs)
     (corr_perm_enc w h_perm h_memb h_rm h_no_consp h_no_equal h_no_car
@@ -947,14 +947,14 @@ theorem perm_refl_native_of_replayed (w : World)
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert zS (enc [])).insert yS (enc [])).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc []) :=
     re_val_var_get w e { name := "Y" } (enc []) (by
       show e.get? yS = some (enc [])
       rw [show e = ((({} : Env).insert zS (enc [])).insert yS (enc [])).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   -- guard 1: (booleanp (perm x y)) computes to t = bif true (type-absorbed)
   have hpxy := corr_perm_enc w h_perm h_memb h_rm h_no_consp h_no_equal
     h_no_car h_no_cdr h_no_cons xs [] e xT yT hx hy

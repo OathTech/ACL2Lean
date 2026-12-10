@@ -343,8 +343,8 @@ theorem logic_not_range (a : SExpr) :
     Logic.not a = SExpr.t ∨ Logic.not a = SExpr.nil := by
   unfold Logic.not
   by_cases h : Logic.toBool a = true
-  · rw [if_pos h]; right; rfl
-  · rw [if_neg h]; left; rfl
+  · rw [ite_eq_left h]; right; rfl
+  · rw [ite_eq_right h]; left; rfl
 
 /-- A `cond` of two-valued branches is two-valued. -/
 theorem cond_range {x y : SExpr} (b : Bool)
@@ -416,7 +416,7 @@ theorem logic_equal_t_self_of_boolean_tp {v : SExpr}
       simp [Logic.equal, hv]
     rw [h1]
     rw [h1] at h
-    simp only [Logic.toBool, cond_false] at h
+    simp only [Logic.toBool, Bool.cond_false] at h
     have hnil : v = SExpr.nil := by
       by_cases h2 : (v == SExpr.nil) = true
       · exact eq_of_beq h2
@@ -544,7 +544,7 @@ theorem toRat_mkNumber (n : Int) (d : Nat) (hd : 0 < d) :
       = (n / (Nat.gcd n.natAbs d : Int), d / Nat.gcd n.natAbs d) := by
   have hdg : 0 < d / Nat.gcd n.natAbs d :=
     Nat.div_pos (Nat.le_of_dvd hd (Nat.gcd_dvd_right _ _)) (Nat.gcd_pos_of_pos_right _ hd)
-  simp only [Logic.mkNumber, Int.ofNat_eq_natCast, dif_neg (show ¬ d = 0 by omega)]
+  simp only [Logic.mkNumber, Int.ofNat_eq_natCast, dite_eq_right (show ¬ d = 0 by omega)]
   by_cases h1 : d / Nat.gcd n.natAbs d = 1
   · simp [Logic.toRat, h1]
   · simp [Logic.toRat, h1]
@@ -562,7 +562,7 @@ theorem mkNumber_scale (n : Int) (d k : Nat) (hk : 0 < k) :
              = n / (Nat.gcd n.natAbs d : Int) := by
       push_cast
       exact Int.mul_ediv_mul_of_pos_left n _ (by exact_mod_cast hk)
-    simp only [Logic.mkNumber, Int.ofNat_eq_natCast, dif_neg hd, dif_neg hdk, hnat,
+    simp only [Logic.mkNumber, Int.ofNat_eq_natCast, dite_eq_right hd, dite_eq_right hdk, hnat,
                Nat.gcd_mul_right, hd2, hn2]
 
 private theorem mkNumber_one (n : Int) :
@@ -836,7 +836,7 @@ theorem bindArgs_pair_get_snd (f1 f2 : Symbol) (v1 v2 : SExpr) (hne : f1 ≠ f2)
     (bindArgs [f1, f2] [v1, v2]).get? f2 = some v2 := by
   show ((({} : Env).insert f2 v2).insert f1 v1).get? f2 = some v2
   simp only [Env.get?_insert, beq_iff_eq]
-  rw [if_neg (Ne.symm hne)]
+  rw [ite_eq_right (Ne.symm hne)]
   simp
 
 /-- RUNE `:DEFINITION fn` on a VARIABLE argument: `(fn x) ⇒ body` (the formal is

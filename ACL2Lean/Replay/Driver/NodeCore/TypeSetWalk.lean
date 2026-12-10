@@ -531,9 +531,9 @@ def mkSubstNBridge (cfg : ReplayConfig) (ctx : ReplayCtx)
       (← mkEq (← mkAppM ``ACL2.Replay.WellScoped #[reflectSExpr t])
          (mkConst ``Bool.true))
       s!"WellScoped ({label}): {repr t}"
-    mkAppM ``evalOpt_substTerm_substN
+    restateAtSubstLiteral (← mkAppM ``evalOpt_substTerm_substN
       #[w, env, formalsE, argsE, valsE, reflectSExpr t,
-        hWellScoped, hlenPf, hargs]
+        hWellScoped, hlenPf, hargs]) σvars σterms t
   return { env', bridge, ctx }
 
 /-- Instantiate a PREMISE-FREE `∀ env', EvTrue w env' t`-shaped hypothesis

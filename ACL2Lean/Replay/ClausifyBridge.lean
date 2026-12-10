@@ -190,7 +190,7 @@ private theorem dpLiftF_prim1 {vars : List (Symbol × SExpr)}
     dpLiftF vars opq (.cons (.atom (.symbol { name := n })) (.cons x .nil))
       = (dpLiftF vars opq x).bind (fun xv => callBuiltin n [xv]) := by
   rw [dpLiftF.eq_def, dpOpqWF_find_banned opq hwf _ hban]
-  simp only [hnq, hnif, hprim, if_true, if_false, Bool.false_eq_true]
+  simp only [hnq, hnif, hprim, ite_true, ite_false, Bool.false_eq_true]
   cases hx : dpLiftF vars opq x <;> rfl
 
 theorem dpLiftF_ifT {vars : List (Symbol × SExpr)}
@@ -203,7 +203,7 @@ theorem dpLiftF_ifT {vars : List (Symbol × SExpr)}
               some (cond (Logic.toBool cv) tv ev)))) := by
   rw [dpLiftF.eq_def, dpOpqWF_find_if opq hwf c thn els]
   simp only [show (({ name := "IF" } : Symbol) == { name := "QUOTE" }) = false
-      from by decide, BEq.rfl, if_true, if_false, Bool.false_eq_true]
+      from by decide, BEq.rfl, ite_true, ite_false, Bool.false_eq_true]
   rfl
 
 /-- `(NOT x) ⇒ (IF x 'NIL 'T)`: the NOT def-body expansion preserves the
@@ -314,7 +314,7 @@ theorem dpLiftF_prim2 {vars : List (Symbol × SExpr)}
       = (dpLiftF vars opq x).bind (fun xv =>
           (dpLiftF vars opq y).bind (fun yv => callBuiltin n [xv, yv])) := by
   rw [dpLiftF.eq_def, dpOpqWF_find_banned opq hwf _ hban]
-  simp only [hnq, hnif, hprim, if_true, if_false, Bool.false_eq_true]
+  simp only [hnq, hnif, hprim, ite_true, ite_false, Bool.false_eq_true]
   cases hx : dpLiftF vars opq x <;> cases hy : dpLiftF vars opq y <;> rfl
 
 /-- The cons-equality decomposition is a PRIMITIVE-level identity: the
@@ -666,7 +666,7 @@ theorem clausifyPure_lifts {vars : List (Symbol × SExpr)}
   | case11 t pos houter hnpos hnshape =>
     intro hl l hmem
     rw [clausifyPure.eq_def] at hmem
-    simp only [houter, if_false, Bool.false_eq_true] at hmem
+    simp only [houter, ite_false, Bool.false_eq_true] at hmem
     split at hmem
     · exact absurd (by assumption) hnpos
     · simp at hmem
@@ -813,7 +813,7 @@ theorem clausifyAllFalse_sound (w : World) (env : Env)
       obtain rfl : ev = SExpr.t :=
         Option.some.inj (hev.symm.trans (dpLiftF_quote hwf SExpr.t))
       rw [clausifyPure.eq_def] at hnil
-      simp only [hname, ht3, if_true] at hnil
+      simp only [hname, ht3, ite_true] at hnil
       have hL := fun l hl => hnil l (List.mem_append_left _ hl)
       have hR := fun l hl => hnil l (List.mem_append_right _ hl)
       -- t1 true (its neg literals all false), t2 nil (its pos literals all
@@ -841,7 +841,7 @@ theorem clausifyAllFalse_sound (w : World) (env : Env)
       obtain rfl : tv = SExpr.t :=
         Option.some.inj (htv.symm.trans (dpLiftF_quote hwf SExpr.t))
       rw [clausifyPure.eq_def] at hnil
-      simp only [hname, hnt3, ht2, if_true] at hnil
+      simp only [hname, hnt3, ht2, ite_true] at hnil
       have hL := fun l hl => hnil l (List.mem_append_left _ hl)
       have hR := fun l hl => hnil l (List.mem_append_right _ hl)
       -- t1 nil, t3 nil: v = cond (toBool cv) 't ev = ev = nil
@@ -879,7 +879,7 @@ theorem clausifyAllFalse_sound (w : World) (env : Env)
       obtain rfl : ev = SExpr.nil :=
         Option.some.inj (hev.symm.trans (dpLiftF_quote hwf SExpr.nil))
       rw [clausifyPure.eq_def] at hnil
-      simp only [houter, hname, ht3, if_true] at hnil
+      simp only [houter, hname, ht3, ite_true] at hnil
       have hL := fun l hl => hnil l (List.mem_append_left _ hl)
       have hR := fun l hl => hnil l (List.mem_append_right _ hl)
       -- t1 true, t2 true: v = cond (toBool cv) tv nil with cv ≠ nil → v = tv ≠ nil
@@ -907,7 +907,7 @@ theorem clausifyAllFalse_sound (w : World) (env : Env)
       obtain rfl : tv = SExpr.nil :=
         Option.some.inj (htv.symm.trans (dpLiftF_quote hwf SExpr.nil))
       rw [clausifyPure.eq_def] at hnil
-      simp only [houter, hname, hnt3, ht2, if_true] at hnil
+      simp only [houter, hname, hnt3, ht2, ite_true] at hnil
       have hL := fun l hl => hnil l (List.mem_append_left _ hl)
       have hR := fun l hl => hnil l (List.mem_append_right _ hl)
       -- t1 nil, t3 true: v = cond (toBool cv) nil ev = ev ≠ nil
@@ -963,7 +963,7 @@ theorem clausifyAllFalse_sound (w : World) (env : Env)
     have hlist : clausifyPure t true = [t] := by
       rw [clausifyPure.eq_def]
       have houter' : (t == quoteNil) = false := by simpa using houter
-      simp only [reduceIte, houter', Bool.false_eq_true, if_false]
+      simp only [reduceIte, houter', Bool.false_eq_true, ite_false]
     exact hnil _ (hlist ▸ List.mem_singleton_self _)
   | case11 t pos houter hnpos hnshape =>
     intro hl hnil
@@ -972,7 +972,7 @@ theorem clausifyAllFalse_sound (w : World) (env : Env)
     have hlist : clausifyPure t false = [dumbNegateLit t] := by
       rw [clausifyPure.eq_def]
       have houter' : (t == quoteT) = false := by simpa using houter
-      simp only [houter', Bool.false_eq_true, if_false]
+      simp only [houter', Bool.false_eq_true, ite_false]
     exact neg_leaf_false_sound w env hvars hopq hns hwf _ hl
       (hnil _ (hlist ▸ List.mem_singleton_self _))
 
@@ -1021,7 +1021,7 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
   | case2 t pos fuel fr dst ep rest hhit ih =>
     intro t' l hexp h
     rw [expandTerm.eq_def] at h
-    simp only [hhit, if_true] at h
+    simp only [hhit, ite_true] at h
     obtain ⟨hs, hl⟩ := ih t' l
       (fun e he => hexp e (List.mem_cons_of_mem _ he)) h
     have hg := hhit
@@ -1040,15 +1040,15 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
     intro t' l _ h
     simp only [Bool.not_eq_true] at hhit
     rw [expandTerm.eq_def] at h
-    simp only [hhit, if_false, Bool.false_eq_true, if_pos hg] at h
+    simp only [hhit, ite_false, Bool.false_eq_true, ite_eq_left hg] at h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨List.suffix_refl _, rfl⟩
   | case5 exps fuel ifS t1 t2 t3 hifs ht3 hhit houter ihA ihB =>
     intro t' l hexp h
-    simp only [if_true, Bool.not_eq_true] at houter
+    simp only [ite_true, Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, hifs, ht3, if_true, if_false,
+    simp only [hhit, houter, hifs, ht3, ite_true, ite_false,
       Bool.false_eq_true] at h
     obtain ⟨⟨t1', e1⟩, h1, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨⟨t2', e2⟩, h2, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1064,10 +1064,10 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
           dpLiftF_ifname_none hwf _ (by simpa using hifs) hfull]
   | case6 exps fuel ifS t1 t2 t3 hifs hnt3 ht2 hhit houter ihA ihB =>
     intro t' l hexp h
-    simp only [if_true, Bool.not_eq_true] at houter
+    simp only [ite_true, Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, hifs, hnt3, ht2, if_true, if_false,
+    simp only [hhit, houter, hifs, hnt3, ht2, ite_true, ite_false,
       Bool.false_eq_true] at h
     obtain ⟨⟨t1', e1⟩, h1, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨⟨t3', e2⟩, h2, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1083,10 +1083,10 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
           dpLiftF_ifname_none hwf _ (by simpa using hifs) hfull]
   | case7 exps fuel ifS t1 t2 t3 hifs hnt3 hnt2 hhit houter =>
     intro t' l _ h
-    simp only [if_true, Bool.not_eq_true] at houter
+    simp only [ite_true, Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, hifs, hnt3, hnt2, if_true, if_false,
+    simp only [hhit, houter, hifs, hnt3, hnt2, ite_true, ite_false,
       Bool.false_eq_true] at h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨List.suffix_refl _, rfl⟩
@@ -1096,11 +1096,11 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
       cases pos
       · rfl
       · exact absurd rfl hnpos
-    simp only [Bool.false_eq_true, if_false,
+    simp only [Bool.false_eq_true, ite_false,
       Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, hifs, ht3, if_true, if_false,
+    simp only [hhit, houter, hifs, ht3, ite_true, ite_false,
       Bool.false_eq_true] at h
     obtain ⟨⟨t1', e1⟩, h1, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨⟨t2', e2⟩, h2, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1120,11 +1120,11 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
       cases pos
       · rfl
       · exact absurd rfl hnpos
-    simp only [Bool.false_eq_true, if_false,
+    simp only [Bool.false_eq_true, ite_false,
       Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, hifs, hnt3, ht2, if_true, if_false,
+    simp only [hhit, houter, hifs, hnt3, ht2, ite_true, ite_false,
       Bool.false_eq_true] at h
     obtain ⟨⟨t1', e1⟩, h1, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨⟨t3', e2⟩, h2, h⟩ := Option.bind_eq_some_iff.mp h
@@ -1144,11 +1144,11 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
       cases pos
       · rfl
       · exact absurd rfl hnpos
-    simp only [Bool.false_eq_true, if_false,
+    simp only [Bool.false_eq_true, ite_false,
       Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, hifs, hnt3, hnt2, if_true, if_false,
+    simp only [hhit, houter, hifs, hnt3, hnt2, ite_true, ite_false,
       Bool.false_eq_true] at h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨List.suffix_refl _, rfl⟩
@@ -1157,7 +1157,7 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
     simp only [Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, hnifs, if_false, Bool.false_eq_true] at h
+    simp only [hhit, houter, hnifs, ite_false, Bool.false_eq_true] at h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
     exact ⟨List.suffix_refl _, rfl⟩
   | case12 exps t pos fuel hhit houter hshape =>
@@ -1165,7 +1165,7 @@ theorem expandTerm_liftEq {vars : List (Symbol × SExpr)}
     simp only [Bool.not_eq_true] at houter
     rw [expandTerm.eq_def] at h
     simp only [Bool.not_eq_true] at hhit
-    simp only [hhit, houter, if_false, Bool.false_eq_true] at h
+    simp only [hhit, houter, ite_false, Bool.false_eq_true] at h
     match t, hshape, h with
     | .nil, _, h =>
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
@@ -1198,7 +1198,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
   | case1 t pos hguard =>
     intro _ hdis
     rw [clausifyPure.eq_def] at hdis
-    simp only [hguard, if_true] at hdis
+    simp only [hguard, ite_true] at hdis
     exact absurd hdis (not_evtrue_disjoin_nil w env)
   | case2 ifS t1 t2 t3 hname ht3 houter ih2 ih1 =>
     intro hl hdis
@@ -1210,7 +1210,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
       obtain rfl : ev = SExpr.t :=
         Option.some.inj (hev.symm.trans (dpLiftF_quote hwf SExpr.t))
       rw [clausifyPure.eq_def] at hdis
-      simp only [hname, ht3, if_true] at hdis
+      simp only [hname, ht3, ite_true] at hdis
       rcases evtrue_disjoin_append_elim w env _ _
         (litconvs t1 false (Option.isSome_iff_exists.mpr ⟨cv, hcv⟩)) hdis
         with hL | hR
@@ -1244,7 +1244,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
       obtain rfl : tv = SExpr.t :=
         Option.some.inj (htv.symm.trans (dpLiftF_quote hwf SExpr.t))
       rw [clausifyPure.eq_def] at hdis
-      simp only [hname, hnt3, ht2, if_true] at hdis
+      simp only [hname, hnt3, ht2, ite_true] at hdis
       rcases evtrue_disjoin_append_elim w env _ _
         (litconvs t1 true (Option.isSome_iff_exists.mpr ⟨cv, hcv⟩)) hdis
         with hL | hR
@@ -1272,7 +1272,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
     intro hl hdis
     rw [clausifyPure.eq_def] at hdis
     simp [hname, hnt3, hnt2] at hdis
-    rw [if_neg (show ¬((SExpr.atom (Atom.symbol ifS)).cons
+    rw [ite_eq_right (show ¬((SExpr.atom (Atom.symbol ifS)).cons
       (t1.cons (t2.cons (t3.cons SExpr.nil))) = quoteNil) by
         simpa using houter)] at hdis
     exact hdis
@@ -1288,7 +1288,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
       obtain rfl : ev = SExpr.nil :=
         Option.some.inj (hev.symm.trans (dpLiftF_quote hwf SExpr.nil))
       rw [clausifyPure.eq_def] at hdis
-      simp only [houter, hname, ht3, if_true] at hdis
+      simp only [houter, hname, ht3, ite_true] at hdis
       rcases evtrue_disjoin_append_elim w env _ _
         (litconvs t1 false (Option.isSome_iff_exists.mpr ⟨cv, hcv⟩)) hdis
         with hL | hR
@@ -1326,7 +1326,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
       obtain rfl : tv = SExpr.nil :=
         Option.some.inj (htv.symm.trans (dpLiftF_quote hwf SExpr.nil))
       rw [clausifyPure.eq_def] at hdis
-      simp only [houter, hname, hnt3, ht2, if_true] at hdis
+      simp only [houter, hname, hnt3, ht2, ite_true] at hdis
       rcases evtrue_disjoin_append_elim w env _ _
         (litconvs t1 true (Option.isSome_iff_exists.mpr ⟨cv, hcv⟩)) hdis
         with hL | hR
@@ -1358,7 +1358,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
     subst hposf
     rw [clausifyPure.eq_def] at hdis
     simp [hname, hnt3, hnt2] at hdis
-    rw [if_neg (show ¬((SExpr.atom (Atom.symbol ifS)).cons
+    rw [ite_eq_right (show ¬((SExpr.atom (Atom.symbol ifS)).cons
       (t1.cons (t2.cons (t3.cons SExpr.nil))) = quoteT) by
         simpa using houter)] at hdis
     exact sound_neg_leaf w env hvars hopq hns hwf _ hl hdis
@@ -1366,7 +1366,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
     intro hl hdis
     rw [clausifyPure.eq_def] at hdis
     simp [hnname] at hdis
-    rw [if_neg (show ¬((SExpr.atom (Atom.symbol ifS)).cons
+    rw [ite_eq_right (show ¬((SExpr.atom (Atom.symbol ifS)).cons
       (t1.cons (t2.cons (t3.cons SExpr.nil))) = quoteNil) by
         simpa using houter)] at hdis
     exact hdis
@@ -1376,7 +1376,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
     subst hposf
     rw [clausifyPure.eq_def] at hdis
     simp [hnname] at hdis
-    rw [if_neg (show ¬((SExpr.atom (Atom.symbol ifS)).cons
+    rw [ite_eq_right (show ¬((SExpr.atom (Atom.symbol ifS)).cons
       (t1.cons (t2.cons (t3.cons SExpr.nil))) = quoteT) by
         simpa using houter)] at hdis
     exact sound_neg_leaf w env hvars hopq hns hwf _ hl hdis
@@ -1387,7 +1387,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
     · -- the leaf arm with the outer guard retained
       have houter' : (t == quoteNil) = false := by simpa using houter
       rw [houter'] at hdis
-      simp only [Bool.false_eq_true, if_false] at hdis
+      simp only [Bool.false_eq_true, ite_false] at hdis
       exact hdis
     · exact absurd rfl (by assumption)
   | case11 t pos houter hnpos hnshape =>
@@ -1399,7 +1399,7 @@ theorem clausifyPure_sound (w : World) (env : Env)
     · exact absurd (by assumption : false = true) (by decide)
     · have houter' : (t == quoteT) = false := by simpa using houter
       rw [houter'] at hdis
-      simp only [Bool.false_eq_true, if_false] at hdis
+      simp only [Bool.false_eq_true, ite_false] at hdis
       exact sound_neg_leaf w env hvars hopq hns hwf _ hl hdis
 
 /-- `EvTrue (disjoin full)` from a true MEMBER (needs the members'

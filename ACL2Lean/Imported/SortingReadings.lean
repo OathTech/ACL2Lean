@@ -143,7 +143,7 @@ theorem rmL_eq_erase (e : SExpr) (xs : List SExpr) : rmL e xs = xs.erase e := by
     rw [rmL, List.erase_cons, ih]
     by_cases h : e = a
     · simp [h]
-    · rw [if_neg h, if_neg (by simpa using fun hc : a = e => h hc.symm)]
+    · rw [ite_eq_right h, ite_eq_right (by simpa using fun hc : a = e => h hc.symm)]
 
 /-- DECODE-LAYER ONLY — see THE GUARD above: this must NEVER enter the
     mirror square closer's kit or a square's `unfold` list. -/

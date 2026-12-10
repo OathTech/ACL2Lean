@@ -1279,7 +1279,7 @@ partial def replayDefinition (rec : NodeRec) (cfg : ReplayConfig) (ctx : ReplayC
                 reflectSExpr a1, reflectSExpr a2, reflectSExpr a3, hns,
                 di.defFact, di.closedFact, di.wellScopedFact, h1, h2, h3, hbodyAll]
           | _, _ => throwError "definition: only 1/2/3-arg unfolds supported (frontier)"
-      pure (di.formals, di.body, unfold)
+      pure (di.formals, di.body, ← restateAtSubstLiteral unfold di.formals args di.body)
   -- children chain over the substituted body (their paths carry one more
   -- boundary frame), reaching the node's recorded rhs
   let substBody := ACL2.Replay.substTerm formals args body

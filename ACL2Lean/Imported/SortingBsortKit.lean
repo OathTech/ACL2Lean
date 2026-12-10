@@ -123,7 +123,7 @@ theorem orderedp_bsort_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hbs := bsort_exec_corr w h_bnext h_bsort h_no_consp h_no_equal
     h_no_car h_no_cdr h_no_cons h_no_lexorder e xT (enc xs) hx
   rw [bsortExec_enc] at hbs
@@ -165,13 +165,13 @@ theorem how_many_bsort_native_of_replayed (w : World)
     re_val_var_get w e { name := "E" } ev (by
       show e.get? eS = some ev
       rw [show e = (({} : Env).insert xS (enc xs)).insert eS ev from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = (({} : Env).insert xS (enc xs)).insert eS ev from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hbs := bsort_exec_corr w h_bnext h_bsort h_no_consp h_no_equal
     h_no_car h_no_cdr h_no_cons h_no_lexorder e xT (enc xs) hx
   rw [bsortExec_enc] at hbs

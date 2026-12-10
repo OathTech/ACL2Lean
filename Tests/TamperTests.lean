@@ -132,9 +132,10 @@ elab "run_tamper_tests% " : command => Lean.Elab.Command.liftTermElabM do
   -- Deterrent standard — this pins that the speedbump is ARMED; it is not an
   -- attempt to enumerate every way a hole could be built. DO NOT HARDEN IT.
   let holed ← Meta.mkSorry (mkConst ``True) (synthetic := false)
-  for (label, bad) in [("sorryAx", holed),
-                       ("ofReduceBool", mkConst ``Lean.ofReduceBool),
-                       ("ofReduceNat", mkConst ``Lean.ofReduceNat)] do
+  -- TRIAL (wip/lean-4.35-investigation): the `ofReduceBool`/`ofReduceNat`
+  -- fixtures are GONE with the constants (v4.35 #14953); the native half of
+  -- this arming test needs a real replacement fixture (owner decision).
+  for (label, bad) in [("sorryAx", holed)] do
     try
       checkDpProofClean bad
       throwError "DP-AXIOM SCAN NOT REJECTED ({label}): checkDpProofClean \
@@ -146,7 +147,7 @@ elab "run_tamper_tests% " : command => Lean.Elab.Command.liftTermElabM do
         throwError "DP-AXIOM SCAN ({label}): threw, but not at the scan — \
                     got: {msg}"
   checkDpProofClean (mkConst ``trivial)
-  logInfo m!"DP-leaf axiom scan armed: sorryAx/ofReduceBool/ofReduceNat \
+  logInfo m!"DP-leaf axiom scan armed: sorryAx \
     rejected, a clean term accepted"
 
 run_tamper_tests%

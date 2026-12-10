@@ -705,8 +705,9 @@ partial def replayInduction (rec : ClauseRec) (cfg : ReplayConfig) (ctx : Replay
               let mem ← mkAppM ``Membership.mem #[zipE, prV]
               mkForallFVars #[prV] (← mkArrow mem (mkApp pFn prV).headBeta)
             let hargs ← mkExpectedTypeHint hargsRaw hargsTy
-            let pBridge ← mkAppM ``evalOpt_substTerm_substN
-              #[w, eV, formalsE, argsE, valsE, pushedE, hWellScoped, hlenPf, hargs]
+            let pBridge ← restateAtSubstLiteral (← mkAppM ``evalOpt_substTerm_substN
+              #[w, eV, formalsE, argsE, valsE, pushedE, hWellScoped, hlenPf, hargs])
+              formals args pushedTerm
             return (ctxD, ← mkAppM ``evtrue_of_fuel_eq #[pBridge, pIH'])
           -- dispatch the decision tree; at each leaf replay the case child
           -- and peel ruling literals then IH literals (clause order)

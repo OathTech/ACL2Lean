@@ -204,7 +204,7 @@ theorem cdr_cons_native (u v : SExpr) : Logic.cdr (SExpr.cons u v) = v := by
   have hy : ∃ N, ∀ f ≥ N, evalOpt f eqWorldD e yT = some v :=
     conv_var_of_get _ _ _ _ (by
       simp only [e, Env.get?_insert]
-      rw [if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide)]; simp)
   have hcons : ∃ N, ∀ f ≥ N, evalOpt f eqWorldD e
       (.cons (.atom (.symbol { name := "CONS" })) (.cons xT (.cons yT .nil)))
       = some (SExpr.cons u v) :=
@@ -230,7 +230,7 @@ theorem equal_symm_native (u v : SExpr) (h : u = v) : v = u := by
   have hy : ∃ N, ∀ f ≥ N, evalOpt f eqWorldD e yT = some v :=
     conv_var_of_get _ _ _ _ (by
       simp only [e, Env.get?_insert]
-      rw [if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide)]; simp)
   have himp := conv_impliesT eqWorldD e (equalT xT yT) (equalT yT xT)
     (Logic.equal u v) (Logic.equal v u) (by decide)
     (conv_equalT eqWorldD e xT yT u v (by decide) hx hy)
@@ -251,11 +251,11 @@ theorem equal_trans_native (u v w' : SExpr) (h1 : u = v) (h2 : v = w') :
   have hy : ∃ N, ∀ f ≥ N, evalOpt f eqWorldD e yT = some v :=
     conv_var_of_get _ _ _ _ (by
       simp only [e, Env.get?_insert]
-      rw [if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide)]; simp)
   have hz : ∃ N, ∀ f ≥ N, evalOpt f eqWorldD e zT = some w' :=
     conv_var_of_get _ _ _ _ (by
       simp only [e, Env.get?_insert]
-      rw [if_neg (by decide), if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide), ite_eq_right (by decide)]; simp)
   -- the if-spine antecedent: test (equal x y) ⇒ t (from h1), so the spine
   -- converges to the then-branch value (equal y z)'s value
   have hif : ∃ N, ∀ f ≥ N, evalOpt f eqWorldD e
@@ -315,7 +315,7 @@ private theorem appBody_nil_case (v : SExpr) :
     conv_var_of_get _ _ _ _ (by
       show (((({} : Env).insert yS v).insert xS SExpr.nil)).get? yS = some v
       simp only [Env.get?_insert]
-      rw [if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide)]; simp)
   have hconsp : ∃ N, ∀ f ≥ N,
       evalOpt f multiWorldD (bindArgs [xS, yS] [SExpr.nil, v]) (conspT xT)
       = some (Logic.consp SExpr.nil) :=
@@ -353,7 +353,7 @@ private theorem appBody_cons_case (u v : SExpr) :
       show (((({} : Env).insert yS v).insert xS (SExpr.cons u SExpr.nil))).get? yS
         = some v
       simp only [Env.get?_insert]
-      rw [if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide)]; simp)
   have hconsp : ∃ N, ∀ f ≥ N,
       evalOpt f multiWorldD (bindArgs [xS, yS] [SExpr.cons u SExpr.nil, v]) (conspT xT)
       = some (Logic.consp (SExpr.cons u SExpr.nil)) :=
@@ -399,11 +399,11 @@ theorem car_cons_native (u v : SExpr) : Logic.car (SExpr.cons u v) = u := by
   have hb : ∃ N, ∀ f ≥ N, evalOpt f multiWorldD e bT = some SExpr.nil :=
     conv_var_of_get _ _ _ _ (by
       simp only [e, Env.get?_insert]
-      rw [if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide)]; simp)
   have hy : ∃ N, ∀ f ≥ N, evalOpt f multiWorldD e yT = some v :=
     conv_var_of_get _ _ _ _ (by
       simp only [e, Env.get?_insert]
-      rw [if_neg (by decide), if_neg (by decide)]; simp)
+      rw [ite_eq_right (by decide), ite_eq_right (by decide)]; simp)
   have hcons : ∃ N, ∀ f ≥ N, evalOpt f multiWorldD e (consT aT bT)
       = some (SExpr.cons u SExpr.nil) :=
     conv_builtin2 multiWorldD e { name := "CONS" } aT bT u SExpr.nil _ (by decide)

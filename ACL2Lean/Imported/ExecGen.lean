@@ -92,7 +92,7 @@ open ACL2 ACL2.Replay Lean Lean.Meta Lean.Elab Lean.Elab.Command
 theorem bindArgs_get_head {f : Symbol} {fs : List Symbol} {v : SExpr}
     {vs : List SExpr} : (bindArgs (f :: fs) (v :: vs)).get? f = some v := by
   show ((bindArgs fs vs).insert f v).get? f = some v
-  rw [Env.get?_insert, if_pos (by simp)]
+  rw [Env.get?_insert, ite_eq_left (by simp)]
 
 /-- `bindArgs` tail lookup: a different symbol falls through the head
     binding. -/
@@ -100,7 +100,7 @@ theorem bindArgs_get_tail {g f : Symbol} {fs : List Symbol} {v : SExpr}
     {vs : List SExpr} (h : (g == f) = false) :
     (bindArgs (f :: fs) (v :: vs)).get? g = (bindArgs fs vs).get? g := by
   show ((bindArgs fs vs).insert f v).get? g = _
-  rw [Env.get?_insert, if_neg (by simp_all)]
+  rw [Env.get?_insert, ite_eq_right (by simp_all)]
 
 /-- `callBuiltin` bridge for LEXORDER (the trusted-core comparison). -/
 theorem callBuiltin_lexorder_gen (a b : SExpr) :

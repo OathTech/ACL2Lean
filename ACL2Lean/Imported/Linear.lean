@@ -99,7 +99,7 @@ theorem len2_nonneg_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl, Env.get?_insert,
-        if_pos (by decide)])
+        ite_eq_left (by decide)])
   exact native_of_replayed_le w e (len2T xT) (qInt 0) (xs.length : Int) 0
     h_no_lt h_no_not
     (corr_len_enc w "LEN2" (by decide) h_len2 h_no_consp h_no_plus h_no_cdr
@@ -126,7 +126,7 @@ theorem len2_cdr_smaller_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc (a :: t)) (by
       show e.get? xS = some (enc (a :: t))
       rw [show e = ({} : Env).insert xS (enc (a :: t)) from rfl,
-        Env.get?_insert, if_pos (by decide)])
+        Env.get?_insert, ite_eq_left (by decide)])
   have hconsp : ∃ N, ∀ f ≥ N, evalOpt f w e (conspT xT) = some SExpr.t := by
     have h := conv_builtin1 w e { name := "CONSP" } xT (enc (a :: t))
       (Logic.consp (enc (a :: t))) (by decide) h_no_consp hx

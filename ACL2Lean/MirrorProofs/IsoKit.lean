@@ -756,9 +756,9 @@ def fixpointGuardEqns? (fnName : Name) :
       CommandElabM Unit := do
     let stx ←
       if positive then
-        `(by intros; rename_i h; rw [$eqDefI:term, if_pos h])
+        `(by intros; rename_i h; rw [$eqDefI:term, ite_eq_left h])
       else
-        `(by intros; rename_i h; rw [$eqDefI:term, if_neg h])
+        `(by intros; rename_i h; rw [$eqDefI:term, ite_eq_right h])
     let val ← liftTermElabM do
       let v ← Lean.Elab.Term.elabTerm stx (some ty)
       Lean.Elab.Term.synthesizeSyntheticMVarsNoPostponing

@@ -58,7 +58,7 @@ theorem relL_modeLTE (a e : SExpr) : relL modeLTE a e = lexorderB a e :=
   relL_LTE a e
 theorem relL_modeGT (a e : SExpr) :
     relL modeGT a e = (lexorderB e a && !(a == e)) := by
-  rw [relL, if_neg (by decide), if_neg (by decide), if_pos (by decide)]
+  rw [relL, ite_eq_right (by decide), ite_eq_right (by decide), ite_eq_left (by decide)]
 theorem relL_modeGTE (a e : SExpr) : relL modeGTE a e = lexorderB e a :=
   relL_GTE a e
 

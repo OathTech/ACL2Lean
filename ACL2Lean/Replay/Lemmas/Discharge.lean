@@ -221,8 +221,8 @@ theorem evalOpt_congr_if_then (w : World) (env : Env) (c t t' e : SExpr)
   | some cv =>
     simp only [Option.bind_some]
     by_cases hb : Logic.toBool cv = true
-    · simp only [if_pos hb]; exact h g (by omega)
-    · simp only [if_neg hb]
+    · simp only [ite_eq_left hb]; exact h g (by omega)
+    · simp only [ite_eq_right hb]
 
 /-- Congruence into an `if`'s ELSE branch under UNCONDITIONAL eval-equality:
     `eval e = eval e'` (for all sufficient fuel) ⇒ the whole `if` agrees. Sound
@@ -248,8 +248,8 @@ theorem evalOpt_congr_if_else (w : World) (env : Env) (c t e e' : SExpr)
   | some cv =>
     simp only [Option.bind_some]
     by_cases hb : Logic.toBool cv = true
-    · simp only [if_pos hb]
-    · simp only [if_neg hb]; exact h g (by omega)
+    · simp only [ite_eq_left hb]
+    · simp only [ite_eq_right hb]; exact h g (by omega)
 
 /-- RUNE `:DEFINITION fn` on two general arguments, body convergence supplied for
     EVERY environment (the ∀-env analyzer form — the 2-arg sibling of
@@ -667,7 +667,7 @@ theorem logic_boolwrap_self_of_boolean_tp {v : SExpr}
   · have h1 : Logic.equal v SExpr.t = SExpr.nil := by
       simp [Logic.equal, hv]
     rw [h1] at h
-    simp only [Logic.toBool, cond_false] at h
+    simp only [Logic.toBool, Bool.cond_false] at h
     have hnil : v = SExpr.nil := by
       by_cases h2 : (v == SExpr.nil) = true
       · exact eq_of_beq h2
@@ -1132,10 +1132,10 @@ theorem conv_if_lift (w : World) (env : Env) (c t e vc vt ve : SExpr)
       (if Logic.toBool vc = true then vt else ve) := by
   cases hb : Logic.toBool vc with
   | true =>
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact conv_if_true w env c t e vc vt hc hb (ht hb)
   | false =>
-    rw [if_neg Bool.false_ne_true]
+    rw [ite_eq_right Bool.false_ne_true]
     obtain ⟨Nc, hc'⟩ := nil_of_toBool_false hb ▸ hc
     obtain ⟨Ne, he'⟩ := he hb
     refine ⟨max Nc Ne + 1, fun f hf => ?_⟩

@@ -155,7 +155,7 @@ theorem dpLiftF_sound (w : World) (env : Env)
     obtain rfl : fs = { name := "QUOTE" } := eq_of_beq hq
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
-    simp only [BEq.rfl, if_true] at h
+    simp only [BEq.rfl, ite_true] at h
     obtain rfl := Option.some.inj h
     exact ⟨1, fun f hf => by
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
@@ -164,14 +164,14 @@ theorem dpLiftF_sound (w : World) (env : Env)
     -- malformed quote: the lift is `none` (frontier)
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
-    simp only [hq, if_true] at h
+    simp only [hq, ite_true] at h
     cases h
   | case6 fs hnq hif c thn els hfind ih3 ih2 ih1 =>
     -- well-formed if: strict both-branch lift, `re_val_if`
     obtain rfl : fs = { name := "IF" } := eq_of_beq hif
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
-    simp only [hnq, hif, if_true] at h
+    simp only [hnq, hif, ite_true] at h
     obtain ⟨cv, hcv, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨tv, htv, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨ev, hev, h⟩ := Option.bind_eq_some_iff.mp h
@@ -181,7 +181,7 @@ theorem dpLiftF_sound (w : World) (env : Env)
     -- malformed if
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
-    simp only [hnq, hif, if_true] at h
+    simp only [hnq, hif, ite_true] at h
     split at h <;> first | cases h | simp_all
   | case8 fs hnq hnif hprim a hfind ih1 =>
     -- unary primitive via callBuiltin
@@ -195,7 +195,7 @@ theorem dpLiftF_sound (w : World) (env : Env)
     obtain ⟨h1, h2, h3, h4⟩ := dpLiftHeads_not_special name hmem
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
-    simp only [hnq, hnif, hprim, if_true] at h
+    simp only [hnq, hnif, hprim, ite_true] at h
     obtain ⟨av, hav, hcb⟩ := Option.bind_eq_some_iff.mp h
     exact conv_builtin1 w env _ a av v
       ⟨by simpa [Symbol.isNamed] using h1, by simpa [Symbol.isNamed] using h2,
@@ -213,7 +213,7 @@ theorem dpLiftF_sound (w : World) (env : Env)
     obtain ⟨h1, h2, h3, h4⟩ := dpLiftHeads_not_special name hmem
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
-    simp only [hnq, hnif, hprim, if_true] at h
+    simp only [hnq, hnif, hprim, ite_true] at h
     obtain ⟨av, hav, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨bv, hbv, hcb⟩ := Option.bind_eq_some_iff.mp h
     exact conv_builtin2 w env _ a b av bv v
@@ -224,7 +224,7 @@ theorem dpLiftF_sound (w : World) (env : Env)
     -- primitive with malformed arity
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
-    simp only [hnq, hnif, hprim, if_true] at h
+    simp only [hnq, hnif, hprim, ite_true] at h
     split at h <;> cases h
   | case11 fs args hnq hnif hnprim hfind =>
     -- unknown head: frontier
@@ -347,7 +347,7 @@ theorem dpLiftF_if_inv {vars : List (Symbol × SExpr)}
       v = cond (Logic.toBool cv) tv ev := by
   rw [dpLiftF.eq_def, dpOpqWF_find_if opq hwf c thn els] at h
   simp only [show (({ name := "IF" } : Symbol) == { name := "QUOTE" }) = false
-    from by decide, BEq.rfl, if_true, if_false, Bool.false_eq_true] at h
+    from by decide, BEq.rfl, ite_true, ite_false, Bool.false_eq_true] at h
   obtain ⟨cv, hcv, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨tv, htv, h⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨ev, hev, h⟩ := Option.bind_eq_some_iff.mp h
@@ -366,7 +366,7 @@ theorem dpLiftF_not_intro {vars : List (Symbol × SExpr)}
     show (({ name := "NOT" } : Symbol).package == "ACL2" &&
       dpLiftHeads.contains ({ name := "NOT" } : Symbol).name) = true
       from by decide,
-    if_true, if_false, Bool.false_eq_true]
+    ite_true, ite_false, Bool.false_eq_true]
   rw [h]
   rfl
 
@@ -384,7 +384,7 @@ theorem dpLiftF_not_inv {vars : List (Symbol × SExpr)}
     show (({ name := "NOT" } : Symbol).package == "ACL2" &&
       dpLiftHeads.contains ({ name := "NOT" } : Symbol).name) = true
       from by decide,
-    if_true, if_false, Bool.false_eq_true] at h
+    ite_true, ite_false, Bool.false_eq_true] at h
   obtain ⟨xv, hxv, h⟩ := Option.bind_eq_some_iff.mp h
   refine ⟨xv, hxv, ?_⟩
   simpa using (Option.some.inj h).symm

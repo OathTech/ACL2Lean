@@ -110,7 +110,7 @@ theorem evalOpt_if_true (f : Nat) (w : World) (env : Env)
   simp only [Symbol.isNamed, SExpr.toList?]
   show (evalOpt f w env c).bind (fun cv => if Logic.toBool cv then
     evalOpt f w env t else evalOpt f w env e) = evalOpt f w env t
-  rw [hc]; simp only [Option.bind]; rw [if_pos ht]
+  rw [hc]; simp only [Option.bind]; rw [ite_eq_left ht]
 
 /-- T5b: IF with nil test takes the else-branch. -/
 theorem evalOpt_if_false (f : Nat) (w : World) (env : Env)
@@ -765,11 +765,11 @@ theorem WellScoped_sym_parts {q : Symbol} {rest : SExpr}
     WellScopedSpine rest = true := by
   rw [WellScoped] at h
   by_cases hb : (q.isNamed "LET" || q.isNamed "LET*" || q.isNamed "LAMBDA") = true
-  · rw [if_pos hb] at h; exact absurd h (by simp)
+  · rw [ite_eq_left hb] at h; exact absurd h (by simp)
   · have hb' : (q.isNamed "LET" = false ∧ q.isNamed "LET*" = false) ∧
         q.isNamed "LAMBDA" = false := by
       simpa [Bool.or_eq_true, not_or] using hb
-    rw [if_neg hb, if_neg (by simp [hq])] at h
+    rw [ite_eq_right hb, ite_eq_right (by simp [hq])] at h
     exact ⟨by simp [hb'.1.1, hb'.1.2], hb'.2, h⟩
 
 /-- `freeVars` of a CLOSED lambda application (the shape `WellScoped` certifies):
@@ -812,7 +812,7 @@ theorem bindArgsOver_get_of_mem (s : Symbol) :
       by_cases h : s = f
       · simp [h]
       · have hne : (s == f) = false := by simpa using h
-        simp only [hne, Bool.false_eq_true, if_false]
+        simp only [hne, Bool.false_eq_true, ite_false]
         exact bindArgsOver_get_of_mem s fs vs (by simpa using hlen)
           (by rcases List.mem_cons.mp hs with rfl | h' <;> [exact absurd rfl h; exact h']) e1 e2
 
@@ -846,7 +846,7 @@ theorem evalOpt_freevar_congr (w : World) :
       obtain ⟨lam, formalsE, lamBody, rfl, rfl⟩ := WellScoped_cons_cons hnl
       obtain ⟨hlam, ⟨lformals, hform, hclosed⟩, hbnl, hspine⟩ := WellScoped_lam_parts hnl
       show evalOptStep (evalOpt n) w e1 _ = evalOptStep (evalOpt n) w e2 _
-      simp only [evalOptStep_cons_lam, hlam, if_true, hform]
+      simp only [evalOptStep_cons_lam, hlam, ite_true, hform]
       cases hae : argsExpr.toList? with
       | none => rfl
       | some args =>
@@ -865,11 +865,11 @@ theorem evalOpt_freevar_congr (w : World) :
              = (if lformals.length = argVals.length
                   then evalOpt n w (bindArgsOver e2 lformals argVals) lamBody else none)
           by_cases hlen : lformals.length = argVals.length
-          · simp only [hlen, if_true]
+          · simp only [hlen, ite_true]
             exact ih _ _ lamBody hbnl (fun s hs =>
               evalOpt_symbol_of_get 0 w _ _ s
                 (bindArgsOver_get_of_mem s lformals argVals hlen (hclosed s hs) _ _))
-          · simp only [if_neg hlen]
+          · simp only [ite_eq_right hlen]
     | .cons (.atom (.symbol s)) argsExpr =>
       show evalOptStep (evalOpt n) w e1 (.cons (.atom (.symbol s)) argsExpr)
          = evalOptStep (evalOpt n) w e2 (.cons (.atom (.symbol s)) argsExpr)
@@ -899,8 +899,8 @@ theorem evalOpt_freevar_congr (w : World) :
               show (if Logic.toBool cv = true then evalOpt n w e1 t else evalOpt n w e1 e)
                  = (if Logic.toBool cv = true then evalOpt n w e2 t else evalOpt n w e2 e)
               by_cases hb : Logic.toBool cv = true
-              · rw [if_pos hb, if_pos hb]; exact hkey _ htl t (by simp)
-              · rw [if_neg hb, if_neg hb]; exact hkey _ htl e (by simp)
+              · rw [ite_eq_left hb, ite_eq_left hb]; exact hkey _ htl t (by simp)
+              · rw [ite_eq_right hb, ite_eq_right hb]; exact hkey _ htl e (by simp)
           | none => rfl
           | some [] => rfl
           | some [_] => rfl
@@ -910,7 +910,7 @@ theorem evalOpt_freevar_congr (w : World) :
           cases hlet : (s.isNamed "LET" || s.isNamed "LET*") with
           | true => exact absurd (WellScoped_sym_parts hnl hq).1 (by simp [hlet])
           | false =>
-            simp only [Bool.false_eq_true, if_false]
+            simp only [Bool.false_eq_true, ite_false]
             match htl : argsExpr.toList? with
             | some args =>
               show (args.mapM (fun a => evalOpt n w e1 a)).bind
@@ -1116,7 +1116,7 @@ theorem bindArgsOver_get (env : Env) (s : Symbol) :
       by_cases h : s = f
       · subst h; simp
       · have h1 : (s == f) = false := by simp [h]
-        simp only [h1, Bool.false_eq_true, if_false]
+        simp only [h1, Bool.false_eq_true, ite_false]
 
 /-- `substSpine` commutes with `toList?` (mapping `substTerm` over the list). -/
 theorem substSpine_toList (formals : List Symbol) (args : List SExpr) :
@@ -1184,7 +1184,7 @@ theorem evalOpt_substTerm_quote (w : World) (formals : List Symbol) (vals : List
              (.cons (.cons (.atom (.symbol lam)) (.cons formalsE (.cons lamBody .nil)))
                (substSpine formals (vals.map quoteVal) argsExpr))
          = evalOptStep (evalOpt n) w (bindArgsOver env formals vals) _
-      simp only [evalOptStep_cons_lam, hlam, if_true, hform, substSpine_toList]
+      simp only [evalOptStep_cons_lam, hlam, ite_true, hform, substSpine_toList]
       cases hae : argsExpr.toList? with
       | none => simp only [Option.map_none]
       | some args =>
@@ -1205,15 +1205,15 @@ theorem evalOpt_substTerm_quote (w : World) (formals : List Symbol) (vals : List
                   then evalOpt n w (bindArgsOver (bindArgsOver env formals vals) lformals argVals)
                          lamBody else none)
           by_cases hlen : lformals.length = argVals.length
-          · simp only [hlen, if_true]
+          · simp only [hlen, ite_true]
             exact evalOpt_freevar_congr w n _ _ lamBody hbnl (fun s hs =>
               evalOpt_symbol_of_get 0 w _ _ s
                 (bindArgsOver_get_of_mem s lformals argVals hlen (hclosed s hs) _ _))
-          · simp only [if_neg hlen]
+          · simp only [ite_eq_right hlen]
     | .cons (.atom (.symbol q)) rest =>
       by_cases hq : q.isNamed "QUOTE" = true
       · rw [show substTerm formals (vals.map quoteVal) (.cons (.atom (.symbol q)) rest)
-              = .cons (.atom (.symbol q)) rest from by simp only [substTerm, hq, if_true]]
+              = .cons (.atom (.symbol q)) rest from by simp only [substTerm, hq, ite_true]]
         show evalOptStep (evalOpt n) w env (.cons (.atom (.symbol q)) rest)
            = evalOptStep (evalOpt n) w (bindArgsOver env formals vals) (.cons (.atom (.symbol q)) rest)
         simp only [evalOptStep_cons_symbol, hq, ↓reduceIte]
@@ -1221,12 +1221,12 @@ theorem evalOpt_substTerm_quote (w : World) (formals : List Symbol) (vals : List
           simp only [Bool.not_eq_true] at hq; exact hq
         rw [show substTerm formals (vals.map quoteVal) (.cons (.atom (.symbol q)) rest)
               = .cons (.atom (.symbol q)) (substSpine formals (vals.map quoteVal) rest)
-            from by simp only [substTerm, hqf, Bool.false_eq_true, if_false]]
+            from by simp only [substTerm, hqf, Bool.false_eq_true, ite_false]]
         show evalOptStep (evalOpt n) w env
               (.cons (.atom (.symbol q)) (substSpine formals (vals.map quoteVal) rest))
            = evalOptStep (evalOpt n) w (bindArgsOver env formals vals)
               (.cons (.atom (.symbol q)) rest)
-        simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, if_false]
+        simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, ite_false]
         -- Per-element bridge: substituted arg in `env` = original arg in `bindArgsOver`.
         have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2.2
         have ihkey : ∀ a ∈ (rest.toList?).getD [],
@@ -1263,7 +1263,7 @@ theorem evalOpt_substTerm_quote (w : World) (formals : List Symbol) (vals : List
           · exact absurd (WellScoped_sym_parts hnl hqf).1 (by simp [hlet])
           · have hletf : (q.isNamed "LET" || q.isNamed "LET*") = false := by
               simp only [Bool.not_eq_true] at hlet; exact hlet
-            simp only [hiff, hletf, Bool.false_eq_true, if_false]
+            simp only [hiff, hletf, Bool.false_eq_true, ite_false]
             match htl : rest.toList? with
             | some l =>
               simp only [Option.map_some]
@@ -1317,7 +1317,7 @@ theorem evalOpt_substTerm_eq (w : World) (env : Env) (formals : List Symbol)
          = evalOptStep (evalOpt n) w env
              (.cons (.cons (.atom (.symbol lam)) (.cons formalsE (.cons lamBody .nil)))
                (substSpine formals args' argsExpr))
-      simp only [evalOptStep_cons_lam, hlam, if_true, hform, substSpine_toList]
+      simp only [evalOptStep_cons_lam, hlam, ite_true, hform, substSpine_toList]
       cases hae : argsExpr.toList? with
       | none => simp only [Option.map_none]
       | some l =>
@@ -1328,22 +1328,22 @@ theorem evalOpt_substTerm_eq (w : World) (env : Env) (formals : List Symbol)
     | .cons (.atom (.symbol q)) rest =>
       by_cases hq : q.isNamed "QUOTE" = true
       · rw [show substTerm formals args (.cons (.atom (.symbol q)) rest)
-              = .cons (.atom (.symbol q)) rest from by simp only [substTerm, hq, if_true],
+              = .cons (.atom (.symbol q)) rest from by simp only [substTerm, hq, ite_true],
             show substTerm formals args' (.cons (.atom (.symbol q)) rest)
-              = .cons (.atom (.symbol q)) rest from by simp only [substTerm, hq, if_true]]
+              = .cons (.atom (.symbol q)) rest from by simp only [substTerm, hq, ite_true]]
       · have hqf : q.isNamed "QUOTE" = false := by
           simp only [Bool.not_eq_true] at hq; exact hq
         rw [show substTerm formals args (.cons (.atom (.symbol q)) rest)
               = .cons (.atom (.symbol q)) (substSpine formals args rest)
-            from by simp only [substTerm, hqf, Bool.false_eq_true, if_false],
+            from by simp only [substTerm, hqf, Bool.false_eq_true, ite_false],
             show substTerm formals args' (.cons (.atom (.symbol q)) rest)
               = .cons (.atom (.symbol q)) (substSpine formals args' rest)
-            from by simp only [substTerm, hqf, Bool.false_eq_true, if_false]]
+            from by simp only [substTerm, hqf, Bool.false_eq_true, ite_false]]
         show evalOptStep (evalOpt n) w env
               (.cons (.atom (.symbol q)) (substSpine formals args rest))
            = evalOptStep (evalOpt n) w env
               (.cons (.atom (.symbol q)) (substSpine formals args' rest))
-        simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, if_false]
+        simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, ite_false]
         have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2.2
         have ihkey : ∀ a ∈ (rest.toList?).getD [],
             evalOpt n w env (substTerm formals args a)
@@ -1379,7 +1379,7 @@ theorem evalOpt_substTerm_eq (w : World) (env : Env) (formals : List Symbol)
           · exact absurd (WellScoped_sym_parts hnl hqf).1 (by simp [hlet])
           · have hletf : (q.isNamed "LET" || q.isNamed "LET*") = false := by
               simp only [Bool.not_eq_true] at hlet; exact hlet
-            simp only [hiff, hletf, Bool.false_eq_true, if_false]
+            simp only [hiff, hletf, Bool.false_eq_true, ite_false]
             match htl : rest.toList? with
             | some l =>
               simp only [Option.map_some]
@@ -1489,7 +1489,7 @@ theorem evalOpt_substTerm_conv (w : World) (env : Env) (formals : List Symbol)
          = evalOptStep (evalOpt m) w env
              (.cons (.cons (.atom (.symbol lam)) (.cons formalsE (.cons lamBody .nil)))
                (substSpine formals args' argsExpr))
-      simp only [evalOptStep_cons_lam, hlam, if_true, hform, substSpine_toList]
+      simp only [evalOptStep_cons_lam, hlam, ite_true, hform, substSpine_toList]
       cases hae : argsExpr.toList? with
       | none => simp only [Option.map_none]
       | some l =>
@@ -1522,15 +1522,15 @@ theorem evalOpt_substTerm_conv (w : World) (env : Env) (formals : List Symbol)
         have ihkey := hs m (by omega)
         rw [show substTerm formals args (.cons (.atom (.symbol q)) rest)
               = .cons (.atom (.symbol q)) (substSpine formals args rest)
-            from by simp only [substTerm, hqf, Bool.false_eq_true, if_false],
+            from by simp only [substTerm, hqf, Bool.false_eq_true, ite_false],
             show substTerm formals args' (.cons (.atom (.symbol q)) rest)
               = .cons (.atom (.symbol q)) (substSpine formals args' rest)
-            from by simp only [substTerm, hqf, Bool.false_eq_true, if_false]]
+            from by simp only [substTerm, hqf, Bool.false_eq_true, ite_false]]
         show evalOptStep (evalOpt m) w env
               (.cons (.atom (.symbol q)) (substSpine formals args rest))
            = evalOptStep (evalOpt m) w env
               (.cons (.atom (.symbol q)) (substSpine formals args' rest))
-        simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, if_false]
+        simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, ite_false]
         rw [substSpine_toList, substSpine_toList]
         by_cases hif : q.isNamed "IF" = true
         · simp only [hif, ↓reduceIte]
@@ -1556,7 +1556,7 @@ theorem evalOpt_substTerm_conv (w : World) (env : Env) (formals : List Symbol)
           · exact absurd (WellScoped_sym_parts hnl hqf).1 (by simp [hlet])
           · have hletf : (q.isNamed "LET" || q.isNamed "LET*") = false := by
               simp only [Bool.not_eq_true] at hlet; exact hlet
-            simp only [hiff, hletf, Bool.false_eq_true, if_false]
+            simp only [hiff, hletf, Bool.false_eq_true, ite_false]
             match htl : rest.toList? with
             | some l =>
               simp only [Option.map_some]
@@ -1580,7 +1580,7 @@ theorem lookupSubst_some_of_mem (s : Symbol) :
       simp only [lookupSubst]
       by_cases h : s == f
       · exact ⟨v, by simp [h]⟩
-      · simp only [h, Bool.false_eq_true, if_false]
+      · simp only [h, Bool.false_eq_true, ite_false]
         have hsf : s ∈ fs := by
           rcases List.mem_cons.mp hmem with rfl | h' <;> simp_all
         exact lookupSubst_some_of_mem s fs vs hsf (by simpa using hlen)
@@ -1600,9 +1600,9 @@ theorem lookupSubst_eval_congr (w : World) (env : Env) :
       rw [lookupSubst_map_quoteVal]
       simp only [lookupSubst]
       by_cases h : s == f
-      · simp only [h, if_true, Option.map_some]
+      · simp only [h, ite_true, Option.map_some]
         exact hz a v (by simp [List.zip_cons_cons]) g
-      · simp only [h, Bool.false_eq_true, if_false, ← lookupSubst_map_quoteVal]
+      · simp only [h, Bool.false_eq_true, ite_false, ← lookupSubst_map_quoteVal]
         exact lookupSubst_eval_congr w env fs as vs (by simpa using hlen)
           (fun a' v' hmem => hz a' v' (by rw [List.zip_cons_cons]; exact List.mem_cons_of_mem _ hmem))
           s g
@@ -1843,10 +1843,10 @@ theorem lookupSubst_eval_congr_conv (w : World) (env : Env) :
       rw [lookupSubst_map_quoteVal]
       simp only [lookupSubst]
       by_cases h : s == f
-      · simp only [h, if_true, Option.map_some, Option.getD_some, quoteVal]
+      · simp only [h, ite_true, Option.map_some, Option.getD_some, quoteVal]
         obtain ⟨k, rfl⟩ : ∃ k, g = k + 1 := ⟨g - 1, by omega⟩
         rw [evalOpt_quote k w env v, ha (k + 1) (by omega)]
-      · simp only [h, Bool.false_eq_true, if_false, ← lookupSubst_map_quoteVal]
+      · simp only [h, Bool.false_eq_true, ite_false, ← lookupSubst_map_quoteVal]
         exact hfs s g (by omega)
   | _ :: _, [], _ :: _, hlen, _ => by simp at hlen
   | _ :: _, _ :: _, [], hlen, _ => by simp at hlen
@@ -1913,11 +1913,11 @@ theorem conv_lam (w : World) (env : Env) (lam : Symbol)
   refine ⟨max Nm Nb + 1, fun f hf => ?_⟩
   obtain ⟨m, rfl⟩ : ∃ m, f = m + 1 := ⟨f - 1, by omega⟩
   show evalOptStep (evalOpt m) w env _ = some v
-  simp only [evalOptStep_cons_lam, hlam, if_true, hform, hargs]
+  simp only [evalOptStep_cons_lam, hlam, ite_true, hform, hargs]
   rw [hm m (by omega)]
   show (if lformals.length = vals.length
           then evalOpt m w (bindArgsOver env lformals vals) lamBody else none) = some v
-  rw [if_pos hlen]
+  rw [ite_eq_left hlen]
   exact hb m (by omega)
 
 /-! Congruence in a translated `let`'s ACTUALS (the `(k LAMBDA …)` path frame:
@@ -1944,7 +1944,7 @@ theorem evalOpt_congr_lam1 (w : World) (env : Env) (lam : Symbol)
     show evalOptStep (evalOpt m) w env _ = evalOptStep (evalOpt m) w env _
     simp only [evalOptStep_cons_lam]
     by_cases hlam : lam.isNamed "LAMBDA" = true
-    · simp only [hlam, if_true]
+    · simp only [hlam, ite_true]
       cases hform : lamFormals? formalsE with
       | none => rfl
       | some lformals =>
@@ -1956,7 +1956,7 @@ theorem evalOpt_congr_lam1 (w : World) (env : Env) (lam : Symbol)
                  then evalOpt m w (bindArgsOver env lformals argVals) lamBody else none)
         simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, hm]
     · simp only [Bool.not_eq_true] at hlam
-      simp only [hlam, Bool.false_eq_true, if_false]
+      simp only [hlam, Bool.false_eq_true, ite_false]
 
 /-- Binary lambda-application argument congruence, first actual. -/
 theorem evalOpt_congr_lam2_left (w : World) (env : Env) (lam : Symbol)
@@ -1975,7 +1975,7 @@ theorem evalOpt_congr_lam2_left (w : World) (env : Env) (lam : Symbol)
     show evalOptStep (evalOpt m) w env _ = evalOptStep (evalOpt m) w env _
     simp only [evalOptStep_cons_lam]
     by_cases hlam : lam.isNamed "LAMBDA" = true
-    · simp only [hlam, if_true]
+    · simp only [hlam, ite_true]
       cases hform : lamFormals? formalsE with
       | none => rfl
       | some lformals =>
@@ -1987,7 +1987,7 @@ theorem evalOpt_congr_lam2_left (w : World) (env : Env) (lam : Symbol)
                  then evalOpt m w (bindArgsOver env lformals argVals) lamBody else none)
         simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, hm]
     · simp only [Bool.not_eq_true] at hlam
-      simp only [hlam, Bool.false_eq_true, if_false]
+      simp only [hlam, Bool.false_eq_true, ite_false]
 
 /-- Binary lambda-application argument congruence, second actual. -/
 theorem evalOpt_congr_lam2_right (w : World) (env : Env) (lam : Symbol)
@@ -2006,7 +2006,7 @@ theorem evalOpt_congr_lam2_right (w : World) (env : Env) (lam : Symbol)
     show evalOptStep (evalOpt m) w env _ = evalOptStep (evalOpt m) w env _
     simp only [evalOptStep_cons_lam]
     by_cases hlam : lam.isNamed "LAMBDA" = true
-    · simp only [hlam, if_true]
+    · simp only [hlam, ite_true]
       cases hform : lamFormals? formalsE with
       | none => rfl
       | some lformals =>
@@ -2018,7 +2018,7 @@ theorem evalOpt_congr_lam2_right (w : World) (env : Env) (lam : Symbol)
                  then evalOpt m w (bindArgsOver env lformals argVals) lamBody else none)
         simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, hm]
     · simp only [Bool.not_eq_true] at hlam
-      simp only [hlam, Bool.false_eq_true, if_false]
+      simp only [hlam, Bool.false_eq_true, ite_false]
 
 /-- BETA at the `LAMBDA-BODY` boundary: a translated `let` evaluates like its
     body with the actual TERMS substituted for the formals. Faithful to the

@@ -86,7 +86,7 @@ theorem lt_of_lt_truthy {m n : Int}
   rw [logic_lt_int] at h
   by_cases hmn : m < n
   · exact hmn
-  · rw [if_neg hmn] at h; exact absurd h (by decide)
+  · rw [ite_eq_right hmn] at h; exact absurd h (by decide)
 
 /-- A truthy `(not (< m n))` at integer atoms IS `n ≤ m` — the `≤`
     decode's value-level ender (ACL2 has no `<=` in the logic: `(<= a b)`
@@ -96,7 +96,7 @@ theorem le_of_not_lt_truthy {m n : Int}
       = true) : n ≤ m := by
   rw [logic_lt_int] at h
   by_cases hmn : m < n
-  · rw [if_pos hmn] at h; exact absurd h (by decide)
+  · rw [ite_eq_left hmn] at h; exact absurd h (by decide)
   · omega
 
 /-! ## The ENDERS — the `native_of_replayed_equal` siblings -/

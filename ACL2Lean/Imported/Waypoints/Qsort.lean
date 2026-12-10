@@ -40,9 +40,9 @@ theorem howManyAppendReplayed_uncond (env : Env) :
 theorem how_many_append_native_driver (ev : SExpr) (xs ys : List SExpr) :
     Worlds.Sorting.howManyL ev (xs ++ ys)
       = Worlds.Sorting.howManyL ev xs + Worlds.Sorting.howManyL ev ys :=
-  Worlds.Sorting.how_many_append_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) howManyAppendReplayed_uncond ev xs ys
+  Worlds.Sorting.how_many_append_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) howManyAppendReplayed_uncond ev xs ys
 
 #print axioms how_many_append_native_driver
 
@@ -66,8 +66,8 @@ theorem carAppendReplayed_uncond (env : Env) :
 /-- ENTRY, PROVED — CAR-APPEND natively: the head of an append. -/
 theorem car_append_native_driver (xs ys : List SExpr) :
     (xs ++ ys).headD SExpr.nil = Worlds.Sorting.carAppendSpec xs ys :=
-  Worlds.Sorting.car_append_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
+  Worlds.Sorting.car_append_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     carAppendReplayed_uncond xs ys
 
 #print axioms car_append_native_driver
@@ -87,8 +87,8 @@ theorem perm_implies_equal_all_rel_2_native_driver (fv ev : SExpr)
     (xs ys : List SExpr) (hp : xs.isPerm ys = true) :
     Worlds.Sorting.allRelL fv ev xs = Worlds.Sorting.allRelL fv ev ys :=
   Worlds.Sorting.perm_implies_equal_all_rel_2_native_of_replayed qsortWorldD
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     permImpliesAllRel2Replayed fv ev xs ys hp
 
 #print axioms perm_implies_equal_all_rel_2_native_driver
@@ -110,9 +110,9 @@ theorem allRelRm1Replayed_uncond (env : Env) :
 theorem all_rel_rm_1_native_driver (fv ev dv : SExpr) (xs : List SExpr)
     (h : Worlds.Sorting.allRelL fv ev xs = true) :
     Worlds.Sorting.allRelL fv ev (xs.erase dv) = true :=
-  Worlds.Sorting.all_rel_rm_1_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) allRelRm1Replayed_uncond
+  Worlds.Sorting.all_rel_rm_1_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) allRelRm1Replayed_uncond
     fv ev dv xs h
 
 #print axioms all_rel_rm_1_native_driver
@@ -134,9 +134,9 @@ theorem all_rel_rm_2_native_driver (fv ev dv : SExpr) (xs : List SExpr)
     (h1 : Worlds.Sorting.allRelL fv ev (xs.erase dv) = true)
     (h2 : Worlds.Sorting.relL fv dv ev = true) :
     Worlds.Sorting.allRelL fv ev xs = true :=
-  Worlds.Sorting.all_rel_rm_2_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) allRelRm2Replayed_uncond
+  Worlds.Sorting.all_rel_rm_2_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) allRelRm2Replayed_uncond
     fv ev dv xs h1 h2
 
 #print axioms all_rel_rm_2_native_driver
@@ -157,8 +157,8 @@ theorem all_rel_filter_1_native_driver (ev : SExpr) (xs : List SExpr) :
     (xs.filter (fun a => Worlds.Sorting.lexLtB a ev)).all
       (fun a => Worlds.Sorting.lexorderB a ev) = true :=
   Worlds.Sorting.all_rel_filter_1_native_of_replayed qsortWorldD
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) allRelFilter1Replayed_uncond ev xs
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) allRelFilter1Replayed_uncond ev xs
 
 #print axioms all_rel_filter_1_native_driver
 
@@ -178,8 +178,8 @@ theorem all_rel_filter_2_native_driver (ev : SExpr) (xs : List SExpr) :
     (xs.filter (fun a => Worlds.Sorting.lexorderB ev a)).all
       (fun a => Worlds.Sorting.lexorderB ev a) = true :=
   Worlds.Sorting.all_rel_filter_2_native_of_replayed qsortWorldD
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) allRelFilter2Replayed_uncond ev xs
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) allRelFilter2Replayed_uncond ev xs
 
 #print axioms all_rel_filter_2_native_driver
 
@@ -211,8 +211,8 @@ theorem how_many_filter_1_native_driver (ev dv : SExpr)
           (xs.filter (fun a => Worlds.Sorting.lexorderB dv a))
       = Worlds.Sorting.howManyL ev xs :=
   Worlds.Sorting.how_many_filter_1_native_of_replayed qsortWorldD
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     howManyFilter1Replayed_uncond ev dv xs
 
 #print axioms how_many_filter_1_native_driver
@@ -251,9 +251,9 @@ theorem orderedp_append_native_driver (ev : SExpr) (as bs : List SExpr)
       = (Worlds.Sorting.orderedpRec bs
           && ((as.all fun a => Worlds.Sorting.lexorderB a ev)
               && (bs.all fun b => Worlds.Sorting.lexorderB ev b))) :=
-  Worlds.Sorting.orderedp_append_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
+  Worlds.Sorting.orderedp_append_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     orderedpAppendReplayed_uncond ev as bs hord
 
 #print axioms orderedp_append_native_driver
@@ -288,9 +288,9 @@ theorem howManyQsortReplayed_uncond (env : Env) :
 theorem how_many_qsort_native_driver (ev : SExpr) (xs : List SExpr) :
     Worlds.Sorting.howManyL ev (Worlds.Sorting.qsortL xs)
       = Worlds.Sorting.howManyL ev xs :=
-  Worlds.Sorting.how_many_qsort_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
+  Worlds.Sorting.how_many_qsort_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     howManyQsortReplayed_uncond ev xs
 
 #print axioms how_many_qsort_native_driver
@@ -338,10 +338,10 @@ theorem permQsortReplayed_uncond (env : Env) :
 theorem perm_qsort_native_driver (xs : List SExpr) :
     Worlds.Sorting.permL (Worlds.Sorting.qsortL xs) xs = true := by
   rw [Worlds.Sorting.permL_eq_isPerm]
-  exact Worlds.Sorting.perm_qsort_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) permQsortReplayed_uncond xs
+  exact Worlds.Sorting.perm_qsort_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) permQsortReplayed_uncond xs
 
 /-- The idiomatic `List.Perm` form (through the decode bridge). -/
 theorem perm_qsort_perm_driver (xs : List SExpr) :
@@ -404,9 +404,9 @@ theorem orderedpQsortReplayed_uncond (env : Env) :
     `qsortL xs` is adjacent-pair lexorder-sorted for EVERY input. -/
 theorem orderedp_qsort_native_driver (xs : List SExpr) :
     Worlds.Sorting.orderedpRec (Worlds.Sorting.qsortL xs) = true :=
-  Worlds.Sorting.orderedp_qsort_native_of_replayed qsortWorldD (by decide)
-    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-    (by decide) (by decide) (by decide) (by decide)
+  Worlds.Sorting.orderedp_qsort_native_of_replayed qsortWorldD (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
     orderedpQsortReplayed_uncond xs
 
 /-- HOW-MANY-QSORT at the DEPTH-1 reading — the same theorem, read

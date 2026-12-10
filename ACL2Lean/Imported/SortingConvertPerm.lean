@@ -74,21 +74,21 @@ theorem how_many_rm_general_native_of_replayed (w : World)
       show e.get? aS = some av
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hb : ∃ N, ∀ f ≥ N, evalOpt f w e bT = some bv :=
     re_val_var_get w e { name := "B" } bv (by
       show e.get? bS = some bv
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ((({} : Env).insert xS (enc xs)).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   -- the LHS count, over the erased list
   have hRm : ∃ N, ∀ f ≥ N,
       evalOpt f w e (rmT bT xT) = some (enc (xs.erase bv)) :=
@@ -138,14 +138,14 @@ theorem how_many_rm_general_native_of_replayed (w : World)
   rw [hcond] at hval
   cases h3 : ((av == bv) && xs.contains av) with
   | true =>
-    rw [h3, if_pos rfl] at hval
+    rw [h3, ite_eq_left rfl] at hval
     have hint : (howManyL av (xs.erase bv) : Int)
         = -1 + (howManyL av xs : Int) :=
       int_atom_inj hval
     show howManyL av (xs.erase bv) = howManyL av xs - 1
     omega
   | false =>
-    rw [h3, if_neg (by simp)] at hval
+    rw [h3, ite_eq_right (by simp)] at hval
     have hint : (howManyL av (xs.erase bv) : Int) = (howManyL av xs : Int) :=
       int_atom_inj hval
     show howManyL av (xs.erase bv) = howManyL av xs
@@ -241,14 +241,14 @@ theorem pce_is_counterexample_native_of_replayed (w : World)
       show e.get? xS = some (enc xs)
       rw [show e = (({} : Env).insert yS (enc ys)).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
       rw [show e = (({} : Env).insert yS (enc ys)).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   -- the antecedent: both true-listp conjuncts hold on encoded lists
   have htlX : ∃ N, ∀ f ≥ N,
       evalOpt f w e (app1 "TRUE-LISTP" xT) = some SExpr.t := by
@@ -383,14 +383,14 @@ theorem convert_perm_to_how_many_native_of_replayed (w : World)
       show e.get? xS = some (enc xs)
       rw [show e = (({} : Env).insert yS (enc ys)).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
       rw [show e = (({} : Env).insert yS (enc ys)).insert xS (enc xs)
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   -- the witness, and the two counts at it
   have hpce := pce_exec_corr w h_pce h_memb h_rm h_no_consp h_no_equal
     h_no_car h_no_cdr h_no_cons e xT yT (enc xs) (enc ys) hx hy

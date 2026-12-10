@@ -193,11 +193,11 @@ theorem inTs_lt_zero_true {v : SExpr}
         rw [show Logic.lt (.atom (.number (.int n)))
               (.atom (.number (.int 0))) = SExpr.nil from by
             simp only [Logic.lt, Logic.toRat]
-            exact if_neg (by omega)] at h
+            exact ite_eq_right (by omega)] at h
         exact Bool.noConfusion h
       show tsMember 48 (tsIndex (.atom (.number (.int n)))) = true
-      simp only [tsIndex_int, if_neg (show ¬(n = 0) by omega),
-        if_neg (show ¬(n = 1) by omega), if_neg (show ¬(1 < n) by omega)]
+      simp only [tsIndex_int, ite_eq_right (show ¬(n = 0) by omega),
+        ite_eq_right (show ¬(n = 1) by omega), ite_eq_right (show ¬(1 < n) by omega)]
       decide
   | .atom (.number (.rational p q hc)) =>
       have hp : p < 0 := by
@@ -205,12 +205,12 @@ theorem inTs_lt_zero_true {v : SExpr}
         rw [show Logic.lt (.atom (.number (.rational p q hc)))
               (.atom (.number (.int 0))) = SExpr.nil from by
             simp only [Logic.lt, Logic.toRat]
-            exact if_neg (by
+            exact ite_eq_right (by
               have : (0 : Int) * (q : Int) = 0 := by ring
               omega)] at h
         exact Bool.noConfusion h
       show tsMember 48 (tsIndex (.atom (.number (.rational p q hc)))) = true
-      simp only [tsIndex_rat, if_neg (show ¬(0 < p) by omega)]
+      simp only [tsIndex_rat, ite_eq_right (show ¬(0 < p) by omega)]
       decide
 
 /-- `(< v '0)` FALSE ⇒ everything but the negative numerics
@@ -237,7 +237,7 @@ theorem inTs_lt_zero_false {v : SExpr}
         rw [show Logic.lt (.atom (.number (.int n)))
               (.atom (.number (.int 0))) = SExpr.t from by
             simp only [Logic.lt, Logic.toRat]
-            exact if_pos (by omega)] at h
+            exact ite_eq_left (by omega)] at h
         exact Bool.noConfusion h
       show tsMember (-49) (tsIndex (.atom (.number (.int n)))) = true
       simp only [tsIndex_int]
@@ -255,7 +255,7 @@ theorem inTs_lt_zero_false {v : SExpr}
         rw [show Logic.lt (.atom (.number (.rational p q hc)))
               (.atom (.number (.int 0))) = SExpr.t from by
             simp only [Logic.lt, Logic.toRat]
-            exact if_pos (by
+            exact ite_eq_left (by
               have : (0 : Int) * (q : Int) = 0 := by ring
               omega)] at h
         exact Bool.noConfusion h
@@ -267,7 +267,7 @@ theorem inTs_lt_zero_false {v : SExpr}
         omega
       show tsMember (-49) (tsIndex (.atom (.number (.rational p q hc))))
         = true
-      simp only [tsIndex_rat, if_pos (show 0 < p by omega)]
+      simp only [tsIndex_rat, ite_eq_left (show 0 < p by omega)]
       decide
 
 /-! ## What the PRIMITIVES do to a type-set
@@ -325,7 +325,7 @@ theorem inTs_neg_of_negInt {u : SExpr} (h : InTs 16 u) :
       simp only [Logic.neg, Logic.toRat, Logic.mkNumber]
       norm_num]
   show tsMember 6 (tsIndex (.atom (.number (.int (-n))))) = true
-  simp only [tsIndex_int, if_neg (show ¬(-n = 0) by omega)]
+  simp only [tsIndex_int, ite_eq_right (show ¬(-n = 0) by omega)]
   split_ifs with h1 h2
   · decide
   · decide
@@ -354,9 +354,9 @@ theorem inTs_denominator (u : SExpr) : InTs 6 (Logic.denominator u) := by
         exact hc.1
       simp only [Logic.denominator]
       show tsMember 6 (tsIndex (.atom (.number (.int (q : Int))))) = true
-      simp only [tsIndex_int, if_neg (show ¬((q : Int) = 0) by omega),
-        if_neg (show ¬((q : Int) = 1) by omega),
-        if_pos (show 1 < (q : Int) by omega)]
+      simp only [tsIndex_int, ite_eq_right (show ¬((q : Int) = 0) by omega),
+        ite_eq_right (show ¬((q : Int) = 1) by omega),
+        ite_eq_left (show 1 < (q : Int) by omega)]
       decide
 
 /-- `Logic.len` returns a NATURAL integer atom (both arms of its match
@@ -479,7 +479,7 @@ theorem logic_equal_nil_of_ts_disjoint {m1 m2 : Int} {u v : SExpr}
     simp only [Bool.not_eq_eq_eq_not, Bool.not_true, Bool.and_eq_false_imp] at hi
     exact absurd h2 (by simp only [InTs, hi (by exact h1)]; exact Bool.noConfusion)
   simp only [Logic.equal]
-  exact if_neg (by simpa using hne)
+  exact ite_eq_right (by simpa using hne)
 
 /-- A CONS inhabits `*ts-cons*` (3072 = proper ∪ improper) — the model
     side of `CONSP`'s emitted `:TRUETS`. -/
@@ -562,10 +562,10 @@ theorem inTs_zero_lt_true {v : SExpr}
         rw [show Logic.lt (.atom (.number (.int 0)))
               (.atom (.number (.int n))) = SExpr.nil from by
             simp only [Logic.lt, Logic.toRat]
-            exact if_neg (by omega)] at h
+            exact ite_eq_right (by omega)] at h
         exact Bool.noConfusion h
       show tsMember 14 (tsIndex (.atom (.number (.int n)))) = true
-      simp only [tsIndex_int, if_neg (show ¬(n = 0) by omega)]
+      simp only [tsIndex_int, ite_eq_right (show ¬(n = 0) by omega)]
       split_ifs with h1 h2
       · decide
       · decide
@@ -576,12 +576,12 @@ theorem inTs_zero_lt_true {v : SExpr}
         rw [show Logic.lt (.atom (.number (.int 0)))
               (.atom (.number (.rational p q hc))) = SExpr.nil from by
             simp only [Logic.lt, Logic.toRat]
-            exact if_neg (by
+            exact ite_eq_right (by
               have : (0 : Int) * (q : Int) = 0 := by ring
               omega)] at h
         exact Bool.noConfusion h
       show tsMember 14 (tsIndex (.atom (.number (.rational p q hc)))) = true
-      simp only [tsIndex_rat, if_pos hp]
+      simp only [tsIndex_rat, ite_eq_left hp]
       decide
 
 /-- A REFUTED `(ZP v)` ⇒ a POSITIVE INTEGER (6 = one ∪ integer>1) — the
@@ -610,7 +610,7 @@ theorem inTs_zp_false {v : SExpr}
         have hle : n ≤ 0 := by omega
         simp [Logic.zp, Logic.toInt, hle] at h
       show tsMember 6 (tsIndex (.atom (.number (.int n)))) = true
-      simp only [tsIndex_int, if_neg (show ¬(n = 0) by omega)]
+      simp only [tsIndex_int, ite_eq_right (show ¬(n = 0) by omega)]
       split_ifs with h1 h2
       · decide
       · decide
@@ -676,7 +676,7 @@ theorem logic_natp_t_of_inTs {m : Int} {v : SExpr}
         · omega
         · omega
         · exact absurd h' (by decide)
-      simp only [Logic.natp, if_pos (show n ≥ 0 by omega)]
+      simp only [Logic.natp, ite_eq_left (show n ≥ 0 by omega)]
 
 /-- A TRUE `(ZP v)` puts `v` outside the positive integers (`-7 = ~6`) —
     the model side of `ZP-COMPOUND-RECOGNIZER`'s emitted `:TRUETS`. -/
@@ -707,7 +707,7 @@ theorem inTs_zp_true {v : SExpr}
         by_contra hcn
         rw [show Logic.zp (.atom (.number (.int n))) = SExpr.nil from by
               simp only [Logic.zp, Logic.toInt]
-              exact if_neg (by omega)] at h
+              exact ite_eq_right (by omega)] at h
         exact Bool.noConfusion h
       show tsMember (-7) (tsIndex (.atom (.number (.int n)))) = true
       simp only [tsIndex_int]
@@ -746,7 +746,7 @@ theorem logic_zp_t_of_inTs {m : Int} {v : SExpr}
         · exact absurd h' (by decide)
         · omega
       simp only [Logic.zp, Logic.toInt]
-      exact if_pos (by omega)
+      exact ite_eq_left (by omega)
 
 /-- A value in a type-set DISJOINT from `(ZP v)`'s TRUE type-set (`-7`)
     makes `ZP` NIL — `ZP-COMPOUND-RECOGNIZER`'s `recognizer/false`

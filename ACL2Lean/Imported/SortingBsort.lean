@@ -65,7 +65,7 @@ theorem orderedp_when_bnext_constant_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   -- the antecedent: (bnext x) computes the native pass, which the
   -- hypothesis says IS x — so (equal (bnext x) x) is truthy
   have hbn : ConvTo w e (app1 "BNEXT" xT) (bnextExec (enc xs)) :=
@@ -207,13 +207,13 @@ theorem how_many_smaller_bnext_native_of_replayed (w : World)
     re_val_var_get w e { name := "E" } ev (by
       show e.get? eS = some ev
       rw [show e = (({} : Env).insert xS (enc xs)).insert eS ev from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = (({} : Env).insert xS (enc xs)).insert eS ev from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hbn : ConvTo w e (app1 "BNEXT" xT) (bnextExec (enc xs)) :=
     bnext_exec_corr w h_bnext h_no_consp h_no_car h_no_cdr h_no_cons
       h_no_lexorder e xT (enc xs) hx
@@ -272,7 +272,7 @@ theorem how_many_bad_pairs_bnext_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hbn : ConvTo w e (app1 "BNEXT" xT) (bnextExec (enc xs)) :=
     bnext_exec_corr w h_bnext h_no_consp h_no_car h_no_cdr h_no_cons
       h_no_lexorder e xT (enc xs) hx
@@ -378,7 +378,7 @@ theorem how_many_bad_pairs_bnext_exec_of_replayed (w : World)
     re_val_var_get w e { name := "X" } x (by
       show e.get? xS = some x
       rw [show e = ({} : Env).insert xS x from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hbn : ConvTo w e (app1 "BNEXT" xT) (bnextExec x) :=
     bnext_exec_corr w h_bnext h_no_consp h_no_car h_no_cdr h_no_cons
       h_no_lexorder e xT x hx

@@ -164,7 +164,7 @@ theorem tlp_app_nil_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl, Env.get?_insert,
-        if_pos (by decide)])
+        ite_eq_left (by decide)])
   have hnil : ∃ N, ∀ f ≥ N,
       evalOpt f w e Worlds.Rev.qNil = some (enc ([] : List SExpr)) :=
     re_val_quote w e SExpr.nil
@@ -216,7 +216,7 @@ theorem tlp_app_nil_twice_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl, Env.get?_insert,
-        if_pos (by decide)])
+        ite_eq_left (by decide)])
   have hnil : ∃ N, ∀ f ≥ N,
       evalOpt f w e Worlds.Rev.qNil = some (enc ([] : List SExpr)) :=
     re_val_quote w e SExpr.nil

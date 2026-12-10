@@ -182,8 +182,9 @@ partial def replayGeneralize (rec : ClauseRec) (cfg : ReplayConfig) (ctx : Repla
     let mem ← mkAppM ``Membership.mem #[zipE, prV]
     mkForallFVars #[prV] (← mkArrow mem (mkApp pFn prV).headBeta)
   let hargs ← mkExpectedTypeHint hargsRaw hargsTy
-  let pBridge ← mkAppM ``evalOpt_substTerm_substN
-    #[w, env, formalsE, argsE, valsE, reflectSExpr coreTerm, hWellScoped, hlenPf, hargs]
+  let pBridge ← restateAtSubstLiteral (← mkAppM ``evalOpt_substTerm_substN
+    #[w, env, formalsE, argsE, valsE, reflectSExpr coreTerm, hWellScoped, hlenPf, hargs])
+    gvars terms coreTerm
   mkAppM ``evtrue_of_fuel_eq #[pBridge, pChild]
 
 end ACL2.Replay.Driver

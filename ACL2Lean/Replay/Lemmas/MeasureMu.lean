@@ -63,7 +63,7 @@ theorem toInt_pos_of_not_zp {v : SExpr}
     (h : Logic.toBool (Logic.zp v) = false) : 0 < Logic.toInt v := by
   by_cases hz : Logic.toInt v ≤ 0
   · exfalso
-    have hzt : Logic.zp v = SExpr.t := if_pos hz
+    have hzt : Logic.zp v = SExpr.t := ite_eq_left hz
     rw [hzt] at h
     exact absurd h (by decide)
   · omega

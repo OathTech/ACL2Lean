@@ -53,21 +53,21 @@ theorem cons_neq_detail_native_driver (av bv dv : SExpr) (h : av ≠ bv) :
       show e.get? aS = some av
       rw [show e = ((({} : Env).insert dS dv).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hb : ∃ N, ∀ f ≥ N, evalOpt f w e bT = some bv :=
     re_val_var_get w e { name := "B" } bv (by
       show e.get? bS = some bv
       rw [show e = ((({} : Env).insert dS dv).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   have hd : ∃ N, ∀ f ≥ N, evalOpt f w e dT = some dv :=
     re_val_var_get w e { name := "D" } dv (by
       show e.get? dS = some dv
       rw [show e = ((({} : Env).insert dS dv).insert bS bv).insert aS av
             from rfl,
-          Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   -- the antecedent: (NOT (EQUAL A B)) ⇒ Logic.not (Logic.equal av bv)
   have hEq1 := conv_builtin2 w e { name := "EQUAL" } aT bT av bv
     (Logic.equal av bv) (by decide) (by decide) ha hb

@@ -127,7 +127,7 @@ private theorem bindArgs_xy_y (vx vy : SExpr) :
   show ((({} : Env).insert y_sym vy).insert x_sym vx).get? y_sym = some vy
   simp only [Env.get?_insert]
   simp only [x_sym, y_sym, sym, beq_iff_eq]
-  rw [if_neg (by decide)]; simp
+  rw [ite_eq_right (by decide)]; simp
 
 private theorem conv_fix {w : World} {e : Env} {t : SExpr}
     (h : ∃ M, ∀ f ≥ M, ∃ av, evalOpt f w e t = some av) :
@@ -183,14 +183,14 @@ theorem app_assoc_native_of_replayed (w : World)
       exact evalOpt_var g w e b_sym (enc ys) (by
         show e.get? b_sym = some (enc ys)
         simp only [e, Env.get?_insert, a_sym, b_sym, sym, beq_iff_eq]
-        rw [if_neg (by decide)]; simp)⟩
+        rw [ite_eq_right (by decide)]; simp)⟩
   have hc : ∃ N, ∀ f ≥ N, evalOpt f w e cT = some (enc zs) :=
     ⟨1, fun f hf => by
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       exact evalOpt_var g w e c_sym (enc zs) (by
         show e.get? c_sym = some (enc zs)
         simp only [e, Env.get?_insert, a_sym, b_sym, c_sym, sym, beq_iff_eq]
-        rw [if_neg (by decide), if_neg (by decide)]; simp)⟩
+        rw [ite_eq_right (by decide), ite_eq_right (by decide)]; simp)⟩
   obtain ⟨NL, hL⟩ := corr_app_enc w h_app h_no_consp h_no_cdr h_no_car h_no_cons (xs ++ ys) e (appOf aT bT) cT zs
     (corr_app_enc w h_app h_no_consp h_no_cdr h_no_car h_no_cons xs e aT bT ys ha hb) hc
   obtain ⟨NR, hR⟩ := corr_app_enc w h_app h_no_consp h_no_cdr h_no_car h_no_cons xs e aT (appOf bT cT) (ys ++ zs) ha

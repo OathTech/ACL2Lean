@@ -156,16 +156,15 @@ theorem conv_defcall (w : World) (env : Env) (s : Symbol)
   obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
   show evalOptStep (evalOpt g) w env _ = some v
   simp only [evalOptStep_cons_symbol,
-    if_neg (by simp [hq] : ¬(s.isNamed "QUOTE" = true)),
-    if_neg (by simp [hif] : ¬(s.isNamed "IF" = true)),
-    if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+    ite_eq_right (by simp [hq] : ¬(s.isNamed "QUOTE" = true)),
+    ite_eq_right (by simp [hif] : ¬(s.isNamed "IF" = true)),
+    ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
       ¬((s.isNamed "LET" || s.isNamed "LET*") = true)), hal]
-  try dsimp only []
   rw [hm g (by omega), hget]
   have hfin : (if formals.length = vals.length then
       evalOpt g w (bindArgs formals vals) body
     else none) = some v := by
-    rw [if_pos hlen]
+    rw [ite_eq_left hlen]
     exact hb g (by omega)
   exact hfin
 
@@ -232,9 +231,9 @@ theorem defcall_body_inversion (w : World) (env : Env) (s : Symbol)
   rw [show evalOpt (N+1) w env (.cons (.atom (.symbol s)) argsExpr)
     = evalOptStep (evalOpt N) w env _ from rfl] at h
   simp only [evalOptStep_cons_symbol,
-    if_neg (by simp [hq] : ¬(s.isNamed "QUOTE" = true)),
-    if_neg (by simp [hif] : ¬(s.isNamed "IF" = true)),
-    if_neg (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
+    ite_eq_right (by simp [hq] : ¬(s.isNamed "QUOTE" = true)),
+    ite_eq_right (by simp [hif] : ¬(s.isNamed "IF" = true)),
+    ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
       ¬((s.isNamed "LET" || s.isNamed "LET*") = true)), hal] at h
   revert h
   cases hmap : args.mapM (fun a => evalOpt N w env a) with
@@ -246,8 +245,8 @@ theorem defcall_body_inversion (w : World) (env : Env) (s : Symbol)
         evalOpt N w (bindArgs formals vals) body
       else none) = some v := h
     by_cases hlen : formals.length = vals.length
-    case neg => rw [if_neg hlen] at h; exact absurd h (by simp)
-    rw [if_pos hlen] at h
+    case neg => rw [ite_eq_right hlen] at h; exact absurd h (by simp)
+    rw [ite_eq_left hlen] at h
     refine ⟨vals, hlen, ?_, ⟨N, fun f hf =>
       evalOpt_ge_fuel N f w _ body v h hf⟩⟩
     intro p hp

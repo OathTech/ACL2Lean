@@ -138,11 +138,11 @@ theorem p5_dupp_prepend_native_driver (e : SExpr) (tl : List SExpr)
   have hx : ∃ N, ∀ f ≥ N, evalOpt f p5WorldD env p5xT = some (enc (e :: tl)) :=
     conv_var_of_get _ _ _ _ (by
       simp only [env, Env.get?_insert]
-      rw [if_pos (by decide)])
+      rw [ite_eq_left (by decide)])
   have he : ∃ N, ∀ f ≥ N, evalOpt f p5WorldD env p5eT = some e :=
     conv_var_of_get _ _ _ _ (by
       simp only [env, Env.get?_insert]
-      rw [if_neg (by decide), if_pos (by decide)])
+      rw [ite_eq_right (by decide), ite_eq_left (by decide)])
   have hconsp : ∃ N, ∀ f ≥ N, evalOpt f p5WorldD env (conspT p5xT)
       = some (Logic.consp (.cons e (enc tl))) :=
     conv_builtin1 p5WorldD env { name := "CONSP" } p5xT _ _ (by decide)

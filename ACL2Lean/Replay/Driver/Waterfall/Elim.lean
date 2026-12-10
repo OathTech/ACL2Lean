@@ -365,8 +365,9 @@ partial def replayElim (rec : ClauseRec) (cfg : ReplayConfig) (ctx : ReplayCtx) 
           let mem ← mkAppM ``Membership.mem #[zipE, prV]
           mkForallFVars #[prV] (← mkArrow mem (mkApp pFn prV).headBeta)
         let hargs ← mkExpectedTypeHint hargsRaw hargsTy
-        let pBridge ← mkAppM ``evalOpt_substTerm_substN
-          #[w, env, formalsE, argsE, valsE, reflectSExpr bodyT, hWellScoped, hlenPf, hargs]
+        let pBridge ← restateAtSubstLiteral (← mkAppM ``evalOpt_substTerm_substN
+          #[w, env, formalsE, argsE, valsE, reflectSExpr bodyT, hWellScoped, hlenPf, hargs])
+          [v1, v2] argsS bodyT
         -- diff-collapse: eval env (disjoin C) ≡ eval env ((disjoin C')σ)
         let sTermS := ACL2.Replay.substTerm [v1, v2] argsS bodyT
         let uSig : SExpr := .cons (.atom (.symbol { name := "CONS" }))

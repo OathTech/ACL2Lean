@@ -177,7 +177,7 @@ theorem app_nil_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl, Env.get?_insert,
-        if_pos (by decide)])
+        ite_eq_left (by decide)])
   have hnil : ∃ N, ∀ f ≥ N, evalOpt f w e qNil = some (enc ([] : List SExpr)) :=
     re_val_quote w e SExpr.nil
   -- the program value: (APP X 'NIL) ⇒ enc (xs ++ [])
@@ -215,12 +215,12 @@ theorem rev_app_native_of_replayed (w : World)
     re_val_var_get w e { name := "A" } (enc xs) (by
       show e.get? aS = some (enc xs)
       rw [show e = (({} : Env).insert bS (enc ys)).insert aS (enc xs) from rfl,
-        Env.get?_insert, if_pos (by decide)])
+        Env.get?_insert, ite_eq_left (by decide)])
   have hb : ∃ N, ∀ f ≥ N, evalOpt f w e bT = some (enc ys) :=
     re_val_var_get w e { name := "B" } (enc ys) (by
       show e.get? bS = some (enc ys)
       rw [show e = (({} : Env).insert bS (enc ys)).insert aS (enc xs) from rfl,
-        Env.get?_insert, if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+        Env.get?_insert, ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hrev : ∀ (t : SExpr) (l : List SExpr),
       (∃ N, ∀ f ≥ N, evalOpt f w e t = some (enc l)) →
       ∃ N, ∀ f ≥ N, evalOpt f w e (revT t) = some (enc (revL l)) := by
@@ -265,7 +265,7 @@ theorem rev_rev_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl, Env.get?_insert,
-        if_pos (by decide)])
+        ite_eq_left (by decide)])
   have hrev : ∀ (t : SExpr) (l : List SExpr),
       (∃ N, ∀ f ≥ N, evalOpt f w e t = some (enc l)) →
       ∃ N, ∀ f ≥ N, evalOpt f w e (revT t) = some (enc (revL l)) := by

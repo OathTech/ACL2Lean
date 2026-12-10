@@ -421,7 +421,7 @@ theorem logic_consp_t_of_tp_disj2 {v y : SExpr}
     | nil => simp [Logic.consp, Logic.toBool] at hc
     | atom a => simp [Logic.consp, Logic.toBool] at hc
   · rw [Bool.not_eq_true] at hc
-    rw [hc, cond_false] at h
+    rw [hc, Bool.cond_false] at h
     have hveq : v = y := Logic.eq_of_equal_ne_nil (by rw [h]; simp [SExpr.t])
     rw [hveq]; exact hy
 
@@ -440,13 +440,13 @@ theorem logic_consp_t_of_tp_disj3 {v x y : SExpr}
     | nil => simp [Logic.consp, Logic.toBool] at hc
     | atom a => simp [Logic.consp, Logic.toBool] at hc
   · rw [Bool.not_eq_true] at hc
-    rw [hc, cond_false] at h
+    rw [hc, Bool.cond_false] at h
     by_cases he : Logic.toBool (Logic.equal v x) = true
     · have hne : Logic.equal v x ≠ SExpr.nil := fun hnil => by
         rw [hnil] at he; simp [Logic.toBool] at he
       rw [Logic.eq_of_equal_ne_nil hne]; exact hx
     · rw [Bool.not_eq_true] at he
-      rw [he, cond_false] at h
+      rw [he, Bool.cond_false] at h
       have hveq : v = y := Logic.eq_of_equal_ne_nil (by rw [h]; simp [SExpr.t])
       rw [hveq]; exact hy
 
@@ -834,7 +834,7 @@ theorem re_if_equal_nil_test_swap (w : World) (env : Env) (c a b : SExpr)
           evalOpt_if_false (g'' + 2) w env c b a hc2]
     · have hnil : Logic.equal SExpr.nil vc = SExpr.nil := by
         simp only [Logic.equal, beq_iff_eq]
-        rw [if_neg (fun h => hb h.symm)]
+        rw [ite_eq_right (fun h => hb h.symm)]
       rw [hnil] at hinner
       rw [evalOpt_if_false (g'' + 2) w env _ a b hinner,
           evalOpt_if_true (g'' + 2) w env c b a vc hc2
@@ -1638,7 +1638,7 @@ theorem interpCount_eq {w : World} {cnt : Symbol} {v : SExpr} {n : Nat}
     (h : InterpCountConv w cnt v n) :
     interpCount w cnt v = n := by
   have hx : ∃ m : Nat, InterpCountConv w cnt v m := ⟨n, h⟩
-  rw [interpCount, dif_pos hx]
+  rw [interpCount, dite_eq_left hx]
   have hspec := hx.choose_spec
   have hv := conv_unique hspec h
   simp only [intAtom, SExpr.atom.injEq, Atom.number.injEq, Number.int.injEq] at hv

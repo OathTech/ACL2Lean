@@ -80,7 +80,7 @@ theorem nonNegIntCor_of_nat (n : Nat) :
        (Logic.lt (.atom (.number (.int (n : Int)))) (.atom (.number (.int 0))))
      else SExpr.nil) = SExpr.t := by
   simp [Logic.integerp, Logic.toBool, Logic.not, Logic.lt, Logic.toRat,
-    if_neg (show ¬((n : Int) < 0) by omega)]
+    ite_eq_right (show ¬((n : Int) < 0) by omega)]
 
 /-- CLOSURE, `NON-NEGATIVE-INTEGER` × `BINARY-+`: the emitted corollary's
     lifted predicate is preserved by ACL2 addition. This is the whole
@@ -373,11 +373,11 @@ theorem conspOrNilCor_of_conspOrArgCor (y v : SExpr)
   | true => rfl
   | false =>
     rw [hv] at h
-    simp only [cond_false] at h ⊢
+    simp only [Bool.cond_false] at h ⊢
     have hvy : v = y := Logic.eq_of_equal_ne_nil (by rw [h]; simp)
     subst hvy
     rw [hv] at hy
-    simp only [cond_false] at hy
+    simp only [Bool.cond_false] at hy
     exact hy
 
 /-- A value with the predicate plus its convergence IS the strengthened

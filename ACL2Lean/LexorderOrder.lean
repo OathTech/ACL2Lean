@@ -183,22 +183,22 @@ private theorem symbolLe_trans {n1 p1 n2 p2 n3 p3 : String}
   split at h12
   · next hlt12 =>
     split at h23
-    · next hlt23 => rw [if_pos (String.lt_trans hlt12 hlt23)]
+    · next hlt23 => rw [ite_eq_left (String.lt_trans hlt12 hlt23)]
     · split at h23
       · next heq23 =>
         subst heq23
-        rw [if_pos hlt12]
+        rw [ite_eq_left hlt12]
       · exact absurd h23 Bool.false_ne_true
   · next hnlt12 =>
     split at h12
     · next heq12 =>
       subst heq12
       split at h23
-      · next hlt23 => rw [if_pos hlt23]
+      · next hlt23 => rw [ite_eq_left hlt23]
       · split at h23
         · next heq23 =>
           subst heq23
-          rw [if_neg (String.lt_irrefl _), if_pos rfl]
+          rw [ite_eq_right (String.lt_irrefl _), ite_eq_left rfl]
           exact decide_eq_true
             (String.le_trans (of_decide_eq_true h12) (of_decide_eq_true h23))
         · exact absurd h23 Bool.false_ne_true
@@ -213,10 +213,10 @@ private theorem symbolLe_total (n1 p1 n2 p2 : String) :
     -- ¬ n1 < n2, i.e. n2 ≤ n1 (core `String.le` IS `¬ · < ·`)
     by_cases hlt21 : n2 < n1
     · right
-      rw [if_pos hlt21]
+      rw [ite_eq_left hlt21]
     · have heq : n1 = n2 := String.le_antisymm hlt21 hnlt12
       subst heq
-      rw [if_neg hnlt12, if_pos rfl, if_pos rfl]
+      rw [ite_eq_right hnlt12, ite_eq_left rfl, ite_eq_left rfl]
       rcases String.le_total p1 p2 with hp | hp
       · exact Or.inl (decide_eq_true hp)
       · exact Or.inr (decide_eq_true hp)
@@ -339,7 +339,7 @@ private theorem eq_unview : ∀ {x : SExpr} {v : LexView},
           · exact hne hpn.1
           · exact hn2' hpn.2
         simp only [unview]
-        rw [if_neg hnk, if_neg hn1, if_neg hn2, dif_pos hc]
+        rw [ite_eq_right hnk, ite_eq_right hn1, ite_eq_right hn2, dite_eq_left hc]
       · -- keyword pattern: impossible
         rename_i heq
         simp at heq
@@ -447,7 +447,7 @@ private theorem trans_of_viewed {x y z : SExpr} {a : LexView}
       have hbc : alphLe b c = true := by
         rw [lexorder_some_some hy hz] at h2
         exact cond_eq_t h2
-      rw [lexorder_some_some hx hz, if_pos (alphLe_trans hab hbc)]
+      rw [lexorder_some_some hx hz, ite_eq_left (alphLe_trans hab hbc)]
 
 /-- Totality when the left argument has a view. -/
 private theorem total_of_viewed {x : SExpr} {a : LexView}
@@ -456,8 +456,8 @@ private theorem total_of_viewed {x : SExpr} {a : LexView}
   rcases hy : lexView? y with _ | b
   · exact Or.inl (lexorder_some_none hx hy)
   · rcases alphLe_total a b with h | h
-    · exact Or.inl (by rw [lexorder_some_some hx hy, if_pos h])
-    · exact Or.inr (by rw [lexorder_some_some hy hx, if_pos h])
+    · exact Or.inl (by rw [lexorder_some_some hx hy, ite_eq_left h])
+    · exact Or.inr (by rw [lexorder_some_some hy hx, ite_eq_left h])
 
 /-! ## The four ground-zero order theorems
 
@@ -470,12 +470,12 @@ private theorem total_of_viewed {x : SExpr} {a : LexView}
 theorem lexorder_refl (x : SExpr) : lexorder x x = SExpr.t := by
   induction x with
   | nil =>
-    rw [lexorder_some_some rfl rfl, if_pos (alphLe_refl _)]
+    rw [lexorder_some_some rfl rfl, ite_eq_left (alphLe_refl _)]
   | atom a =>
     rcases atom_has_view a with ⟨v, hv⟩
-    rw [lexorder_some_some hv hv, if_pos (alphLe_refl v)]
+    rw [lexorder_some_some hv hv, ite_eq_left (alphLe_refl v)]
   | cons a b _ ihb =>
-    rw [lexorder_cons_cons, if_pos (beq_self_eq_true a)]
+    rw [lexorder_cons_cons, ite_eq_left (beq_self_eq_true a)]
     exact ihb
 
 /-- LEXORDER-ANTI-SYMMETRIC: `(implies (and (lexorder x y) (lexorder y x))
@@ -518,13 +518,13 @@ theorem lexorder_antisymm : ∀ {x y : SExpr},
       by_cases hb : (a1 == u) = true
       · have heq : a1 = u := eq_of_beq hb
         subst heq
-        rw [if_pos (beq_self_eq_true a1)] at h1 h2
+        rw [ite_eq_left (beq_self_eq_true a1)] at h1 h2
         rw [ihb h1 h2]
       · have hb' : (u == a1) = false := by
           have hne : a1 ≠ u := fun he => hb (beq_iff_eq.mpr he)
           exact beq_eq_false_iff_ne.mpr (fun he => hne he.symm)
-        rw [if_neg hb] at h1
-        rw [if_neg (by simp [hb'])] at h2
+        rw [ite_eq_right hb] at h1
+        rw [ite_eq_right (by simp [hb'])] at h2
         exact absurd (beq_iff_eq.mpr (iha h1 h2)) hb
 
 /-- LEXORDER-TRANSITIVE: `(implies (and (lexorder x y) (lexorder y z))
@@ -553,28 +553,28 @@ theorem lexorder_trans : ∀ {x y z : SExpr},
     by_cases h12 : (a1 == a2) = true
     · have he12 : a1 = a2 := eq_of_beq h12
       subst he12
-      rw [if_pos (beq_self_eq_true a1)] at h1
+      rw [ite_eq_left (beq_self_eq_true a1)] at h1
       by_cases h23 : (a1 == a3) = true
       · have he23 : a1 = a3 := eq_of_beq h23
         subst he23
-        rw [if_pos (beq_self_eq_true a1)] at h2 ⊢
+        rw [ite_eq_left (beq_self_eq_true a1)] at h2 ⊢
         exact ihb h1 h2
-      · rw [if_neg h23] at h2 ⊢
+      · rw [ite_eq_right h23] at h2 ⊢
         exact h2
-    · rw [if_neg h12] at h1
+    · rw [ite_eq_right h12] at h1
       by_cases h23 : (a2 == a3) = true
       · have he23 : a2 = a3 := eq_of_beq h23
         subst he23
-        rw [if_neg h12]
+        rw [ite_eq_right h12]
         exact h1
-      · rw [if_neg h23] at h2
+      · rw [ite_eq_right h23] at h2
         by_cases h13 : (a1 == a3) = true
         · -- a1 = a3 would make the strict car chain a cycle: antisymmetry
           -- collapses it to a1 = a2, contradicting h12
           have he13 : a1 = a3 := eq_of_beq h13
           subst he13
           exact absurd (beq_iff_eq.mpr (lexorder_antisymm h1 h2)) h12
-        · rw [if_neg h13]
+        · rw [ite_eq_right h13]
           exact iha h1 h2
 
 /-- LEXORDER-TOTAL: `(or (lexorder x y) (lexorder y x))`. -/
@@ -595,12 +595,12 @@ theorem lexorder_total : ∀ (x y : SExpr),
       by_cases h12 : (a1 == a2) = true
       · have he : a1 = a2 := eq_of_beq h12
         subst he
-        rw [if_pos (beq_self_eq_true a1), if_pos (beq_self_eq_true a1)]
+        rw [ite_eq_left (beq_self_eq_true a1), ite_eq_left (beq_self_eq_true a1)]
         exact ihb b2
       · have h21 : (a2 == a1) = false := by
           have hne : a1 ≠ a2 := fun he => h12 (beq_iff_eq.mpr he)
           exact beq_eq_false_iff_ne.mpr (fun he => hne he.symm)
-        rw [if_neg h12, if_neg (by simp [h21])]
+        rw [ite_eq_right h12, ite_eq_right (by simp [h21])]
         exact iha a2
 
 end ACL2

@@ -156,17 +156,17 @@ theorem nested_induction_native_of_replayed (w : World)
   have hx : ∃ N, ∀ f ≥ N, evalOpt f w e xT = some (enc xs) :=
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
-      rw [he, Env.get?_insert, if_pos (by decide)])
+      rw [he, Env.get?_insert, ite_eq_left (by decide)])
   have hy : ∃ N, ∀ f ≥ N, evalOpt f w e yT = some (enc ys) :=
     re_val_var_get w e { name := "Y" } (enc ys) (by
       show e.get? yS = some (enc ys)
-      rw [he, Env.get?_insert, if_neg (by decide), Env.get?_insert,
-        if_pos (by decide)])
+      rw [he, Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+        ite_eq_left (by decide)])
   have hz : ∃ N, ∀ f ≥ N, evalOpt f w e zT = some (enc zs) :=
     re_val_var_get w e { name := "Z" } (enc zs) (by
       show e.get? zS = some (enc zs)
-      rw [he, Env.get?_insert, if_neg (by decide), Env.get?_insert,
-        if_neg (by decide), Env.get?_insert, if_pos (by decide)])
+      rw [he, Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+        ite_eq_right (by decide), Env.get?_insert, ite_eq_left (by decide)])
   have hlen : ∀ (t : SExpr) (l : List SExpr),
       (∃ N, ∀ f ≥ N, evalOpt f w e t = some (enc l)) →
       ∃ N, ∀ f ≥ N, evalOpt f w e (lenT t)

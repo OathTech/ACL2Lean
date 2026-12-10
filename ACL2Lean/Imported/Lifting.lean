@@ -260,9 +260,9 @@ theorem native_of_replayed_equal {γ : Type} (w : World) (e : Env) (r : Rep γ)
 theorem truthy_of_implies_t {p q : SExpr}
     (h : Logic.implies p q = SExpr.t) (hp : Logic.toBool p = true) :
     Logic.toBool q = true := by
-  rw [logic_implies_cond, hp, cond_true] at h
+  rw [logic_implies_cond, hp, Bool.cond_true] at h
   cases hq : Logic.toBool q
-  · rw [hq, cond_false] at h; exact absurd h (by decide)
+  · rw [hq, Bool.cond_false] at h; exact absurd h (by decide)
   · rfl
 
 /-- A non-nil `Logic.implies` IS `t` (two-valued) — the G2 decode of an
@@ -432,7 +432,7 @@ private theorem bindArgs_xy_y (vx vy : SExpr) :
     (bindArgs [xS, yS] [vx, vy]).get? yS = some vy := by
   show ((({} : Env).insert yS vy).insert xS vx).get? yS = some vy
   simp only [Env.get?_insert]
-  rw [if_neg (by decide)]; simp
+  rw [ite_eq_right (by decide)]; simp
 private theorem bindArgs_x_x (vx : SExpr) :
     (bindArgs [xS] [vx]).get? xS = some vx := by
   show (({} : Env).insert xS vx).get? xS = some vx

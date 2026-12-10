@@ -1447,7 +1447,7 @@ def replayExecGround (cfg : ReplayConfig) (lhs v : SExpr) : MetaM Expr := do
   let lhsApp := mkApp4 (mkConst ``evalOpt) (mkNatLit F) cfg.worldExpr cfg.envExpr
     (reflectSExpr lhs)
   let someV ← mkAppM ``Option.some #[reflectSExpr v]
-  unless ← isDefEq lhsApp someV do
+  unless ← kernelDefEq lhsApp someV do
     throwError "executable-counterpart: evalOpt {F} … {repr lhs} does not REDUCE \
                 to {repr v} (env-dependence or reflected-world mismatch?)"
   let hAt ← mkExpectedTypeHint (← mkEqRefl someV) (← mkEq lhsApp someV)

@@ -99,8 +99,41 @@ def isFrontierErr : Exception → Bool
 initialize proveByDecideCache : IO.Ref (Array (Expr × Expr)) ←
   IO.mkRef #[]
 
+/-- `a ≡ b` decided by the KERNEL's reducer, in the current local context.
+    For ground evaluation at a concrete `World` (a `DefMap` lookup, an `evalOpt`
+    run): the elaborator's `whnf`/`isDefEq` recurse on their own stack once per
+    list cell and per string byte, so a world of ~200 defuns exceeded the
+    default `maxRecDepth`. The kernel evaluates the same terms without that
+    limit, and it is the checker that must accept the resulting `Eq.refl`
+    anyway. Both sides must be type-correct and metavariable-free. -/
+def kernelDefEq (a b : Expr) : MetaM Bool := do
+  Lean.ofExceptKernelException <|
+    Lean.Kernel.isDefEq (← getEnv) (← getLCtx) (← instantiateMVars a) (← instantiateMVars b)
+
+/-- Restate a proof whose statement mentions `substTerm formals args t`
+    unreduced (the substN bridges `evalOpt_substTerm_substN …`, the definition
+    unfolds `evalOpt_unfold*_conv` / `re_unfold*_conv`) over the LITERAL
+    substituted term. The driver computes that term natively anyway, and every
+    consumer states its facts over the literal; left unreduced, each downstream
+    unification made the ELABORATOR evaluate `substTerm` (a symbol comparison
+    per node — the heartbeat cost that tripped default budgets at Lean v4.35).
+    The restatement is a type hint: the kernel checks the two forms agree when
+    the declaration is added. Hard-fails if the expected unreduced subterm is
+    not in the statement. -/
+def restateAtSubstLiteral (raw : Expr) (formals : List Symbol) (args : List SExpr)
+    (t : SExpr) : MetaM Expr := do
+  let unred := mkApp3 (mkConst ``ACL2.Replay.substTerm)
+    (← mkListLit (mkConst ``Symbol) (formals.map reflectSymbol))
+    (← mkListLit (mkConst ``SExpr) (args.map reflectSExpr)) (reflectSExpr t)
+  let lit := reflectSExpr (ACL2.Replay.substTerm formals args t)
+  let ty ← instantiateMVars (← inferType raw)
+  unless (ty.find? (· == unred)).isSome do
+    throwError "restateAtSubstLiteral: the statement does not mention the \
+      expected `substTerm` application (internal): {ty}"
+  mkExpectedTypeHint raw (ty.replace fun e => if e == unred then some lit else none)
+
 /-- Prove a decidable proposition `p` by **kernel decision** — deterministic ground
-    computation (evaluate the `Decidable` instance via `whnf`, then `of_decide_eq_true`).
+    computation (evaluate the `Decidable` instance in the kernel, then `of_decide_eq_true`).
     NOT heuristic: no simp set, no search. The single side-condition discharger the
     driver uses for all ground facts (non-special symbols, world non-shadowing, …).
     Hard-fails if `p` does not reduce to `true`. Successful results are memoized
@@ -113,8 +146,8 @@ def proveByDecide (p : Expr) (label : String) : MetaM Expr := do
   return prf
 where proveByDecideCore (p : Expr) (label : String) : MetaM Expr := do
   let inst ← synthInstance (mkApp (mkConst ``Decidable) p)
-  let reduced ← withTransparency .all <| whnf (mkApp2 (mkConst ``decide) p inst)
-  unless reduced == mkConst ``Bool.true do
+  let ok ← kernelDefEq (mkApp2 (mkConst ``decide) p inst) (mkConst ``Bool.true)
+  unless ok do
     throwError "proveByDecide ({label}): {← ppExpr p} did not reduce to true"
   return mkApp3 (mkConst ``of_decide_eq_true) p inst
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))

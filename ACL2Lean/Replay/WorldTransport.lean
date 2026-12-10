@@ -61,11 +61,11 @@ private theorem mem_entries_of_go_eq_some {s : Symbol}
   | cons p rest ih =>
     intro h
     by_cases hk : p.1 == s
-    · rw [DefMap.get?.go, if_pos hk] at h
+    · rw [DefMap.get?.go, ite_eq_left hk] at h
       obtain rfl := eq_of_beq hk
       cases h
       exact List.mem_cons_self ..
-    · rw [DefMap.get?.go, if_neg hk] at h
+    · rw [DefMap.get?.go, ite_eq_right hk] at h
       exact List.mem_cons_of_mem _ (ih h)
 
 /-- `DefMap.get?` unfolded to its spine (the `let rec` body). -/

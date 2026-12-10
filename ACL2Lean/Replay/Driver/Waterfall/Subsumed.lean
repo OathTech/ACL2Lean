@@ -74,8 +74,9 @@ partial def replaySubsumed (rec : ClauseRec) (cfg : ReplayConfig) (ctx : ReplayC
     let mem ← mkAppM ``Membership.mem #[zipE, prV]
     mkForallFVars #[prV] (← mkArrow mem (mkApp pFn prV).headBeta)
   let hargs ← mkExpectedTypeHint hargsRaw hargsTy
-  let pBridge ← mkAppM ``evalOpt_substTerm_substN
-    #[w, env, formalsE, argsE, valsE, reflectSExpr childTerm, hWellScoped, hlenPf, hargs]
+  let pBridge ← restateAtSubstLiteral (← mkAppM ``evalOpt_substTerm_substN
+    #[w, env, formalsE, argsE, valsE, reflectSExpr childTerm, hWellScoped, hlenPf, hargs])
+    σvars σterms childTerm
   -- EvTrue of the σ-instance disjunction at THIS env
   let pInst ← mkAppM ``evtrue_of_fuel_eq #[pBridge, pChild]
   -- walk the σ-instance literals into the subsumed clause

@@ -621,12 +621,17 @@ partial def dpSplitAndClose (tac : Lean.TSyntax `tactic) (l : Lean.MVarId)
       unless ← dpSplitAndClose tac sg.mvarId (fuel - 1) do return false
     return true
 
-/-- The constants a DP-leaf proof term may never mention: `sorryAx` (an
-    admitted hole) and the two `native_decide` reduction axioms. -/
-def dpForbiddenAxioms : List Name :=
-  [``sorryAx, ``Lean.ofReduceBool, ``Lean.ofReduceNat]
+/-- The only axioms a DP-leaf proof term may reach: the standard trio.
+    TRIAL (wip/lean-4.35-investigation): v4.35 (#14953) REMOVED
+    `Lean.ofReduceBool`/`Lean.ofReduceNat`, and since 4.29 (#12217)
+    `native_decide` asserts one freshly-named axiom per computation, so a
+    name DENYLIST can no longer name it. The scan is therefore an
+    ALLOWLIST: any axiom outside the trio (which covers `sorryAx` and every
+    per-computation native axiom) is rejected. Owner decision pending. -/
+def dpPermittedAxioms : List Name :=
+  [``propext, ``Classical.choice, ``Quot.sound]
 
-/-- EMISSION-POINT SCAN of a DP-leaf proof term for `dpForbiddenAxioms`,
+/-- EMISSION-POINT SCAN of a DP-leaf proof term against `dpPermittedAxioms`,
     transitively (same walk shape as `Runner.collectProofAxioms`, incl.
     `allowOpaque := true` — v4.33 theorems are opaque and a walk without it
     silently drops everything reached through a theorem's proof).
@@ -652,11 +657,11 @@ def checkDpProofClean (pf : Expr) : MetaM Unit := do
     work := rest
     if visited.contains c then continue
     visited := visited.insert c
-    if dpForbiddenAxioms.contains c then
-      throwError "DP-leaf proof term mentions {c} — the carved-out decision \
-                  procedure must emit a kernel-checked proof with no \
-                  admitted or natively-reduced step"
     if let some ci := env.find? c then
+      if ci.isAxiom && !dpPermittedAxioms.contains c then
+        throwError "DP-leaf proof term mentions {c} — the carved-out decision \
+                    procedure must emit a kernel-checked proof with no \
+                    admitted or natively-reduced step"
       if let some v := ci.value? (allowOpaque := true) then
         work := work ++ v.getUsedConstants.toList
 

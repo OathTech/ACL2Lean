@@ -59,7 +59,7 @@ private theorem bindArgs_xy_y (vx vy : SExpr) :
     (bindArgs [x_sym, y_sym] [vx, vy]).get? y_sym = some vy := by
   show ((({} : Env).insert y_sym vy).insert x_sym vx).get? y_sym = some vy
   simp only [Env.get?_insert, x_sym, y_sym, sym, beq_iff_eq]
-  rw [if_neg (by decide)]; simp
+  rw [ite_eq_right (by decide)]; simp
 
 private theorem bindArgs_x_x (vx : SExpr) :
     (bindArgs [x_sym] [vx]).get? x_sym = some vx := by
@@ -357,7 +357,7 @@ theorem my_len_my_app_native_of_replayed (w : World)
       exact evalOpt_var g w e y_sym (enc ys) (by
         show e.get? y_sym = some (enc ys)
         simp only [e, Env.get?_insert, x_sym, y_sym, sym, beq_iff_eq]
-        rw [if_neg (by decide)]; simp)⟩
+        rw [ite_eq_right (by decide)]; simp)⟩
   -- LHS value: my-len (my-app x y) ⇒ int ↑(xs ++ ys).length   (simulation)
   obtain ⟨NL, hL⟩ := corr_len_enc w h_mylen h_no_consp h_no_plus h_no_cdr (xs ++ ys) e (appOf xT yT) (corr_app_enc w h_myapp h_no_consp h_no_cdr h_no_car h_no_cons xs e xT yT ys hx hy)
   -- RHS value: (+ (my-len x) (my-len y)) ⇒ int (↑xs.length + ↑ys.length)

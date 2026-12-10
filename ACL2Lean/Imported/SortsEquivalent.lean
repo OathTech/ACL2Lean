@@ -86,7 +86,7 @@ theorem msort_is_isort_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hms := msort_exec_corr w h_m2 h_evens h_odds h_msort h_no_consp
     h_no_car h_no_cdr h_no_cons h_no_lexorder e xT (enc xs) hx
   rw [msortExec_enc] at hms
@@ -129,7 +129,7 @@ theorem qsort_is_isort_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hqs := qsort_exec_corr w h_qs h_rel h_filter h_app h_no_consp
     h_no_equal h_no_car h_no_cdr h_no_cons h_no_lexorder e xT (enc xs) hx
   rw [qsortExec_enc_own] at hqs
@@ -194,7 +194,7 @@ theorem bsort_is_isort_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = ({} : Env).insert xS (enc xs) from rfl,
-          Env.get?_insert, if_pos (by decide)])
+          Env.get?_insert, ite_eq_left (by decide)])
   have hbs := bsort_exec_corr w h_bnext h_bsort h_no_consp h_no_equal
     h_no_car h_no_cdr h_no_cons h_no_lexorder e xT (enc xs) hx
   rw [bsortExec_enc] at hbs

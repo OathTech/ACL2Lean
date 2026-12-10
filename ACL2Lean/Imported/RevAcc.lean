@@ -120,13 +120,13 @@ theorem len_rev_acc_native_of_replayed (w : World)
     re_val_var_get w e { name := "X" } (enc xs) (by
       show e.get? xS = some (enc xs)
       rw [show e = (({} : Env).insert accS (enc acc)).insert xS (enc xs)
-            from rfl, Env.get?_insert, if_pos (by decide)])
+            from rfl, Env.get?_insert, ite_eq_left (by decide)])
   have hacc : ∃ N, ∀ f ≥ N, evalOpt f w e accT = some (enc acc) :=
     re_val_var_get w e { name := "ACC" } (enc acc) (by
       show e.get? accS = some (enc acc)
       rw [show e = (({} : Env).insert accS (enc acc)).insert xS (enc xs)
-            from rfl, Env.get?_insert, if_neg (by decide), Env.get?_insert,
-          if_pos (by decide)])
+            from rfl, Env.get?_insert, ite_eq_right (by decide), Env.get?_insert,
+          ite_eq_left (by decide)])
   -- the program value: (REV-ACC X ACC) ⇒ enc (revAccL xs acc)
   have hprog : ∃ N, ∀ f ≥ N, evalOpt f w e (revAccT xT accT)
       = some (enc (revAccL xs acc)) := by
