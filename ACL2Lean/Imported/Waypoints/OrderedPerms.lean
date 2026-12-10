@@ -158,10 +158,6 @@ theorem ordered_perms_native_perm_driver (xs ys : List SExpr)
 #print axioms ordered_perms_native_driver
 #print axioms ordered_perms_native_perm_driver
 
--- hb guard: measured 430k user units vs bound 1.6M (2026-08-19 sweep).
--- Needed — over Lean's 200k default. TRIAGE SITE for the next perf/design
--- round: see the TODO heartbeat/recursion sweep item.
-set_option maxHeartbeats 1600000 in
 /-- The driver's CONDITIONAL replayed statement for ORDEREDP-MEMB (one
     hypothesis: `rule:DEFAULT-CAR`). The raised heartbeat budget covers
     the replay-time `isDefEq` pinning over this row's larger tree. -/

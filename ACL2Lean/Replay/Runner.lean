@@ -334,13 +334,19 @@ def tryReplay (dev : Development) (w : World) (wExpr : Expr)
           (congTrees := some ch.localTrees)
           (usefiDischarge := usefiDischarge.map (fun mk => mk dev cfg))
         return (← Meta.mkLambdaFVars #[envFV] prf, conds)
-      kernelCheck p.1
       -- ✓ must mean AXIOM-CLEAN, not just type-correct: a type check accepts
       -- sorryAx (audit 2026-07-06) — collect the proof's axioms and reject
       -- anything beyond the classical trio
       let axioms ← collectProofAxioms p.1
       let bad := axioms.filter (fun a =>
         a != ``propext && a != ``Classical.choice && a != ``Quot.sound)
+      let assumed := p.2.contains assumedDpFactCond || p.2.contains assumedFiSelfCond
+      -- ONE kernel pass per proof. A proof that becomes the D1 constant is
+      -- checked by its declaration below (synchronously); every other proof
+      -- (not registered, or about to be refused) is checked here. Either way
+      -- a kernel rejection is reported before any other verdict.
+      if replayedName?.isNone || !bad.isEmpty || assumed then
+        kernelCheck p.1
       unless bad.isEmpty do
         return (s!"FAIL: replay produced a proof using axioms {bad} (sorryAx?)", none)
       -- ASSUMED-conditioned composed replays are NEVER ✓ and NEVER
@@ -351,10 +357,11 @@ def tryReplay (dev : Development) (w : World) (wExpr : Expr)
       -- a composed row never carries an ASSUMED cond as ✓) and refuse
       -- registration at this single choke point so no consumer can ever
       -- resolve the condition to a hypothesis fvar.
-      if p.2.contains assumedDpFactCond || p.2.contains assumedFiSelfCond then
+      if assumed then
         let condStr := s!" cond[{", ".intercalate p.2}]"
         return (s!"ASSUMED ◌{condStr}", none)
-      -- D1: emit the replayed-statement constant (checked + axiom-clean above)
+      -- D1: emit the replayed-statement constant (axiom-clean above; its
+      -- declaration is the kernel check)
       let mut registered : Option (List String) := none
       if let some nm := replayedName? then
         -- name-collision guard (audit 2026-07-15): the sanitization
@@ -365,8 +372,9 @@ def tryReplay (dev : Development) (w : World) (wExpr : Expr)
           return (s!"FAIL: replayed-constant name collision: {nm} (sanitized \
                      book/theorem pair duplicates an earlier one)", none)
         let pv ← Lean.instantiateMVars p.1
-        Lean.addDecl <| .thmDecl
-          { name := nm, levelParams := [], type := ← Meta.inferType pv, value := pv }
+        let ty ← Meta.inferType pv
+        withOptions (Elab.async.set · false) <| Lean.addDecl <| .thmDecl
+          { name := nm, levelParams := [], type := ty, value := pv }
         registered := some p.2
       let condStr := if p.2.isEmpty then "" else s!" cond[{", ".intercalate p.2}]"
       return (s!"REPLAYED ✓{condStr}", registered)

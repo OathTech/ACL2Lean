@@ -5,6 +5,7 @@
   Reflection kit, goal-type builders, and the G2 congruence-path emitter.
 -/
 import ACL2Lean.Replay.EvalLemmas
+import ACL2Lean.Replay.Lemmas.WorldCodes
 import ACL2Lean.Replay.DpLift
 import ACL2Lean.Replay.ClausifyBridge
 import ACL2Lean.Replay.GzRules
@@ -208,14 +209,144 @@ def restateAtSubstLiteral (raw : Expr) (formals : List Symbol) (args : List SExp
   let hTy := mkApp6 (mkConst ``congrArg [1, 1]) sexprTy (mkSort .zero) unred lit motive hEq
   return mkApp4 (mkConst ``Eq.mp [0]) ty tyLit hTy raw
 
+/-- World literals already declared in this process: literal ↦ constant. -/
+initialize worldConstCache : IO.Ref (Std.HashMap Expr Name) ← IO.mkRef {}
+
+/-- The `World` value behind each world constant the driver replays at. -/
+initialize worldConstVals : IO.Ref (Std.HashMap Name World) ← IO.mkRef {}
+
+/-- Each world constant's code table as a literal (`defCodes` of its defs),
+    built on first use. -/
+initialize worldCodeTables : IO.Ref (Std.HashMap Name Expr) ← IO.mkRef {}
+
+/-- Tell the driver that the world expression `wExpr`, when it is a constant
+    (a `derive_world` output, `worldConstant`), denotes `w`. This only lets
+    `proveWorldLookup?` READ the entries natively to assemble a lookup proof;
+    the kernel checks every fact of that proof against the constant itself,
+    so a wrong pairing fails loudly and proves nothing. -/
+def registerWorldConst (wExpr : Expr) (w : World) : MetaM Unit := do
+  let .const n _ := wExpr | return
+  worldConstVals.modify (·.insert n w)
+  worldCodeTables.modify (·.erase n)
+
+/-- The reflected `World` as a CONSTANT (`reflectWorld`'s literal, declared
+    once per module as a private reducible definition) — the form every
+    replay states its facts over. A literal world inlined in a statement is
+    re-type-checked by the kernel in EVERY declaration that mentions it (each
+    symbol's canonicity proof is a string computation), so per-declaration
+    cost would ride the world's size; a constant is checked once. Equal world
+    values share one constant. -/
+def worldConstant (w : World) : MetaM Expr := do
+  let lit ← reflectWorld w
+  if let some n := (← worldConstCache.get)[lit]? then
+    if (← getEnv).contains n then
+      unless (← worldConstVals.get).contains n do registerWorldConst (mkConst n) w
+      return mkConst n
+  let env ← getEnv
+  let mut name := Name.anonymous
+  repeat
+    let i ← groundFactCounter.modifyGet fun i => (i, i + 1)
+    name := mkPrivateName env (Name.mkStr2 "ACL2Lean" s!"replayWorld_{i}")
+    unless env.contains name do break
+  withOptions (Elab.async.set · false) <|
+    addDecl <| .defnDecl
+      { name, levelParams := [], type := mkConst ``ACL2.World,
+        value := lit, hints := .abbrev, safety := .safe }
+  Lean.enableRealizationsForConst name
+  worldConstCache.modify (·.insert lit name)
+  registerWorldConst (mkConst name) w
+  return mkConst name
+
+/-- A string literal's value. -/
+private def strLit? : Expr → Option String
+  | .lit (.strVal s) => some s
+  | _ => none
+
+/-- `(a, b) : Nat × Nat` as a literal. -/
+private def reflectCode (c : Nat × Nat) : Expr :=
+  mkApp4 (mkConst ``Prod.mk [0, 0]) (mkConst ``Nat) (mkConst ``Nat) (mkNatLit c.1) (mkNatLit c.2)
+
+/-- The hypotheses of a `WorldCodes` lemma applied to its explicit arguments:
+    the lemma's own statement of each, so the ground facts proved for them are
+    exactly what it consumes. -/
+private def lemmaHyps (lem : Name) (args : Array Expr) (n : Nat) : MetaM (Array Expr × Expr) := do
+  let mut ty ← instantiateForall (← getConstInfo lem).type args
+  let mut hyps := #[]
+  for _ in [0:n] do
+    let .forallE _ d b _ := ty
+      | throwError "world lookup: `{lem}` has fewer hypotheses than expected (internal)"
+    if b.hasLooseBVars then
+      throwError "world lookup: `{lem}` has a dependent hypothesis (internal)"
+    hyps := hyps.push d
+    ty := b
+  return (hyps, ty)
+
+/-- A world lookup `(World.defs W).get? s = none` / `= some v` over a world
+    CONSTANT `W` (`worldConstant`) and a literal symbol, proved through the
+    world's CODE TABLE (`Replay/Lemmas/WorldCodes`) instead of by scanning the
+    association list with string comparisons: the table is one ground fact per
+    world, the symbol's code one per symbol, and the scan compares naturals.
+    Returns `none` when `p` is not such a lookup (parametric world, non-literal
+    symbol) — the caller then decides `p` generically. A lookup the table
+    cannot confirm is an error here, exactly as a failed decision would be. -/
+def proveWorldLookup? (p : Expr) (label : String) : MetaM (Option Expr) := do
+  let some (_, lhs, rhs) := p.eq? | return none
+  unless lhs.isAppOfArity ``ACL2.DefMap.get? 2 do return none
+  let m := lhs.appFn!.appArg!
+  let s := lhs.appArg!
+  unless m.isAppOfArity ``ACL2.World.defs 1 do return none
+  let .const wName _ := m.appArg! | return none
+  let some w := (← worldConstVals.get)[wName]? | return none
+  unless (← getEnv).contains wName do return none
+  unless s.isAppOfArity ``ACL2.Symbol.mk 3 do return none
+  let some pkg := strLit? (s.getArg! 0) | return none
+  let some name := strLit? (s.getArg! 1) | return none
+  let hit := w.defs.entries.findIdx? fun kv => kv.1.package == pkg && kv.1.name == name
+  let isNone := rhs.isAppOfArity ``Option.none 1
+  let isSome := rhs.isAppOfArity ``Option.some 2
+  unless (hit.isNone && isNone) || (hit.isSome && isSome) do
+    throwError "world lookup ({label}): {← ppExpr p} disagrees with the world's entries"
+  -- the lookup itself is a ground fact: assembled once, then a constant
+  let prf ← groundLemma p label (inlineCheck := pure true) do
+    let codeTy := mkApp2 (mkConst ``Prod [0, 0]) (mkConst ``Nat) (mkConst ``Nat)
+    let listTy := mkApp (mkConst ``List [0]) codeTy
+    let boolTy := mkConst ``Bool
+    let csE ← match (← worldCodeTables.get)[wName]? with
+      | some t => pure t
+      | none => do
+        let t ← mkListLit codeTy ((ACL2.Replay.defCodes w.defs).map reflectCode)
+        worldCodeTables.modify (·.insert wName t)
+        pure t
+    let cE := reflectCode (ACL2.Replay.strCode pkg, ACL2.Replay.strCode name)
+    let close (lem : Name) (args : Array Expr) (tys : Array (Option Expr)) : MetaM Expr := do
+      let (hyps, concl) ← lemmaHyps lem args tys.size
+      unless concl == p do
+        throwError "world lookup ({label}): `{lem}` concludes{indentExpr concl}\nnot{indentExpr p}"
+      let mut prfs := #[]
+      for h in hyps, ty? in tys do
+        let some (ty, l, r) := h.eq?
+          | throwError "world lookup: unexpected hypothesis shape (internal): {h}"
+        prfs := prfs.push (← groundEq (ty?.getD ty) l r label)
+      return mkAppN (mkConst lem) (args ++ prfs)
+    match hit with
+    | none =>
+      close ``ACL2.Replay.get?_eq_none_of_codes #[m, s, csE, cE]
+        #[some listTy, some codeTy, some boolTy]
+    | some i =>
+      close ``ACL2.Replay.get?_eq_some_of_codes #[m, s, rhs.appArg!, csE, cE, mkNatLit i]
+        #[some listTy, some codeTy, none, some boolTy]
+  return some prf
+
 /-- Prove a decidable proposition `p` by **kernel decision** — deterministic ground
     computation (the kernel evaluates the `Decidable` instance; `of_decide_eq_true`).
     NOT heuristic: no simp set, no search. The single side-condition discharger the
     driver uses for all ground facts (non-special symbols, world non-shadowing, …),
-    on the `groundLemma` route: checked once, then a constant.
+    on the `groundLemma` route: checked once, then a constant. A lookup in a
+    world constant goes through the world's code table (`proveWorldLookup?`).
     Hard-fails if `p` does not reduce to `true`. -/
 def proveByDecide (p : Expr) (label : String) : MetaM Expr := do
   let p ← instantiateMVars p
+  if let some prf ← proveWorldLookup? p label then return prf
   let instRef ← IO.mkRef (none : Option Expr)
   let getInst : MetaM Expr := do
     if let some i ← instRef.get then return i
@@ -236,34 +367,6 @@ def proveByDecide (p : Expr) (label : String) : MetaM Expr := do
 def kernelCheck (e : Expr) : MetaM Unit := do
   discard <| Lean.ofExceptKernelException <|
     Lean.Kernel.check (← getEnv) (← getLCtx) (← instantiateMVars e)
-
-/-- World literals already declared in this process: literal ↦ constant. -/
-initialize worldConstCache : IO.Ref (Std.HashMap Expr Name) ← IO.mkRef {}
-
-/-- The reflected `World` as a CONSTANT (`reflectWorld`'s literal, declared
-    once per module as a private reducible definition) — the form every
-    replay states its facts over. A literal world inlined in a statement is
-    re-type-checked by the kernel in EVERY declaration that mentions it (each
-    symbol's canonicity proof is a string computation), so per-declaration
-    cost would ride the world's size; a constant is checked once. Equal world
-    values share one constant. -/
-def worldConstant (w : World) : MetaM Expr := do
-  let lit ← reflectWorld w
-  if let some n := (← worldConstCache.get)[lit]? then
-    if (← getEnv).contains n then return mkConst n
-  let env ← getEnv
-  let mut name := Name.anonymous
-  repeat
-    let i ← groundFactCounter.modifyGet fun i => (i, i + 1)
-    name := mkPrivateName env (Name.mkStr2 "ACL2Lean" s!"replayWorld_{i}")
-    unless env.contains name do break
-  withOptions (Elab.async.set · false) <|
-    addDecl <| .defnDecl
-      { name, levelParams := [], type := mkConst ``ACL2.World,
-        value := lit, hints := .abbrev, safety := .safe }
-  Lean.enableRealizationsForConst name
-  worldConstCache.modify (·.insert lit name)
-  return mkConst name
 
 /-- Last `fvarsOf` result (a discharge pass asks about the SAME proof term
     once per hypothesis). -/

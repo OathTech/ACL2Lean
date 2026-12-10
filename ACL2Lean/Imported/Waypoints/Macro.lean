@@ -110,6 +110,7 @@ elab "driver_replayed%" devId:ident worldId:ident nm:str
   let devName ← Lean.resolveGlobalConstNoOverload devId
   let worldName ← Lean.resolveGlobalConstNoOverload worldId
   let dev ← unsafe Driver.evalDevelopmentConst devName
+  Driver.registerWorldConst (mkConst worldName) dev.toWorld
   let some cp := Driver.findThm dev nm.getString
     | throwError "{nm.getString}: not found in the development (or ambiguous \
                   up to case — findThm refuses to guess)"
@@ -520,6 +521,7 @@ elab "instantiate_parametric%" constId:ident devId:ident worldId:ident
   let devName ← Lean.resolveGlobalConstNoOverload devId
   let worldName ← Lean.resolveGlobalConstNoOverload worldId
   let dev ← unsafe Driver.evalDevelopmentConst devName
+  Driver.registerWorldConst (mkConst worldName) dev.toWorld
   unless (Driver.findThm dev nm.getString).isSome do
     throwError "instantiate_parametric%: {nm.getString} not found"
   let mut crossTrees : List (String × ClauseProof) := []
