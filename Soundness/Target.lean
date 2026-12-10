@@ -18,9 +18,9 @@ Read this file for the state of the work. In order:
    and all 11 rules).
 3. `soundness_core`: soundness for the full Kestrel logic (`coreTermAxioms`
    is all 87 term axioms), ASSUMING an interpretation of the symbol/package
-   primitives
-   that satisfies the 20 symbol/package axioms (`SymPkgAxioms`). Nothing here
-   proves such an interpretation exists.
+   primitives that satisfies the 20 symbol/package axioms (`SymPkgAxioms`).
+   One is exhibited in `Soundness/SymTarget.lean` (`symFull`), where the
+   unconditional forms are stated.
 4. `fragment_provable_evalOpt` / `core_provable_evalOpt`: the same two
    results read back in the project's evaluator `evalOpt`, through `bridge`
    (`Soundness/Bridge.lean`): empty world, terms over `IF` and the builtins.
@@ -364,10 +364,10 @@ theorem valid_not_refutable (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInter
     ¬ ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.not φ) :=
   holds_not_refutable sym (ρ := fun _ => SExpr.nil) (hφ _)
 
-/-- CONDITIONAL on `SymPkgAxioms sym`. Soundness of the Kestrel logic minus
+/-- CONDITIONAL on `SymPkgAxioms sym`. Soundness of the Kestrel logic with
     all 87 term axioms: for an interpretation `sym` of the primitives
     our model lacks that satisfies the 20 symbol/package axioms (ASSUMED —
-    the class `SymPkgAxioms`; no such `sym` is exhibited in this library),
+    the class `SymPkgAxioms`; `symFull` in `Soundness/SymTarget.lean` is one),
     denotes `T`/`NIL`/`LIST`/`STRING` as the model does, and interprets
     `BAD-ATOM<=` as `ComplexBadAtomInterp` says, every formula
     provable in that logic from valid assumptions is valid over this

@@ -972,9 +972,9 @@ theorem ax_CompletionOfComplex (sym : SymPrims) :
     (`SYMBOL-NAME`, `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`,
     `PKG-WITNESS`, `PKG-IMPORTS`), which our model has no counterpart for:
     their truth turns on the interpretation `sym`, so here they are an
-    ASSUMPTION on `sym`, one field per axiom. Nothing in this library proves
-    that some `sym` satisfies them (see `Soundness/Symbols.lean` for what is
-    proved about the interpretations that can). -/
+    ASSUMPTION on `sym`, one field per axiom. `Soundness/SymTarget.lean`
+    exhibits a `sym` that satisfies them (`symPkgAxioms_interp`);
+    `Soundness/Symbols.lean` proves what every such `sym` must do. -/
 class SymPkgAxioms (sym : SymPrims) : Prop where
   ax_SymbolPackageNamePkgWitnessName : TermValid (ourStruct sym) axiomSymbolPackageNamePkgWitnessName
   ax_SymbolNamePkgWitness : TermValid (ourStruct sym) axiomSymbolNamePkgWitness

@@ -1,4 +1,5 @@
 import Soundness.Target
+import Soundness.SymTarget
 
 /-!
 # Axiom audit
@@ -191,3 +192,32 @@ open ACL2.Soundness
 #print axioms ax_RealpartImagpartElim
 #print axioms ax_RealpartComplex
 #print axioms ax_CompletionOfComplex
+
+-- the symbol/package layer (`Soundness/SymTarget.lean`): an interpretation
+-- satisfying `SymPkgAxioms` exists, so `soundness_core` is unconditional
+#print axioms kestrelImportOK
+#print axioms symPkgAxioms_interp
+#print axioms symLayer_interp
+#print axioms complexBadAtom_interp
+#print axioms symPkg_satisfiable
+#print axioms soundness_core_symFull
+#print axioms soundness_core_exists
+#print axioms core_holds_not_refutable
+#print axioms core_valid_not_refutable
+#print axioms holds_interp_symFree
+#print axioms symFree_not_refutable
+#print axioms symFree_subst_not_refutable
+#print axioms SymInterp.mk_spec
+#print axioms SymInterp.mk_label
+#print axioms SymInterp.labelPkg_natural
+#print axioms SymInterp.nameStr_nameBytes
+#print axioms SymInterp.nameBytes_nameStr
+#print axioms SymInterp.nameStr_ascii
+#print axioms SymInterp.nameBytes_ascii
+#print axioms symbol_const_reader
+#print axioms symbol_const_reader_upcased
+#print axioms symbol_const_acl2
+#print axioms symbol_const_cl_imported
+#print axioms symFull_symbol_const
+#print axioms nil_package_forced
+#print axioms no_empty_package

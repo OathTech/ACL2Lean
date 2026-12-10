@@ -12,7 +12,8 @@ semantics for its syntax (`Soundness/Semantics.lean`), reads this project's
 value universe `SExpr` and primitives as a structure for it (`ourStruct sym`,
 `Soundness/Interp.lean`), and asks: is every provable formula valid there?
 
-**This is a partial result.** The statements are in `Soundness/Target.lean`.
+**This is a partial result.** The statements are in `Soundness/Target.lean`
+and, for the symbol/package layer, `Soundness/SymTarget.lean`.
 
 ## What is proved
 
@@ -37,11 +38,17 @@ every per-axiom obligation; each line should read
    its negation proved in the fragment. (The converse of soundness, "true in
    the model implies provable", is not proved and cannot hold for all
    formulas; for ground evaluation facts it is open.)
-3. **`soundness_core`** — conditional. For the full logic
-   (`coreTermAxioms`, all 87 term axioms), the same holds in `ourStruct
-   sym` for any `sym` satisfying three assumptions, one of which
-   (`SymPkgAxioms sym`: the 20 symbol/package axioms hold) nobody has shown
-   to be satisfiable.
+3. **`soundness_core`** — for the full logic (`coreTermAxioms`, all 87 term
+   axioms), the same holds in `ourStruct sym` for
+   any `sym` satisfying three assumptions, one of which is `SymPkgAxioms sym`
+   (the 20 symbol/package axioms hold). That assumption is satisfiable:
+   **`symPkg_satisfiable`** exhibits `symFull` (`Soundness/SymTarget.lean`),
+   so **`soundness_core_symFull`** / **`soundness_core_exists`** and the
+   non-refutation forms **`core_holds_not_refutable`** /
+   **`core_valid_not_refutable`** are unconditional. `symFull` is an
+   interpretation chosen to make the axioms true, not something the model
+   implements; see "The symbol/package layer" below for what this does and
+   does not buy.
 4. **`bridge`** (`Soundness/Bridge.lean`) and its corollaries
    **`fragment_provable_evalOpt`** / **`core_provable_evalOpt`** — the link to
    the project's evaluator: if the logic proves `t ≠ NIL` and `t` is
@@ -69,8 +76,8 @@ Obligation count (11 rules + 33 formula axioms + 87 term axioms + `ordLt_wf`
 | status | count | what |
 | --- | --- | --- |
 | proved | 129 | 11 rules, 33 formula axioms, 67 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
+| proved for an exhibited interpretation only | 20 | the symbol/package term axioms (`SymPkgAxioms symFull`, `symPkgAxioms_interp`) |
 | refuted | 1 | agreement for `MEMBER-SYMBOL-NAME` |
-| assumed | 20 | the symbol/package term axioms (`SymPkgAxioms`) |
 | open (`sorry`) | 0 | |
 
 Of the 67 proved term axioms, 1 (`booleanp-bad-atom<=`) is proved for a
@@ -81,6 +88,8 @@ docs/BUGS.md BUG-009 was fixed (2026-12-10), are `ax_SquareOfI` and
 `ax_ImagpartComplex`, and `complex-definition`, `realpart-imagpart-elim`,
 `realpart-complex` and `completion-of-complex` are about `Logic.complex`,
 the evaluator's `COMPLEX` builtin, where they used to be about a placeholder.
+The 20 symbol/package axioms hold for `symFull`, an interpretation of five
+primitives the model does not have.
 
 ## Defined functions: `evalOpt` on ACL2's definitions
 
@@ -208,29 +217,127 @@ classes:
   evaluator's builtin.
 - `SymPkgAxioms sym` (20 fields): the Kestrel axioms about `SYMBOL-NAME`,
   `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`,
-  `PKG-IMPORTS` are valid. **Assumed, and not known to be satisfiable**
-  together with `SymLayer`.
+  `PKG-IMPORTS` are valid.
 
-`symWitness` satisfies the first two, so results that need only those
-(`soundness_fragment`) are unconditional.
+`symWitness` satisfies the first two; `symFull` satisfies all three
+(`symPkg_satisfiable`). So no theorem here is conditional on an assumption
+nobody has met, but every theorem about `coreTermAxioms` is about a structure
+whose symbol/package primitives are `symFull`'s, not the model's.
 
-## Evidence on the symbol/package question (`Soundness/Symbols.lean`)
+## The symbol/package layer: solved by refusal, not by remodelling
 
-Proved for every `sym` satisfying the named axioms:
+Files: `Soundness/Symbols.lean` (what every interpretation is forced to do),
+`SymInterp.lean` (the reading), `SymAxioms.lean` (19 axioms, any import
+list), `SymImports.lean` (the Kestrel import list), `SymTarget.lean` (the
+20th axiom and the statements).
 
-- `symbol_unique`: (symbol name, package name) identifies a symbol value.
-- `two_spellings_not_one_symbol`, `acl2_CAR_and_commonLisp_CAR`: the two
-  distinct values the universe has for an imported COMMON-LISP symbol
-  (package field `"ACL2"` and package field `"COMMON-LISP"`, BUG-013) cannot
-  both be read as the same symbol.
+**The question.** The model has no `SYMBOL-NAME`, `SYMBOL-PACKAGE-NAME`,
+`INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`, `PKG-IMPORTS`; `evalOpt`
+returns `none` on them (docs/BUGS.md BUG-029). Its value universe holds each
+imported symbol twice (BUG-013). Can the Kestrel symbol/package axioms be
+accommodated without changing the model?
+
+**What every interpretation is forced to do** (`Symbols.lean`, and
+`nil_package_forced` / `no_empty_package` in `SymTarget.lean`; proved for
+every `sym` satisfying the named axioms):
+
+- `symbol_unique`: (symbol name, package name) identifies a symbol value;
 - `list_symbol_forced`, `literal_reading_refuted`: the model's `LIST` value
-  (package field `"ACL2"`) must have package name `"COMMON-LISP"`, so reading
-  the `package` field as `SYMBOL-PACKAGE-NAME` is impossible.
-- `commonLisp_LIST_relabelled`: the value `COMMON-LISP::LIST` must be given a
-  (name, package name) other than `("LIST", "COMMON-LISP")`.
+  (package field `"ACL2"`) has package name `"COMMON-LISP"`, so the `package`
+  field cannot be read as `SYMBOL-PACKAGE-NAME`;
+- `commonLisp_LIST_relabelled`: the value `COMMON-LISP::LIST` cannot be the
+  symbol `COMMON-LISP::LIST`;
+- `no_empty_package`: no symbol has package name `""`, so a value with
+  package field `""` cannot be read literally either.
 
-So an interpretation satisfying `SymPkgAxioms` and `SymLayer`, if one exists,
-has to relabel values. Whether one exists is not proved either way here.
+**The reading** (`SymInterp.lean`). Every symbol value gets a
+(package name, name) label; the name is always the value's own name, and
+`intern-in-package-of-symbol` returns the value with a given label
+(`mk_spec`, `mk_label`: labels and values correspond one to one).
+
+| value | package name | |
+| --- | --- | --- |
+| `NIL` | `COMMON-LISP` | natural |
+| a keyword | `KEYWORD` | natural |
+| package field `ACL2`, name imported, not `NIL` | `COMMON-LISP` | natural |
+| package field `ACL2`, name not imported | `ACL2` | natural |
+| package field `COMMON-LISP`, name not imported | `COMMON-LISP` | natural |
+| any other package field that is not a string of `j`s | that field | natural |
+| package field `ACL2`, name `NIL` (a second `NIL`) | `j` | relabelled |
+| package field `COMMON-LISP`, name imported (a second `CAR`) | `j` | relabelled |
+| package field `""` or `j…j` | one more `j` (two more if the name is that of a value in the two rows above) | relabelled |
+
+The relabelled rows are a Hilbert-hotel shift along the package names `j`,
+`jj`, …, which no ACL2 package can have (`defpkg` rejects `""` and lower
+case) and the project's reader cannot produce (it upcases package prefixes
+and rejects an empty one; `upcased_not_chain`). `labelPkg_natural` states
+the natural rows. `PKG-IMPORTS` is the listed `COMMON-LISP` symbols for
+`"ACL2"` and `NIL` for every other argument; `PKG-WITNESS` of a non-empty
+string `p` is the value labelled `(p, "ACL2-PKG-WITNESS")`.
+
+**What is proved.**
+
+- `symPkgAxioms_interp`, `symLayer_interp`, `complexBadAtom_interp`: under
+  this reading all 20 axioms hold, and `T`/`NIL`/`LIST`/`STRING` denote the
+  model's values; any interpretation `base` of the remaining symbols can be
+  kept.
+- `soundness_core_symFull`, `core_holds_not_refutable`: soundness and
+  non-refutation for the logic minus the three refuted axioms.
+- `symFree_not_refutable` (conservativity): a formula that calls none of
+  the five primitives nor `MEMBER-SYMBOL-NAME` (`FSymFree`) has the same truth
+  value under every interpretation of them (`holds_interp_symFree`); if it
+  holds in the model at some valuation, its negation is not provable, the 20
+  symbol/package axioms included. `symFree_subst_not_refutable` is the same
+  for such a formula with terms (e.g. quoted symbol constants) substituted
+  for variables, the variables being valued at what those terms denote.
+- `symbol_const_reader` (natural on reader-produced values): the quoted
+  constant for the symbol with package `p` and name `n` (a Kestrel term built
+  from `intern-in-package-of-symbol` and `pkg-witness`) denotes the value the
+  project's reader produces for `p::n`, unless `p` is a string of `j`s, or
+  `p` is `COMMON-LISP` and `n` is an imported name other than `NIL`/`T`.
+  `symbol_const_reader_upcased`: for every package prefix the reader can
+  produce, only the second exception remains. `symbol_const_acl2`: for a bare
+  or `ACL2::`-prefixed symbol there is no exception, for every name and
+  every import list.
+- `symbol_const_cl_imported` (where it fails): the constant
+  `COMMON-LISP::CAR` denotes the model's `CAR`, which is not the value the
+  reader produces for the spelling `common-lisp::car`.
+
+**What has to be refused.** For the guarantee to cover everything the
+pipeline can produce:
+
+1. calls of the five primitives and of `MEMBER-SYMBOL-NAME` in accepted
+   terms. The evaluator already refuses the five (returns `none`), and
+   `MEMBER-SYMBOL-NAME` fails on them (`memberSymbolName_diverges`);
+2. in the reader, a `COMMON-LISP::` prefix on an imported name other than
+   `NIL`/`T` (today it yields a second, distinct `CAR`: BUG-013's open row).
+   **Not implemented**: it is a change to `ACL2Lean/Parser.lean` and needs
+   the import list in the core. Until then the guarantee excludes inputs
+   with that spelling. Nothing else the reader produces is relabelled.
+
+**The import list.** The construction is parametric in the list; it needs
+`ImportOK` (no repeated name, `NIL` and `T` imported, `ACL2-PKG-WITNESS` not
+imported) and, for `SymLayer`, that `LIST` and `STRING` are imported
+(`SymImports.lean`, checked by kernel evaluation of the Kestrel list, so the
+proof follows a corrected list). The Kestrel list has 973 names; ACL2's has
+978 (`ABS`, `CODE-CHAR`, `COERCE`, `EXPT`, `SIGNUM` are missing). Nothing in
+the construction depends on those five. What depends on them is which
+spellings are exceptions: with the Kestrel list as written,
+`COMMON-LISP::COERCE` is a different symbol from `COERCE` and the reader's
+two values for them are both read naturally; with the five added,
+`common-lisp::coerce` joins the spellings the reader must refuse. A reader
+refusal should use ACL2's 978 names.
+
+**What this is not.** A conservativity result about formulas the project
+accepts, obtained by choosing an interpretation. It is not a claim that the
+model implements the symbol/package primitives (it implements none of them),
+nor that `symFull` is ACL2's reading: on the relabelled values it is not, and
+its `PKG-IMPORTS` and `PKG-WITNESS` answer for every string as if it named a
+package with no imports. `readerSym` is a transcription of the reader's
+package-prefix branch (the reader is a `partial def`), compared with the
+reader by `#guard`s on samples, not by a theorem. The bridge theorems
+(`Evaluable`, `EvaluableDefs`) still do not cover terms containing quoted
+symbol constants: those are calls of `intern-in-package-of-symbol`.
 
 Symbol and package NAMES are still Lean `String` fields, not ACL2 strings
 (docs/BUGS.md BUG-033): the universe has symbol values whose names hold code
@@ -248,9 +355,9 @@ the evaluator, in a world holding those definitions, agrees with that reading.
 
 It does not establish:
 
-- unconditionally, anything about the 20 symbol/package axioms (no
-  interpretation satisfying them is exhibited here);
-  logic) or, unconditionally, about the 20 symbol/package axioms;
+- that the model implements the symbol/package primitives: the 20
+  symbol/package axioms hold for an interpretation exhibited in this
+  library, on which the evaluator is silent (see the section above);
 - anything about `evalOpt` on `MEMBER-SYMBOL-NAME` beyond the divergence
   above, or on any world function other than the 15: user defuns, `let`,
   `lambda` and the other special forms are outside `EvaluableDefs`;
@@ -275,10 +382,12 @@ It does not establish:
 rules, any structure) → `Interp.lean` (`ourStruct`) → `Eval.lean`, `Prims.lean`,
 `Arith.lean` (numbers as pairs over `ℚ`), `Strings.lean` → `Axioms.lean` (one obligation
 per Kestrel axiom) → `Symbols.lean`, `Ordinal.lean`, `Bridge.lean`;
+`Symbols.lean` → `SymInterp.lean` → `SymAxioms.lean` → `SymImports.lean`;
 `Conv.lean` (oracle evaluation of first-order terms) → `Defs.lean` (ACL2's
 definitions, `kestrelWorld`) → `DefsProvenance.lean` (checks against the
 capture in `defs/`) and `Agree.lean` (agreement) → `BridgeDefs.lean` →
-`Target.lean` (statements) → `Audit.lean`.
+`Target.lean` (statements) → `SymTarget.lean` (the symbol/package statements)
+→ `Audit.lean`.
 
 ## Known warnings
 
