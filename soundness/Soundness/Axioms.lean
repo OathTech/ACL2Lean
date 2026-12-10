@@ -8,15 +8,18 @@ One declaration per Kestrel axiom
 in the Kestrel file's order.
 
 * `theorem ax_X` — axiom `X` is valid in `ourStruct sym`, for EVERY
-  interpretation `sym` of the symbols our model lacks (assuming `SymLayer sym`
-  only where the axiom mentions the symbols `T`/`NIL`/`LIST`/`STRING`).
-  A `sorry` body is an OPEN obligation; its docstring says how it looks.
+  interpretation `sym` of the symbols our model lacks, assuming `SymLayer sym`
+  only where the axiom mentions the symbols `T`/`NIL`/`LIST`/`STRING`, and
+  `ComplexBadAtomInterp sym` for the four `COMPLEX` axioms and
+  `BOOLEANP-BAD-ATOM<=` (a concrete interpretation of those two primitives).
 * `theorem not_ax_X` — axiom `X` is REFUTED: false in `ourStruct sym` for
   every `sym`. These are findings about the model, not gaps in the proof.
-* a field of `class PrimAxioms` — axiom `X` is about one of the seven
-  primitives our model has no counterpart for, so its truth depends on `sym`
-  and it can only be an assumption on `sym` here. Whether any `sym` satisfies
-  them all is the open obligation `Target.exists_primAxioms`.
+* a field of `class SymPkgAxioms` — axiom `X` is about the symbol/package
+  layer, which our model has no counterpart for; its truth depends on `sym`
+  and it is an ASSUMPTION of the headline theorem (`Soundness/Target.lean`).
+
+Count: 33 formula axioms proved; of the 87 term axioms, 64 proved (5 of them
+under `ComplexBadAtomInterp`), 3 refuted, 20 assumed.
 -/
 
 namespace ACL2.Soundness
@@ -757,17 +760,83 @@ theorem not_ax_CoerceInverse2 (sym : SymPrims) [SymLayer sym] :
   rw [h1] at this
   simp [coerce_wide] at this
 
-/-! ## Axioms about primitives our model does not have -/
+/-! ## Axioms about primitives our model does not have
 
-/-- The Kestrel axioms whose truth turns on the interpretation `sym` of a
-    primitive our model has no counterpart for: the symbol/package layer
+`BAD-ATOM<=` and `COMPLEX` first (independent of the symbol/package layer),
+then the symbol/package axioms, which stay assumptions. -/
+
+theorem badAtom_nil (x : SExpr) : Ext.badAtom x = SExpr.nil := by
+  scases x <;> simp [Ext.badAtom]
+
+theorem ax_BadAtomLeqAntisymmetric (sym : SymPrims) :
+    TermValid (ourStruct sym) axiomBadAtomLeqAntisymmetric := by
+  intro ρ; simp only [axiomBadAtomLeqAntisymmetric, ksimp, badAtom_nil]
+  simp
+
+theorem ax_BadAtomLeqTransitive (sym : SymPrims) :
+    TermValid (ourStruct sym) axiomBadAtomLeqTransitive := by
+  intro ρ; simp only [axiomBadAtomLeqTransitive, ksimp, badAtom_nil]
+  simp only [ne_eq, implies_eq_nil, if_eq_nil]
+  tauto
+
+theorem ax_BadAtomLeqTotal (sym : SymPrims) :
+    TermValid (ourStruct sym) axiomBadAtomLeqTotal := by
+  intro ρ; simp only [axiomBadAtomLeqTotal, ksimp, badAtom_nil]
+  simp
+
+/-- A concrete interpretation of two of the primitives our model lacks,
+    chosen in this work (it is NOT part of the project's model):
+    `(COMPLEX x y) := (fix x)` and `(BAD-ATOM<= x y) := T`. With no complex
+    numbers in the value universe, `COMPLEX` cannot be faithful (the two
+    axioms that pin its imaginary part are refuted for every interpretation:
+    `not_ax_SquareOfI`, `not_ax_ImagpartComplex`); this choice satisfies the
+    other four `COMPLEX` axioms. `BAD-ATOM<=` is only constrained on bad
+    atoms, of which the universe has none (`badAtom_nil`). -/
+class ComplexBadAtomInterp (sym : SymPrims) : Prop where
+  complex : ∀ a b, sym (lispSym "COMPLEX") [a, b] = Logic.fix a
+  badAtomLeq : ∀ a b, sym (acl2Sym "BAD-ATOM<=") [a, b] = SExpr.t
+
+
+theorem ax_BooleanpBadAtomLeq (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym] :
+    TermValid (ourStruct sym) axiomBooleanpBadAtomLeq := by
+  intro ρ; simp only [axiomBooleanpBadAtomLeq, ksimp, ComplexBadAtomInterp.badAtomLeq]
+  simp
+
+theorem ax_ComplexDefinition (sym : SymPrims) [ComplexBadAtomInterp sym] :
+    TermValid (ourStruct sym) axiomComplexDefinition := by
+  intro ρ; simp only [axiomComplexDefinition, term_i, ksimp, ComplexBadAtomInterp.complex]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil]
+  rintro ⟨_, h⟩
+  apply h
+  simp [plus_eq, times_eq, ofQ_toQ]
+
+theorem ax_RealpartImagpartElim (sym : SymPrims) [ComplexBadAtomInterp sym] :
+    TermValid (ourStruct sym) axiomRealpartImagpartElim := by
+  intro ρ; simp only [axiomRealpartImagpartElim, ksimp, ComplexBadAtomInterp.complex]
+  generalize ρ _ = x
+  scases x <;> simp
+
+theorem ax_RealpartComplex (sym : SymPrims) [ComplexBadAtomInterp sym] :
+    TermValid (ourStruct sym) axiomRealpartComplex := by
+  intro ρ; simp only [axiomRealpartComplex, ksimp, ComplexBadAtomInterp.complex]
+  generalize ρ (acl2Sym "X") = x
+  scases x <;> simp
+
+theorem ax_CompletionOfComplex (sym : SymPrims) [ComplexBadAtomInterp sym] :
+    TermValid (ourStruct sym) axiomCompletionOfComplex := by
+  intro ρ; simp only [axiomCompletionOfComplex, ksimp, ComplexBadAtomInterp.complex]
+  generalize ρ (acl2Sym "X") = x
+  scases x <;> simp
+/-- The 20 Kestrel axioms about the symbol/package layer
     (`SYMBOL-NAME`, `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`,
-    `PKG-WITNESS`, `PKG-IMPORTS`), `BAD-ATOM<=`, and `COMPLEX` (the four
-    `COMPLEX` axioms that are not already refuted). One field per axiom. -/
-class PrimAxioms (sym : SymPrims) : Prop where
-  ax_ComplexDefinition : TermValid (ourStruct sym) axiomComplexDefinition
-  ax_RealpartImagpartElim : TermValid (ourStruct sym) axiomRealpartImagpartElim
-  ax_RealpartComplex : TermValid (ourStruct sym) axiomRealpartComplex
+    `PKG-WITNESS`, `PKG-IMPORTS`), which our model has no counterpart for:
+    their truth turns on the interpretation `sym`, so here they are an
+    ASSUMPTION on `sym`, one field per axiom. Nothing in this workspace proves
+    that some `sym` satisfies them (see `Soundness/Symbols.lean` for what is
+    proved about the interpretations that can). -/
+class SymPkgAxioms (sym : SymPrims) : Prop where
   ax_SymbolPackageNamePkgWitnessName : TermValid (ourStruct sym) axiomSymbolPackageNamePkgWitnessName
   ax_SymbolNamePkgWitness : TermValid (ourStruct sym) axiomSymbolNamePkgWitness
   ax_StringpSymbolNameAndPackageName : TermValid (ourStruct sym) axiomStringpSymbolNameAndPackageName
@@ -781,7 +850,6 @@ class PrimAxioms (sym : SymPrims) : Prop where
   ax_Acl2OutputChannelPackage : TermValid (ourStruct sym) axiomAcl2OutputChannelPackage
   ax_SymbolPackageNameInternInPackageOfSymbol : TermValid (ourStruct sym) axiomSymbolPackageNameInternInPackageOfSymbol
   ax_InternInPackageOfSymbolIsIdentity : TermValid (ourStruct sym) axiomInternInPackageOfSymbolIsIdentity
-  ax_CompletionOfComplex : TermValid (ourStruct sym) axiomCompletionOfComplex
   ax_CompletionOfInternInPackageOfSymbol : TermValid (ourStruct sym) axiomCompletionOfInternInPackageOfSymbol
   ax_CompletionOfSymbolName : TermValid (ourStruct sym) axiomCompletionOfSymbolName
   ax_CompletionOfSymbolPackageName : TermValid (ourStruct sym) axiomCompletionOfSymbolPackageName
@@ -789,9 +857,5 @@ class PrimAxioms (sym : SymPrims) : Prop where
   ax_SymbolListpPkgImports : TermValid (ourStruct sym) axiomSymbolListpPkgImports
   ax_NoDuplicatespEqPkgImports : TermValid (ourStruct sym) axiomNoDuplicatespEqPkgImports
   ax_SymbolpPkgWitness : TermValid (ourStruct sym) axiomSymbolpPkgWitness
-  ax_BooleanpBadAtomLeq : TermValid (ourStruct sym) axiomBooleanpBadAtomLeq
-  ax_BadAtomLeqAntisymmetric : TermValid (ourStruct sym) axiomBadAtomLeqAntisymmetric
-  ax_BadAtomLeqTransitive : TermValid (ourStruct sym) axiomBadAtomLeqTransitive
-  ax_BadAtomLeqTotal : TermValid (ourStruct sym) axiomBadAtomLeqTotal
 
 end ACL2.Soundness

@@ -1,18 +1,26 @@
-import Soundness.Axioms
+import Soundness.Symbols
+import Soundness.Ordinal
+import Soundness.Bridge
 
 /-!
 # Target statements: this project's model versus the Kestrel ACL2 logic
 
 Read this file for the state of the work. In order:
 
-1. `full_soundness_false` (PROVED): against the FULL Kestrel logic the
-   soundness statement is false for the model on `main`, for every way of
-   interpreting the symbols the model lacks.
-2. `soundness_core` — the recommended first target: soundness for the
-   Kestrel logic minus the three refuted term axioms. Its proof is complete
-   as a skeleton; what it rests on is listed at its docstring.
-3. `bridge` (OPEN): the link from the Tarski semantics used here back to the
-   project's actual evaluator `evalOpt`.
+1. `full_soundness_false`: against the FULL Kestrel logic the soundness
+   statement is false for the model on `main`, for every way of interpreting
+   the symbols the model lacks (three term axioms are refuted).
+2. `soundness_fragment` / `soundness_fragment_exists`: UNCONDITIONAL
+   soundness for the Kestrel logic minus those 3 axioms and minus the 20
+   symbol/package axioms (`provedTermAxioms`: 64 of the 87 term axioms, with
+   all 33 formula axioms and all 11 rules).
+3. `soundness_core`: soundness for the Kestrel logic minus the 3 refuted
+   axioms only, ASSUMING an interpretation of the symbol/package primitives
+   that satisfies the 20 symbol/package axioms (`SymPkgAxioms`). Nothing here
+   proves such an interpretation exists.
+4. `fragment_provable_evalOpt` / `core_provable_evalOpt`: the same two
+   results read back in the project's evaluator `evalOpt`, through `bridge`
+   (`Soundness/Bridge.lean`).
 -/
 
 namespace ACL2.Soundness
@@ -20,12 +28,13 @@ namespace ACL2.Soundness
 open ACL2.Logic (Provable formulaAxioms termAxioms lispSym acl2Sym)
 open ACL2.Logic
 
-/-! ## The symbol-layer assumption is satisfiable -/
+/-! ## The assumptions on `sym` other than `SymPkgAxioms` are satisfiable -/
 
 /-- A minimal interpretation of the missing primitives that satisfies
-    `SymLayer`: `INTERN-IN-PACKAGE-OF-SYMBOL` maps the four names the Kestrel
-    axioms spell out to our values for those symbols. It exists ONLY to show
-    `SymLayer` is not a vacuous assumption; it does not satisfy `PrimAxioms`. -/
+    `SymLayer` and `ComplexBadAtomInterp`: `INTERN-IN-PACKAGE-OF-SYMBOL` maps
+    the four names the Kestrel axioms spell out to our values for those
+    symbols, `COMPLEX x y` is `(fix x)`, `BAD-ATOM<=` is `T`; everything else
+    is `NIL`. It does NOT satisfy `SymPkgAxioms`. -/
 def symWitness : SymPrims := fun f args =>
   if kname f = "INTERN-IN-PACKAGE-OF-SYMBOL" then
     match args with
@@ -36,6 +45,11 @@ def symWitness : SymPrims := fun f args =>
       else if s = "STRING" then symStringVal
       else SExpr.nil
     | _ => SExpr.nil
+  else if kname f = "COMPLEX" then
+    match args with
+    | [a, _] => Logic.fix a
+    | _ => SExpr.nil
+  else if kname f = "BAD-ATOM<=" then SExpr.t
   else SExpr.nil
 
 instance : SymLayer symWitness where
@@ -43,6 +57,16 @@ instance : SymLayer symWitness where
   nil := by intro ρ; simp only [symNil, Term.symbol, ksimp, evalTerm_string]; decide
   list := by intro ρ; simp only [symList, Term.symbol, ksimp, evalTerm_string]; decide
   string := by intro ρ; simp only [symString, Term.symbol, ksimp, evalTerm_string]; decide
+
+instance : ComplexBadAtomInterp symWitness where
+  complex := by
+    intro a b
+    have h2 : kname (lispSym "COMPLEX") = "COMPLEX" := by decide
+    simp [symWitness, h2]
+  badAtomLeq := by
+    intro a b
+    have h3 : kname (acl2Sym "BAD-ATOM<=") = "BAD-ATOM<=" := by decide
+    simp [symWitness, h3]
 
 /-! ## The propositional core -/
 
@@ -55,11 +79,11 @@ theorem ourPropCore (sym : SymPrims) [SymLayer sym] : PropCore (ourStruct sym) w
 
 /-! ## 1. Soundness for the full Kestrel logic is false for this model -/
 
-/-- PROVED. For every interpretation `sym` of the symbols our model lacks,
-    the Kestrel logic proves (from no assumptions) a formula that is not
-    valid in our model: `(* #c(0 1) #c(0 1)) ≠ NIL`-wrapped `axiomSquareOfI`.
-    So "every Kestrel-provable formula holds in our model" cannot be proved
-    for the model on `main` — complex numbers (BUG-009) are in the way. -/
+/-- For every interpretation `sym` of the symbols our model lacks, the
+    Kestrel logic proves (from no assumptions) a formula that is not valid in
+    our model: `(* #c(0 1) #c(0 1)) ≠ NIL`-wrapped `axiomSquareOfI`. So
+    "every Kestrel-provable formula holds in our model" cannot be proved for
+    the model on `main` — complex numbers (BUG-009) are in the way. -/
 theorem full_soundness_false (sym : SymPrims) :
     ¬ ∀ φ : KFormula, Provable ∅ φ → Valid (ourStruct sym) φ := by
   intro h
@@ -69,19 +93,46 @@ theorem full_soundness_false (sym : SymPrims) :
   intro ρ
   simpa using h _ hp ρ
 
-/-! ## 2. The recommended first target: the logic minus the refuted axioms -/
+/-! ## 2. The axiom sets -/
 
 /-- The three Kestrel term axioms that are false in the model on `main`
     (`not_ax_SquareOfI`, `not_ax_ImagpartComplex`, `not_ax_CoerceInverse2`). -/
 def refutedTermAxioms : Finset KTerm :=
   {axiomSquareOfI, axiomImagpartComplex, axiomCoerceInverse2}
 
-/-- The Kestrel term axioms minus the refuted three. -/
+/-- The 20 Kestrel term axioms about the symbol/package layer — exactly the
+    fields of `SymPkgAxioms`. -/
+def symPkgTermAxioms : Finset KTerm :=
+  {axiomSymbolPackageNamePkgWitnessName,
+   axiomSymbolNamePkgWitness,
+   axiomStringpSymbolNameAndPackageName,
+   axiomSymbolpInternInPackageOfSymbol,
+   axiomInternInPackageOfSymbolSymbolName,
+   axiomSymbolNameInternInPackageOfSymbol,
+   axiomLispPackage,
+   axiomKeywordPackage,
+   axiomAcl2Package,
+   axiomAcl2InputChannelPackage,
+   axiomAcl2OutputChannelPackage,
+   axiomSymbolPackageNameInternInPackageOfSymbol,
+   axiomInternInPackageOfSymbolIsIdentity,
+   axiomCompletionOfInternInPackageOfSymbol,
+   axiomCompletionOfSymbolName,
+   axiomCompletionOfSymbolPackageName,
+   axiomCompletionOfPkgImports,
+   axiomSymbolListpPkgImports,
+   axiomNoDuplicatespEqPkgImports,
+   axiomSymbolpPkgWitness}
+
+/-- The Kestrel term axioms minus the refuted three (84 axioms). -/
 def coreTermAxioms : Set KTerm := ↑termAxioms \ ↑refutedTermAxioms
 
+/-- The Kestrel term axioms minus the refuted three and minus the 20
+    symbol/package axioms (64 axioms): the ones PROVED valid in our model. -/
+def provedTermAxioms : Set KTerm := coreTermAxioms \ ↑symPkgTermAxioms
+
 /-- All 33 Kestrel formula axioms are valid in our model. Assembly only: one
-    case per axiom, each closed by its `ax_X` (some of which are still OPEN —
-    see `Soundness/Axioms.lean`). -/
+    case per axiom, each closed by its `ax_X` (`Soundness/Axioms.lean`). -/
 theorem formulaAxioms_valid (sym : SymPrims) [SymLayer sym] :
     ∀ φ ∈ formulaAxioms, Valid (ourStruct sym) φ := by
   intro φ h
@@ -121,15 +172,17 @@ theorem formulaAxioms_valid (sym : SymPrims) [SymLayer sym] :
   · exact ax_NoDuplicatespEqualDef sym
   · exact ax_BadAtomDef sym
 
-/-- The 84 non-refuted Kestrel term axioms are valid in our model, given an
-    interpretation of the missing primitives satisfying `PrimAxioms`. -/
-theorem coreTermAxioms_valid (sym : SymPrims) [SymLayer sym] [PrimAxioms sym] :
-    ∀ t ∈ coreTermAxioms, TermValid (ourStruct sym) t := by
+/-- The 64 term axioms of `provedTermAxioms` are valid in our model, for any
+    `sym` that denotes `T`/`NIL`/`LIST`/`STRING` as the model does and
+    interprets `COMPLEX` and `BAD-ATOM<=` as `ComplexBadAtomInterp` says. One
+    case per Kestrel term axiom, in their order. -/
+theorem provedTermAxioms_valid (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym] :
+    ∀ t ∈ provedTermAxioms, TermValid (ourStruct sym) t := by
   intro t ht
-  obtain ⟨h, hnot⟩ := ht
+  obtain ⟨⟨h, hnot⟩, hsym⟩ := ht
   simp only [termAxioms, Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
     Set.mem_singleton_iff] at h
-  simp only [Finset.mem_coe] at hnot
+  simp only [Finset.mem_coe] at hnot hsym
   rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · exact ax_BooleanValuedFunctions sym
   · exact ax_DisjointComplexRationalpAndRationalp sym
@@ -152,11 +205,11 @@ theorem coreTermAxioms_valid (sym : SymPrims) [SymLayer sym] [PrimAxioms sym] :
   · exact ax_RationalImplies1 sym
   · exact ax_RationalImplies2 sym
   · exact ax_ComplexImplies1 sym
-  · exact PrimAxioms.ax_ComplexDefinition
+  · exact ax_ComplexDefinition sym
   · exact absurd (by simp [refutedTermAxioms]) hnot
   · exact ax_NonzeroImagpart sym
-  · exact PrimAxioms.ax_RealpartImagpartElim
-  · exact PrimAxioms.ax_RealpartComplex
+  · exact ax_RealpartImagpartElim sym
+  · exact ax_RealpartComplex sym
   · exact absurd (by simp [refutedTermAxioms]) hnot
   · exact ax_NonnegativeProduct sym
   · exact ax_Integer0 sym
@@ -176,21 +229,21 @@ theorem coreTermAxioms_valid (sym : SymPrims) [SymLayer sym] [PrimAxioms sym] :
   · exact absurd (by simp [refutedTermAxioms]) hnot
   · exact ax_StringpCoerce sym
   · exact ax_CharacterListpCoerce sym
-  · exact PrimAxioms.ax_SymbolPackageNamePkgWitnessName
-  · exact PrimAxioms.ax_SymbolNamePkgWitness
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
   · exact ax_NilSymbol sym
   · exact ax_StringSymbol sym
-  · exact PrimAxioms.ax_StringpSymbolNameAndPackageName
-  · exact PrimAxioms.ax_SymbolpInternInPackageOfSymbol
-  · exact PrimAxioms.ax_InternInPackageOfSymbolSymbolName
-  · exact PrimAxioms.ax_SymbolNameInternInPackageOfSymbol
-  · exact PrimAxioms.ax_LispPackage
-  · exact PrimAxioms.ax_KeywordPackage
-  · exact PrimAxioms.ax_Acl2Package
-  · exact PrimAxioms.ax_Acl2InputChannelPackage
-  · exact PrimAxioms.ax_Acl2OutputChannelPackage
-  · exact PrimAxioms.ax_SymbolPackageNameInternInPackageOfSymbol
-  · exact PrimAxioms.ax_InternInPackageOfSymbolIsIdentity
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
   · exact ax_CompletionOfPlus sym
   · exact ax_CompletionOfTimes sym
   · exact ax_CompletionOfUnaryMinus sym
@@ -200,138 +253,138 @@ theorem coreTermAxioms_valid (sym : SymPrims) [SymLayer sym] [PrimAxioms sym] :
   · exact ax_CompletionOfCdr sym
   · exact ax_CompletionOfCharCode sym
   · exact ax_CompletionOfCodeChar sym
-  · exact PrimAxioms.ax_CompletionOfComplex
+  · exact ax_CompletionOfComplex sym
   · exact ax_CompletionOfCoerce sym
   · exact ax_CompletionOfDenominator sym
   · exact ax_CompletionOfImagpart sym
-  · exact PrimAxioms.ax_CompletionOfInternInPackageOfSymbol
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
   · exact ax_CompletionOfNumerator sym
   · exact ax_CompletionOfRealpart sym
-  · exact PrimAxioms.ax_CompletionOfSymbolName
-  · exact PrimAxioms.ax_CompletionOfSymbolPackageName
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
   · exact ax_Acl2CountType sym
-  · exact PrimAxioms.ax_CompletionOfPkgImports
-  · exact PrimAxioms.ax_SymbolListpPkgImports
-  · exact PrimAxioms.ax_NoDuplicatespEqPkgImports
-  · exact PrimAxioms.ax_SymbolpPkgWitness
-  · exact PrimAxioms.ax_BooleanpBadAtomLeq
-  · exact PrimAxioms.ax_BadAtomLeqAntisymmetric
-  · exact PrimAxioms.ax_BadAtomLeqTransitive
-  · exact PrimAxioms.ax_BadAtomLeqTotal
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact absurd (by simp [symPkgTermAxioms]) hsym
+  · exact ax_BooleanpBadAtomLeq sym
+  · exact ax_BadAtomLeqAntisymmetric sym
+  · exact ax_BadAtomLeqTransitive sym
+  · exact ax_BadAtomLeqTotal sym
 
-/-- OPEN, hard (the one non-routine obligation): the induction rule's measure
-    order — `O<` restricted to `O-P` ordinals, as computed by `Ext.oLt` /
-    `Ext.oP` over `SExpr` — is well-founded. True of ACL2's ordinals (they
-    are the ordinals below ε₀); the expected route is an order embedding of
-    `O-P` values into Mathlib's `ONote`/`NONote` and its well-foundedness. -/
-theorem ordLt_wf (sym : SymPrims) : WellFounded (OrdLt (ourStruct sym)) := by
-  sorry
+/-- The 20 symbol/package axioms are valid under the assumption
+    `SymPkgAxioms` (which says exactly that). -/
+theorem symPkgTermAxioms_valid (sym : SymPrims) [SymPkgAxioms sym] :
+    ∀ t ∈ symPkgTermAxioms, TermValid (ourStruct sym) t := by
+  intro t h
+  simp only [symPkgTermAxioms, Finset.mem_insert, Finset.mem_singleton] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact SymPkgAxioms.ax_SymbolPackageNamePkgWitnessName
+  · exact SymPkgAxioms.ax_SymbolNamePkgWitness
+  · exact SymPkgAxioms.ax_StringpSymbolNameAndPackageName
+  · exact SymPkgAxioms.ax_SymbolpInternInPackageOfSymbol
+  · exact SymPkgAxioms.ax_InternInPackageOfSymbolSymbolName
+  · exact SymPkgAxioms.ax_SymbolNameInternInPackageOfSymbol
+  · exact SymPkgAxioms.ax_LispPackage
+  · exact SymPkgAxioms.ax_KeywordPackage
+  · exact SymPkgAxioms.ax_Acl2Package
+  · exact SymPkgAxioms.ax_Acl2InputChannelPackage
+  · exact SymPkgAxioms.ax_Acl2OutputChannelPackage
+  · exact SymPkgAxioms.ax_SymbolPackageNameInternInPackageOfSymbol
+  · exact SymPkgAxioms.ax_InternInPackageOfSymbolIsIdentity
+  · exact SymPkgAxioms.ax_CompletionOfInternInPackageOfSymbol
+  · exact SymPkgAxioms.ax_CompletionOfSymbolName
+  · exact SymPkgAxioms.ax_CompletionOfSymbolPackageName
+  · exact SymPkgAxioms.ax_CompletionOfPkgImports
+  · exact SymPkgAxioms.ax_SymbolListpPkgImports
+  · exact SymPkgAxioms.ax_NoDuplicatespEqPkgImports
+  · exact SymPkgAxioms.ax_SymbolpPkgWitness
 
-/-- OPEN, blocked on a design decision (28 obligations: the fields of
-    `PrimAxioms`): some interpretation of the seven primitives our model
-    lacks satisfies the Kestrel axioms about them. For `COMPLEX` and
-    `BAD-ATOM<=` this is easy (`COMPLEX x y := (fix x)`, `BAD-ATOM<= := T`).
-    For the symbol/package layer it is NOT a matter of writing the obvious
-    definitions: our value universe has two distinct values for each imported
-    COMMON-LISP symbol (docs/BUGS.md BUG-013), and the Kestrel `intern`
-    axioms force (name, package) to identify a symbol uniquely, so an
-    interpretation must relabel the duplicates or the universe must lose
-    them. See the report for the options. -/
-theorem exists_primAxioms : ∃ sym : SymPrims, SymLayer sym ∧ PrimAxioms sym := by
-  sorry
+/-- The 84 non-refuted Kestrel term axioms are valid in our model, given an
+    interpretation of the symbol/package primitives satisfying `SymPkgAxioms`. -/
+theorem coreTermAxioms_valid (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym]
+    [SymPkgAxioms sym] : ∀ t ∈ coreTermAxioms, TermValid (ourStruct sym) t := by
+  intro t ht
+  by_cases hs : t ∈ symPkgTermAxioms
+  · exact symPkgTermAxioms_valid sym t hs
+  · exact provedTermAxioms_valid sym t ⟨ht, by simpa using hs⟩
 
-/-- Soundness of the Kestrel logic minus the refuted axioms, for a given
-    interpretation of the missing primitives. -/
-theorem soundness_core_of (sym : SymPrims) [SymLayer sym] [PrimAxioms sym]
+/-! ## 3. Soundness -/
+
+/-- UNCONDITIONAL on the symbol/package question. Soundness of the Kestrel
+    logic minus the 3 refuted axioms and the 20 symbol/package axioms, in
+    `ourStruct sym`, for every `sym` that denotes `T`/`NIL`/`LIST`/`STRING`
+    as the model does and interprets `COMPLEX`/`BAD-ATOM<=` as
+    `ComplexBadAtomInterp` says: every formula provable in that logic from
+    valid assumptions is valid over this project's value universe and
+    primitives. -/
+theorem soundness_fragment (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym]
+    {Φ : Finset KFormula} (hΦ : ∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) {φ : KFormula}
+    (h : ProvableFrom (↑formulaAxioms) provedTermAxioms Φ φ) : Valid (ourStruct sym) φ :=
+  soundness_from (ourStruct sym)
+    (fun φ hφ => formulaAxioms_valid sym φ (by simpa using hφ))
+    (provedTermAxioms_valid sym) (ourPropCore sym) (ordLt_wf sym) hΦ h
+
+/-- `soundness_fragment` with no hypotheses at all: `symWitness` is such an
+    interpretation. -/
+theorem soundness_fragment_exists :
+    ∃ sym : SymPrims, ∀ (Φ : Finset KFormula) (φ : KFormula),
+      ProvableFrom (↑formulaAxioms) provedTermAxioms Φ φ →
+      (∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) → Valid (ourStruct sym) φ :=
+  ⟨symWitness, fun _ _ h hΦ => soundness_fragment symWitness hΦ h⟩
+
+/-- CONDITIONAL on `SymPkgAxioms sym`. Soundness of the Kestrel logic minus
+    the three refuted axioms: for an interpretation `sym` of the primitives
+    our model lacks that satisfies the 20 symbol/package axioms (ASSUMED —
+    the class `SymPkgAxioms`; no such `sym` is exhibited in this workspace),
+    denotes `T`/`NIL`/`LIST`/`STRING` as the model does, and interprets
+    `COMPLEX`/`BAD-ATOM<=` as `ComplexBadAtomInterp` says, every formula
+    provable in that logic from valid assumptions is valid over this
+    project's value universe and primitives. -/
+theorem soundness_core (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym]
+    [SymPkgAxioms sym]
     {Φ : Finset KFormula} (hΦ : ∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) {φ : KFormula}
     (h : ProvableFrom (↑formulaAxioms) coreTermAxioms Φ φ) : Valid (ourStruct sym) φ :=
   soundness_from (ourStruct sym)
     (fun φ hφ => formulaAxioms_valid sym φ (by simpa using hφ))
     (coreTermAxioms_valid sym) (ourPropCore sym) (ordLt_wf sym) hΦ h
 
-/-- THE RECOMMENDED FIRST TARGET. Our primitives extend to a model of the
-    Kestrel ACL2 logic without the three refuted axioms: there is an
-    interpretation of the primitives our model lacks under which every
-    formula provable in that logic (from valid assumptions) is valid over
-    this project's value universe and `Logic` primitives.
+/-! ## 4. Back to the evaluator -/
 
-    Status: the statement elaborates and the proof is complete AS A SKELETON.
-    It rests on `sorry` in: 23 `ax_X` obligations (`Soundness/Axioms.lean`,
-    all routine), `ordLt_wf` (hard), and `exists_primAxioms` (28 obligations,
-    blocked on the symbol/package decision). The 11 inference rules and 66
-    axioms are proved. -/
-theorem soundness_core :
-    ∃ sym : SymPrims, ∀ (Φ : Finset KFormula) (φ : KFormula),
-      ProvableFrom (↑formulaAxioms) coreTermAxioms Φ φ →
-      (∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) → Valid (ourStruct sym) φ := by
-  obtain ⟨sym, h1, h2⟩ := exists_primAxioms
-  exact ⟨sym, fun Φ φ h hΦ => soundness_core_of sym hΦ h⟩
+/-- If the Kestrel logic minus the 23 excluded axioms proves `t ≠ NIL` (from
+    no assumptions) and `t` is `Evaluable`, then the project's evaluator
+    `evalOpt` converges on `t` to a non-`NIL` value, in the empty world, in
+    every environment that binds `t`'s variables — the shape of the project's
+    replayed statements (`EvTrue World.empty env ⟦t⟧`). No hypothesis on any
+    interpretation `sym` remains. -/
+theorem fragment_provable_evalOpt {t : KTerm} (ht : Evaluable t)
+    (h : ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f World.empty env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
+  let ρ : Valuation SExpr := fun x => (env.get? (toSym x)).getD SExpr.nil
+  have hρ : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x) := by
+    intro x hx
+    obtain ⟨v, hv⟩ := henv x hx
+    simp [ρ, hv]
+  obtain ⟨N, hN⟩ := bridge symWitness t ht ρ env hρ
+  have hv := soundness_fragment symWitness (Φ := ∅) (by simp) h ρ
+  exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
 
-/-! ## 3. Back to the evaluator
-
-Everything above is about `ourStruct`, a Tarski structure built from
-`callBuiltin` and `Logic.if_`. The project's statements are about `evalOpt`
-(`EvTrue w env t := ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env t = some v ∧ v ≠ nil`).
-`bridge` is the obligation that connects them, for terms built from the
-evaluator's own primitives. -/
-
-/-- Our variable/function symbol for a Kestrel symbol: same name, package
-    dropped (our evaluator dispatches on the name alone). -/
-def toSym (x : KSymbol) : Symbol := { name := kname x }
-
-mutual
-  /-- A Kestrel term as a term of our evaluator. -/
-  def toSExpr : KTerm → SExpr
-    | .var x => .atom (.symbol (toSym x))
-    | .const .zero => intVal 0
-    | .const .one => intVal 1
-    | .const .nil => .nil
-    | .const .string => .cons (.atom (.symbol { name := "QUOTE" })) (.cons symStringVal .nil)
-    | .call f args => .cons (.atom (.symbol (toSym f))) (toSExprs args)
-  def toSExprs : List KTerm → SExpr
-    | [] => .nil
-    | t :: ts => .cons (toSExpr t) (toSExprs ts)
-end
-
-mutual
-  /-- The variables of a Kestrel term. -/
-  def termVars : KTerm → List KSymbol
-    | .var x => [x]
-    | .const _ => []
-    | .call _ args => termsVars args
-  def termsVars : List KTerm → List KSymbol
-    | [] => []
-    | t :: ts => termVars t ++ termsVars ts
-end
-
-mutual
-  /-- Terms our evaluator computes with its own primitives alone: every call
-      is a 3-argument `IF` or a `callBuiltin` entry at that arity (and is not
-      one of the evaluator's other special forms). -/
-  def Evaluable : KTerm → Prop
-    | .var _ => True
-    | .const _ => True
-    | .call f args =>
-      EvaluableAll args ∧
-      ((kname f = "IF" ∧ args.length = 3) ∨
-       (kname f ∉ ["IF", "QUOTE", "LET", "LET*"] ∧
-        ∀ vs : List SExpr, vs.length = args.length → (callBuiltin (kname f) vs).isSome))
-  def EvaluableAll : List KTerm → Prop
-    | [] => True
-    | t :: ts => Evaluable t ∧ EvaluableAll ts
-end
-
-/-- OPEN, routine-to-moderate (induction on the term, taking the maximum
-    fuel): on an `Evaluable` term, the project's evaluator converges to the
-    value the Tarski semantics assigns, in the empty world, for any
-    environment that binds the term's variables as `ρ` does. With it, a
-    Kestrel-provable `t ≠ NIL` (t evaluable) yields `EvTrue World.empty env
-    ⟦t⟧` — the form of the project's replayed statements. -/
-theorem bridge (sym : SymPrims) (t : KTerm) (ht : Evaluable t)
-    (ρ : Valuation SExpr) (env : Env)
-    (henv : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x)) :
-    ∃ N, ∀ f ≥ N, evalOpt f World.empty env (toSExpr t) =
-      some (evalTerm (ourStruct sym) ρ t) := by
-  sorry
+/-- The same for the logic minus the three refuted axioms only, for any
+    `sym` meeting `soundness_core`'s assumptions (including the ASSUMED
+    `SymPkgAxioms sym`). -/
+theorem core_provable_evalOpt (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym]
+    [SymPkgAxioms sym] {t : KTerm} (ht : Evaluable t)
+    (h : ProvableFrom (↑formulaAxioms) coreTermAxioms ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f World.empty env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
+  let ρ : Valuation SExpr := fun x => (env.get? (toSym x)).getD SExpr.nil
+  have hρ : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x) := by
+    intro x hx
+    obtain ⟨v, hv⟩ := henv x hx
+    simp [ρ, hv]
+  obtain ⟨N, hN⟩ := bridge sym t ht ρ env hρ
+  have hv := soundness_core sym (Φ := ∅) (by simp) h ρ
+  exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
 
 end ACL2.Soundness
