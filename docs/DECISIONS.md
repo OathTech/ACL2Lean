@@ -12,6 +12,13 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-10 [USER] The Kestrel soundness development lives in the root
+  project as the `Soundness` library, with `acl2-in-lean` as a pinned
+  dependency, so `just ci` and `lake check` cover it. (A separate workspace
+  reading the core sources from the parent directory cannot pass the
+  sandboxed `lake check`.)
+- 2026-12-10 [USER] First soundness target: the Kestrel logic minus the
+  axioms the model refutes, as a partial result.
 - 2026-12-10 [USER] Move to Lean v4.35.0 / Mathlib v4.35.0 together with the
   driver-scaling redesign, landing with `just validate-products` recorded as
   red (selected-declaration export and nanoda fail at v4.35.0; `lake check`

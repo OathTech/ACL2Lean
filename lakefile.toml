@@ -1,11 +1,19 @@
 name = "ACL2Lean"
 version = "0.1.0"
-defaultTargets = ["acl2lean", "Tests"]
+defaultTargets = ["acl2lean", "Tests", "Soundness"]
 
 [[require]]
 name = "mathlib"
 git = "https://github.com/leanprover-community/mathlib4.git"
 rev = "v4.35.0"
+
+# The Kestrel Institute's Lean formalisation of the ACL2 logic. Used only by
+# the `Soundness` library, which proves this project's model is a model of
+# (a stated fragment of) that logic. Its Mathlib pin matches ours.
+[[require]]
+name = "acl2"
+git = "https://github.com/KestrelInstitute/acl2-in-lean"
+rev = "3a742f7bdaa8b1c351e74f32f6988b26360c8769"
 
 [[lean_lib]]
 name = "ACL2Lean"
@@ -14,6 +22,13 @@ name = "ACL2Lean"
 # module system (tracked in TODO.md); the opt-out is per library, the narrowest
 # scope Lake offers.
 allowNonModules = true
+
+# Soundness of the core model (Syntax/Logic/EvalOpt) against the Kestrel
+# logic; see Soundness/README.md. A default target so `just ci` and
+# `lake check` cover it.
+[[lean_lib]]
+name = "Soundness"
+allowNonModules = true  # as above
 
 [[lean_lib]]
 name = "Tests"

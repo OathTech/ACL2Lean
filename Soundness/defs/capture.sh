@@ -14,7 +14,7 @@
 # need it: Soundness/DefsProvenance.lean reads the committed
 # ground-zero-defuns.txt. The same driver forms as scripts/capture-proof-log.sh
 # are used; that script is not called because it also deletes build output of
-# the main workspace.
+# the project.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -74,7 +74,7 @@ else
   fi
   {
     echo "acl2-commit: $commit"
-    echo "book: soundness/defs/kestrel-defined.lisp"
+    echo "book: Soundness/defs/kestrel-defined.lisp"
     echo "book-sha256: $(sha256sum "$book" | cut -d' ' -f1)"
     echo "log-sha256: $(sha256sum "$log" | cut -d' ' -f1)"
     echo "records-sha256: $(sha256sum "$out" | cut -d' ' -f1)"

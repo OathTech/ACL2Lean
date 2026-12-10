@@ -1,6 +1,6 @@
 (in-package "ACL2")
 
-; CAPTURE BOOK for the soundness workspace (soundness/README.md).
+; CAPTURE BOOK for the Soundness library (Soundness/README.md).
 ; Purpose: make the fork's ground-zero snapshot emit the (:DEFUN ... :SOURCE
 ; :GROUND-ZERO) record of each of the 16 functions the Kestrel ACL2 logic
 ; introduces by a definitional axiom and this project's evaluator does not

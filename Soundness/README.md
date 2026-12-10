@@ -1,12 +1,13 @@
-# soundness/ — this project's ACL2 model versus the Kestrel ACL2 logic
+# Soundness — this project's ACL2 model versus the Kestrel ACL2 logic
 
-A separate Lake workspace (Lean v4.35.0 + Mathlib) relating this project's
-model of ACL2 (`ACL2Lean/Syntax.lean`, `Logic.lean`, `EvalOpt.lean`, compiled
-from the parent directory, unmodified) to the Kestrel Institute's Lean
-formalisation of the ACL2 logic (`acl2-in-lean`, pinned in `lakefile.toml`).
+The `Soundness` library of the root Lake project. It relates this project's
+model of ACL2 (`ACL2Lean/Syntax.lean`, `Logic.lean`, `EvalOpt.lean`) to the
+Kestrel Institute's Lean formalisation of the ACL2 logic (`acl2-in-lean`, a
+pinned dependency in the root `lakefile.toml`). It is a default build target,
+so `just ci` builds it and `lake check` replays it through the kernel.
 
 The Kestrel library is a proof system (terms, formulas, 33 formula axioms, 87
-term axioms, 11 rules) with no semantics. This workspace adds a Tarski
+term axioms, 11 rules) with no semantics. This library adds a Tarski
 semantics for its syntax (`Soundness/Semantics.lean`), reads this project's
 value universe `SExpr` and primitives as a structure for it (`ourStruct sym`,
 `Soundness/Interp.lean`), and asks: is every provable formula valid there?
@@ -15,7 +16,7 @@ value universe `SExpr` and primitives as a structure for it (`ourStruct sym`,
 
 ## What is proved
 
-Build: `cd soundness && lake build` (on the devbox: `capped lake build`).
+Build: `lake build Soundness` from the repo root.
 There is no `sorry`, `axiom` or `native_decide` in `Soundness/`.
 `Soundness/Audit.lean` prints `#print axioms` for the theorems below and for
 every per-axiom obligation; each line should read
@@ -75,10 +76,10 @@ The Kestrel logic introduces 16 functions by definitional axioms that
 the Kestrel defining axioms (`ax_<X>Def`). In the pipeline these functions are
 `World` entries: ACL2's own defuns, run by `evalOpt`.
 
-**The definitions.** `soundness/defs/ground-zero-defuns.txt` holds the 16
+**The definitions.** `Soundness/defs/ground-zero-defuns.txt` holds the 16
 `(:DEFUN … :SOURCE :GROUND-ZERO)` records the instrumented ACL2 (`acl2/`, commit
 in `ground-zero-defuns.meta`) emits for the capture book
-`soundness/defs/kestrel-defined.lisp`; `soundness/defs/capture.sh` regenerates
+`Soundness/defs/kestrel-defined.lisp`; `Soundness/defs/capture.sh` regenerates
 the file, `capture.sh --check` compares it with a fresh capture (needs the ACL2
 image; the Lean build does not). 12 of the 16 records are byte-identical to
 records already in `acl2_samples/**/*.proof-log`; `BAD-ATOM`,

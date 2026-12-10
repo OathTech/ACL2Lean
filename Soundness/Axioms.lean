@@ -833,7 +833,7 @@ theorem ax_CompletionOfComplex (sym : SymPrims) [ComplexBadAtomInterp sym] :
     (`SYMBOL-NAME`, `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`,
     `PKG-WITNESS`, `PKG-IMPORTS`), which our model has no counterpart for:
     their truth turns on the interpretation `sym`, so here they are an
-    ASSUMPTION on `sym`, one field per axiom. Nothing in this workspace proves
+    ASSUMPTION on `sym`, one field per axiom. Nothing in this library proves
     that some `sym` satisfies them (see `Soundness/Symbols.lean` for what is
     proved about the interpretations that can). -/
 class SymPkgAxioms (sym : SymPrims) : Prop where

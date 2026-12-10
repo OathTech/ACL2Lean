@@ -4,14 +4,13 @@ import ACL2Lean.ClauseTree
 /-!
 # The definitions in `Soundness/Defs.lean` are the captured ones
 
-`soundness/defs/ground-zero-defuns.txt` holds, verbatim, the proof-log marker
+`Soundness/defs/ground-zero-defuns.txt` holds, verbatim, the proof-log marker
 line and the 16 `(:DEFUN f :FORMALS … :BODY … :SOURCE :GROUND-ZERO)` records
-the instrumented ACL2 emitted for `soundness/defs/kestrel-defined.lisp`
+the instrumented ACL2 emitted for `Soundness/defs/kestrel-defined.lisp`
 (`capture.sh` there regenerates or re-checks it). The checks below run the
 PIPELINE'S OWN CODE on that text — `ProofLog.parse`, then
 `ClauseTree.buildDevelopment`, then `Development.toWorld`
-(`ACL2Lean/ProofLog.lean`, `ACL2Lean/ClauseTree.lean`, compiled into this
-workspace unmodified) — and compare the resulting world with `kestrelWorld`:
+(`ACL2Lean/ProofLog.lean`, `ACL2Lean/ClauseTree.lean`) — and compare the resulting world with `kestrelWorld`:
 the same 16 entries, each with the formals and body `kdef` gives.
 
 These are `#guard`s: build-time tests run by compiled evaluation. They tie
@@ -25,7 +24,7 @@ namespace ACL2.Soundness.Provenance
 open ACL2
 
 /-- The captured records (a minimal proof log). -/
-def recordsText : String := include_str "../defs/ground-zero-defuns.txt"
+def recordsText : String := include_str "defs/ground-zero-defuns.txt"
 
 /-- The world the pipeline builds from the captured records. -/
 def pipelineWorld : Except String World := do

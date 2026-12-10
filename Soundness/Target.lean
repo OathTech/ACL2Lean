@@ -344,7 +344,7 @@ theorem soundness_fragment_exists :
 /-- CONDITIONAL on `SymPkgAxioms sym`. Soundness of the Kestrel logic minus
     the three refuted axioms: for an interpretation `sym` of the primitives
     our model lacks that satisfies the 20 symbol/package axioms (ASSUMED —
-    the class `SymPkgAxioms`; no such `sym` is exhibited in this workspace),
+    the class `SymPkgAxioms`; no such `sym` is exhibited in this library),
     denotes `T`/`NIL`/`LIST`/`STRING` as the model does, and interprets
     `COMPLEX`/`BAD-ATOM<=` as `ComplexBadAtomInterp` says, every formula
     provable in that logic from valid assumptions is valid over this

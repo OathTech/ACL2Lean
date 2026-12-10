@@ -35,6 +35,17 @@ charter or the archive carry the record.
 
 ## In flight
 
+- [ ] **Kestrel soundness (`Soundness/`, 2026-12-10).** Partial result, zero
+      `sorry`: sound for the Kestrel logic minus 3 refuted axioms and the 20
+      symbol/package axioms; conditional on those 20 otherwise; evaluator
+      bridge over worlds holding ACL2's own definitions for 15 of 16 defined
+      functions. Open: the symbol/package model (BUG-013/014/017, BUG-029);
+      strings (BUG-028); complex numbers (BUG-009); whether the junk
+      interpretation of `COMPLEX` / `BAD-ATOM<=` should count as exclusions;
+      pipeline worlds beyond the 16 definitions; `noShadow` as a theorem.
+      Un-removable warnings: four Lake module-system notes from the Kestrel
+      package's own files (its lakefile, not ours, would have to opt out).
+      Details: `Soundness/README.md`.
 - [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and
       Mathlib at v4.35.0; deprecation renames applied; DP-leaf axiom scan is
       an allowlist with a real `native_decide` tamper fixture. Open:

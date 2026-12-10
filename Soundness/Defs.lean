@@ -11,13 +11,13 @@ entered by `Development.toWorld` (`ACL2Lean/ClauseTree.lean`) as
 `defs.insert { name := f } (formals, body)`.
 
 `kdef` below is those 16 definitions, transcribed from the records in
-`soundness/defs/ground-zero-defuns.txt` (captured from the instrumented ACL2
-by `soundness/defs/capture.sh`; provenance in `ground-zero-defuns.meta`).
+`Soundness/defs/ground-zero-defuns.txt` (captured from the instrumented ACL2
+by `Soundness/defs/capture.sh`; provenance in `ground-zero-defuns.meta`).
 `Soundness/DefsProvenance.lean` checks, at build time, that every entry here
 is exactly what the project's reader makes of the corresponding record. The
 bodies are ACL2's NORMALIZED bodies (`(body fn t wrld)`): macros expanded,
 constants quoted, `IF` tests oriented by ACL2. How each differs from the
-Kestrel defining axiom is tabulated in `soundness/README.md`.
+Kestrel defining axiom is tabulated in `Soundness/README.md`.
 -/
 
 namespace ACL2.Soundness
@@ -186,7 +186,7 @@ def kdef (f : String) : Option (List String × Tm) :=
   else if f = "SYMBOL-LISTP" then some (["LST"], Body.symbolListp)
   else none
 
-/-- The 16 names, in the order of `soundness/defs/ground-zero-defuns.txt`. -/
+/-- The 16 names, in the order of `Soundness/defs/ground-zero-defuns.txt`. -/
 def kNames : List String :=
   ["ACL2-COUNT", "BAD-ATOM", "CHARACTER-LISTP", "INTEGER-ABS", "LENGTH",
    "MAKE-CHARACTER-LIST", "MEMBER-EQUAL", "MEMBER-SYMBOL-NAME", "NO-DUPLICATESP-EQUAL",
