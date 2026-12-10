@@ -50,8 +50,8 @@ charter or the archive carry the record.
       theorem passes when the WHOLE module is exported, which is what
       `lake check` does, so only the selected-declaration export is
       affected. The bundled nanoda overflows its stack on the same export.
-      Unresolved; (c) `lake check` outside
-      the sandbox.
+      Unresolved. Done: sandboxed `lake check` at `045d88f` (2026-12-10) —
+      kernel accepts; axioms `propext, Quot.sound, Classical.choice`.
 - [ ] **Driver scaling (merged to `main` 2026-12-10).**
       Landed on the branch: ground facts are kernel-checked once each as
       private lemmas (`groundLemma`), the world is a constant, world lookups
