@@ -12,6 +12,8 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-10 [USER] The no-warnings rule covers this project's own code;
+  warnings emitted by a dependency's files are outside it.
 - 2026-12-10 [USER] The Kestrel soundness development lives in the root
   project as the `Soundness` library, with `acl2-in-lean` as a pinned
   dependency, so `just ci` and `lake check` cover it. (A separate workspace

@@ -43,8 +43,6 @@ charter or the archive carry the record.
       strings (BUG-028); complex numbers (BUG-009); whether the junk
       interpretation of `COMPLEX` / `BAD-ATOM<=` should count as exclusions;
       pipeline worlds beyond the 16 definitions; `noShadow` as a theorem.
-      Un-removable warnings: four Lake module-system notes from the Kestrel
-      package's own files (its lakefile, not ours, would have to opt out).
       Details: `Soundness/README.md`.
 - [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and
       Mathlib at v4.35.0; deprecation renames applied; DP-leaf axiom scan is
