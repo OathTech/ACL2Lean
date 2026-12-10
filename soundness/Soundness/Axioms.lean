@@ -1,4 +1,4 @@
-import Soundness.Prims
+import Soundness.Strings
 
 /-!
 # The Kestrel built-in axioms, one obligation each, in this project's model
@@ -155,15 +155,30 @@ theorem ax_ORstDef (sym : SymPrims) :
     Valid (ourStruct sym) axiomORstDef := by
   intro ρ; simp only [axiomORstDef, ksimp]
 
-/-- OPEN, routine: `Ext.oLt` unfolds to the axiom's right-hand side by cases on the shape of `x` (a first `simp` attempt left goals). -/
-theorem ax_OLessThanDef (sym : SymPrims) [SymLayer sym] :
+theorem ax_OLessThanDef (sym : SymPrims) :
     Valid (ourStruct sym) axiomOLessThanDef := by
-  sorry
+  intro ρ; simp only [axiomOLessThanDef, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  rcases x with _ | _ | ⟨a, r⟩
+  · rfl
+  · rfl
+  · rcases a with _ | _ | ⟨e, c⟩
+    · rfl
+    · rfl
+    · rfl
 
-/-- OPEN, routine: `Ext.oP` unfolds to the axiom's right-hand side by cases on the shape of `x` (a first `simp` attempt left goals). -/
-theorem ax_OPDef (sym : SymPrims) [SymLayer sym] :
+theorem ax_OPDef (sym : SymPrims) :
     Valid (ourStruct sym) axiomOPDef := by
-  sorry
+  intro ρ; simp only [axiomOPDef, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  rcases x with _ | _ | ⟨a, r⟩
+  · rfl
+  · rfl
+  · rcases a with _ | _ | ⟨e, c⟩
+    · rfl
+    · rfl
+    · rfl
 
 theorem ax_LenDef (sym : SymPrims) :
     Valid (ourStruct sym) axiomLenDef := by
@@ -249,10 +264,11 @@ theorem ax_Closure (sym : SymPrims) :
   intro ρ; simp only [axiomClosure, ksimp]
   simp [acl2Numberp_plus, acl2Numberp_times, acl2Numberp_neg, acl2Numberp_unarySlash, -Logic.acl2Numberp]
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_AssociativityOfPlus (sym : SymPrims) [SymLayer sym] :
+theorem ax_AssociativityOfPlus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomAssociativityOfPlus := by
-  sorry
+  intro ρ; simp only [axiomAssociativityOfPlus, ksimp]
+  apply equal_ne_nil
+  simp only [plus_eq, toQ_ofQ, add_assoc]
 
 theorem ax_CommutativityOfPlus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCommutativityOfPlus := by
@@ -266,15 +282,17 @@ theorem ax_UnicityOf0 (sym : SymPrims) :
   intro ρ; simp only [axiomUnicityOf0, ksimp]
   simp [plus_zero_left, -Logic.fix]
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_InverseOfPlus (sym : SymPrims) [SymLayer sym] :
+theorem ax_InverseOfPlus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomInverseOfPlus := by
-  sorry
+  intro ρ; simp only [axiomInverseOfPlus, ksimp]
+  apply equal_ne_nil
+  simp [plus_eq, neg_eq, ← ofQ_zero]
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_AssociativityOfTimes (sym : SymPrims) [SymLayer sym] :
+theorem ax_AssociativityOfTimes (sym : SymPrims) :
     TermValid (ourStruct sym) axiomAssociativityOfTimes := by
-  sorry
+  intro ρ; simp only [axiomAssociativityOfTimes, ksimp]
+  apply equal_ne_nil
+  simp only [times_eq, toQ_ofQ, mul_assoc]
 
 theorem ax_CommutativityOfTimes (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCommutativityOfTimes := by
@@ -288,35 +306,60 @@ theorem ax_UnicityOf1 (sym : SymPrims) :
   intro ρ; simp only [axiomUnicityOf1, ksimp]
   simp [times_one_left, -Logic.fix]
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_InverseOfTimes (sym : SymPrims) [SymLayer sym] :
+theorem ax_InverseOfTimes (sym : SymPrims) :
     TermValid (ourStruct sym) axiomInverseOfTimes := by
-  sorry
+  intro ρ; simp only [axiomInverseOfTimes, ksimp]
+  generalize ρ _ = x
+  qsimp
+  have key : x = ofQ (toQ x) → x ≠ ofQ 0 → toQ x * (toQ x)⁻¹ = 1 := by
+    intro h1 h3
+    have hx : toQ x ≠ 0 := by
+      intro h0; apply h3; rw [h1, h0]
+    field_simp
+  tauto
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_Distributivity (sym : SymPrims) [SymLayer sym] :
+theorem ax_Distributivity (sym : SymPrims) :
     TermValid (ourStruct sym) axiomDistributivity := by
-  sorry
+  intro ρ; simp only [axiomDistributivity, ksimp]
+  qsimp
+  simp [mul_add]
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_LessThanOnOthers (sym : SymPrims) [SymLayer sym] :
+theorem ax_LessThanOnOthers (sym : SymPrims) :
     TermValid (ourStruct sym) axiomLessThanOnOthers := by
-  sorry
+  intro ρ; simp only [axiomLessThanOnOthers, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  apply equal_ne_nil
+  simp only [lt_eq, plus_eq, neg_eq, toQ_ofQ, toQ_intVal, Int.cast_zero]
+  have : toQ x < toQ y ↔ toQ x + -toQ y < 0 := by constructor <;> intro h <;> linarith
+  simp only [this]
 
 theorem ax_Zero (sym : SymPrims) :
     TermValid (ourStruct sym) axiomZero := by
   intro ρ; simp only [axiomZero, ksimp]
   simp [Logic.toRat]
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
 theorem ax_Trichotomy (sym : SymPrims) [SymLayer sym] :
     TermValid (ourStruct sym) axiomTrichotomy := by
-  sorry
+  intro ρ; simp only [axiomTrichotomy, ksimp]
+  generalize ρ _ = x
+  qsimp
+  have key : x = ofQ (toQ x) → ¬ (0 < toQ x) → ¬ (0 < - toQ x) → x = ofQ 0 := by
+    intro h1 h2 h3
+    have : toQ x = 0 := by linarith
+    rw [h1, this]
+  have k2 : ¬ (0 < toQ x ∧ 0 < - toQ x) := by intro ⟨a, b⟩; linarith
+  tauto
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
 theorem ax_Positive (sym : SymPrims) [SymLayer sym] :
     TermValid (ourStruct sym) axiomPositive := by
-  sorry
+  intro ρ; simp only [axiomPositive, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  qsimp
+  have k1 : 0 < toQ x → 0 < toQ y → 0 < toQ x + toQ y := fun a b => by linarith
+  have k2 : 0 < toQ x → 0 < toQ y → 0 < toQ x * toQ y := fun a b => mul_pos a b
+  tauto
 
 theorem ax_RationalImplies1 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomRationalImplies1 := by
@@ -328,10 +371,23 @@ theorem ax_RationalImplies1 (sym : SymPrims) :
     simp only [canonRat, Bool.and_eq_true, decide_eq_true_eq] at hc; omega
   simp [hd]
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_RationalImplies2 (sym : SymPrims) [SymLayer sym] :
+theorem ax_RationalImplies2 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomRationalImplies2 := by
-  sorry
+  intro ρ; simp only [axiomRationalImplies2, ksimp]
+  generalize ρ _ = x
+  qsimp
+  rintro ⟨h1, h2⟩
+  rw [not_not] at h1
+  apply h2
+  rw [h1]
+  generalize toQ x = q
+  have hn : Logic.numerator (ofQ q) = intVal q.num := by unfold ofQ; split <;> simp
+  have hd : Logic.denominator (ofQ q) = intVal q.den := by
+    unfold ofQ; split
+    · rename_i h; simp [h]
+    · simp
+  rw [hn, hd]
+  simp [Rat.num_div_den, ← div_eq_mul_inv]
 
 theorem ax_ComplexImplies1 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomComplexImplies1 := by
@@ -344,10 +400,13 @@ theorem ax_NonzeroImagpart (sym : SymPrims) :
   intro ρ; simp only [axiomNonzeroImagpart, ksimp]
   simp
 
-/-- OPEN, routine: rational-arithmetic identity over `mkNumber`'s gcd normal form; wants one bridge from `Logic.toRat`/`mkNumber` to Mathlib `ℚ` (not yet built), after which it is a field/order fact. -/
-theorem ax_NonnegativeProduct (sym : SymPrims) [SymLayer sym] :
+theorem ax_NonnegativeProduct (sym : SymPrims) :
     TermValid (ourStruct sym) axiomNonnegativeProduct := by
-  sorry
+  intro ρ; simp only [axiomNonnegativeProduct, ksimp]
+  generalize ρ _ = x
+  qsimp
+  have := mul_self_nonneg (toQ x)
+  intro ⟨_, h⟩; exact absurd (not_not.mp h) (not_lt.mpr this)
 
 theorem ax_Integer0 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomInteger0 := by
@@ -371,10 +430,41 @@ theorem ax_IntegerStep (sym : SymPrims) :
   generalize ρ _ = x
   scases x <;> simp [Logic.plus_int]
 
-/-- OPEN, routine-to-moderate: number theory on the canonical (coprime) representation. -/
-theorem ax_LowestTerms (sym : SymPrims) [SymLayer sym] :
+theorem ax_LowestTerms (sym : SymPrims) :
     TermValid (ourStruct sym) axiomLowestTerms := by
-  sorry
+  intro ρ; simp only [axiomLowestTerms, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "N") = n
+  generalize ρ (acl2Sym "R") = r
+  generalize ρ (acl2Sym "Q") = q
+  scases n <;> try (simp; done)
+  scases r <;> try (simp; done)
+  scases q <;> try (simp; done)
+  rename_i a b c
+  scases x <;> try (simp; done)
+  · rename_i m
+    simp only [Logic.integerp, Logic.rationalp, Logic.numerator, Logic.denominator]
+    isimp
+    have key : 0 < a → 1 = a * c → a = 1 := fun ha h1 =>
+      Int.eq_one_of_mul_eq_one_right (by omega) h1.symm
+    tauto
+  · rename_i m d hc
+    simp only [Logic.integerp, Logic.rationalp, Logic.numerator, Logic.denominator]
+    isimp
+    have key : 0 < a → m = a * b → (d : Int) = a * c → a = 1 := by
+      intro ha hm hd
+      simp only [canonRat, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+      have h1 : a.natAbs ∣ m.natAbs := by rw [hm, Int.natAbs_mul]; exact Nat.dvd_mul_right _ _
+      have h2 : a.natAbs ∣ d := by
+        have : d = a.natAbs * c.natAbs := by
+          have := congrArg Int.natAbs hd
+          simpa [Int.natAbs_mul] using this
+        rw [this]; exact Nat.dvd_mul_right _ _
+      have h3 := Nat.dvd_gcd h1 h2
+      rw [hc.2] at h3
+      have := Nat.dvd_one.mp h3
+      omega
+    tauto
 
 theorem ax_ConspCons (sym : SymPrims) :
     TermValid (ourStruct sym) axiomConspCons := by
@@ -423,25 +513,55 @@ theorem ax_CodeCharCharCodeIsIdentity (sym : SymPrims) :
   have : ¬ 256 ≤ c.toNat := by omega
   simp [this]
 
-/-- OPEN, routine: case split on the argument plus integer range arithmetic. -/
-theorem ax_CharCodeCodeCharIsIdentity (sym : SymPrims) [SymLayer sym] :
+theorem ax_CharCodeCodeCharIsIdentity (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCharCodeCodeCharIsIdentity := by
-  sorry
+  intro ρ; simp only [axiomCharCodeCodeCharIsIdentity, ksimp]
+  generalize ρ _ = x
+  scases x <;> try (simp; done)
+  rename_i n
+  simp only [Logic.integerp]
+  isimp
+  have key : ¬ n < 0 → n < 256 →
+      Logic.charCode (Logic.codeChar (intVal n)) = intVal n := by
+    intro h1 h2
+    have h3 : 0 ≤ n := by omega
+    simp [h3, h2]
+    omega
+  have e : ((256 : Nat) : Int) = 256 := rfl
+  rw [e]
+  tauto
 
-/-- OPEN, routine: induction on the list, through `Ext.characterListp` and `Logic.makeCharacterList`. -/
 theorem ax_CoerceInverse1 (sym : SymPrims) [SymLayer sym] :
     TermValid (ourStruct sym) axiomCoerceInverse1 := by
-  sorry
+  intro ρ; simp only [axiomCoerceInverse1, ksimp]
+  generalize ρ _ = x
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil]
+  rintro ⟨h1, h2⟩
+  apply h2
+  rw [coerce_string_route, coerce_list_route]
+  conv_rhs => rw [characterListp_eq h1]
+  simp [List.map_map, Function.comp_def, byte_roundtrip]
 
 theorem ax_StringpCoerce (sym : SymPrims) :
     TermValid (ourStruct sym) axiomStringpCoerce := by
   intro ρ; simp only [axiomStringpCoerce, ksimp]
   simp [coerce_string_route]
 
-/-- OPEN, routine: induction on the string's character list. -/
 theorem ax_CharacterListpCoerce (sym : SymPrims) [SymLayer sym] :
     TermValid (ourStruct sym) axiomCharacterListpCoerce := by
-  sorry
+  intro ρ; simp only [axiomCharacterListpCoerce, ksimp]
+  generalize ρ _ = x
+  rw [coerce_list_route]
+  split
+  · rename_i s
+    have := characterListp_ofList_chars (s.toList.map fun c => UInt8.ofNat c.toNat)
+    rw [List.map_map] at this
+    rw [show (fun c : Char => SExpr.atom (.char (UInt8.ofNat c.toNat))) =
+      ((fun c => SExpr.atom (.char c)) ∘ fun c : Char => UInt8.ofNat c.toNat) from rfl, this]
+    simp
+  · simp [Ext.characterListp]
+
+/-- A character list is the list of its bytes. -/
 
 theorem ax_NilSymbol (sym : SymPrims) [SymLayer sym] :
     TermValid (ourStruct sym) axiomNilSymbol := by
@@ -453,15 +573,29 @@ theorem ax_StringSymbol (sym : SymPrims) [SymLayer sym] :
   intro ρ; simp only [axiomStringSymbol, ksimp]
   simp
 
-/-- OPEN, routine: four cases on `acl2-numberp` of each argument, by `plus_nonnum_right` and `plus_comm`. -/
-theorem ax_CompletionOfPlus (sym : SymPrims) [SymLayer sym] :
+theorem ax_CompletionOfPlus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfPlus := by
-  sorry
+  intro ρ; simp only [axiomCompletionOfPlus, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  apply equal_ne_nil
+  by_cases hx : Logic.acl2Numberp x = SExpr.nil <;> by_cases hy : Logic.acl2Numberp y = SExpr.nil
+  · rw [plus_nonnum_right x hy]; scases x <;> scases y <;> simp_all
+  · rw [plus_comm, plus_nonnum_right y hx]; scases x <;> scases y <;> simp_all
+  · rw [plus_nonnum_right x hy]; scases x <;> scases y <;> simp_all
+  · scases x <;> scases y <;> simp_all
 
-/-- OPEN, routine: four cases on `acl2-numberp` of each argument, by `times_nonnum_right` and `times_comm`. -/
-theorem ax_CompletionOfTimes (sym : SymPrims) [SymLayer sym] :
+theorem ax_CompletionOfTimes (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfTimes := by
-  sorry
+  intro ρ; simp only [axiomCompletionOfTimes, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  apply equal_ne_nil
+  by_cases hx : Logic.acl2Numberp x = SExpr.nil <;> by_cases hy : Logic.acl2Numberp y = SExpr.nil
+  · rw [times_nonnum_right x hy]; scases x <;> scases y <;> simp_all
+  · rw [times_comm, times_nonnum_right y hx]; scases x <;> scases y <;> simp_all
+  · rw [times_nonnum_right x hy]; scases x <;> scases y <;> simp_all
+  · scases x <;> scases y <;> simp_all
 
 theorem ax_CompletionOfUnaryMinus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfUnaryMinus := by
@@ -469,15 +603,46 @@ theorem ax_CompletionOfUnaryMinus (sym : SymPrims) :
   generalize ρ _ = x
   scases x <;> simp [Logic.neg, Logic.toRat, Logic.mkNumber]
 
-/-- OPEN, routine: case split on the argument plus integer range arithmetic. -/
-theorem ax_CompletionOfUnarySlash (sym : SymPrims) [SymLayer sym] :
+theorem ax_CompletionOfUnarySlash (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfUnarySlash := by
-  sorry
+  intro ρ; simp only [axiomCompletionOfUnarySlash, ksimp]
+  generalize ρ _ = x
+  apply equal_ne_nil
+  by_cases hx : Logic.acl2Numberp x = SExpr.nil
+  · have : unarySlash x = intVal 0 := by
+      unfold unarySlash; rw [toRat_nonnum hx]; rfl
+    rw [this]; scases x <;> simp_all
+  · by_cases h0 : x = intVal 0
+    · subst h0; simp [unarySlash, Logic.toRat]
+    · scases x <;> simp_all
 
-/-- OPEN, routine: needs the evaluation lemma for the Kestrel `Term.let` (a `Finmap` substitution), then a case split; no complex case arises in the model. -/
-theorem ax_CompletionOfLessThan (sym : SymPrims) [SymLayer sym] :
+theorem ax_CompletionOfLessThan (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfLessThan := by
-  sorry
+  intro ρ; simp only [axiomCompletionOfLessThan, ksimp]
+  generalize hx : ρ (acl2Sym "X") = x
+  generalize hy : ρ (acl2Sym "Y") = y
+  rw [Term.let, evalTerm_subst]
+  have hne : acl2Sym "Y1" ≠ acl2Sym "X1" := by decide
+  have h1 : substVal (ourStruct sym) ρ
+      ([(acl2Sym "X1", callIf (callAcl2Numberp varX) varX constZero),
+        (acl2Sym "Y1", callIf (callAcl2Numberp varY) varY constZero)].map Prod.toSigma).toFinmap
+      (acl2Sym "X1") = Logic.fix x := by
+    simp only [substVal, List.map_cons, List.map_nil, Finmap.dlookup_list_toFinmap, Prod.toSigma,
+      List.dlookup_cons_eq, ksimp, hx, if_numberp_fix]
+  have h2 : substVal (ourStruct sym) ρ
+      ([(acl2Sym "X1", callIf (callAcl2Numberp varX) varX constZero),
+        (acl2Sym "Y1", callIf (callAcl2Numberp varY) varY constZero)].map Prod.toSigma).toFinmap
+      (acl2Sym "Y1") = Logic.fix y := by
+    simp only [substVal, List.map_cons, List.map_nil, Finmap.dlookup_list_toFinmap, Prod.toSigma]
+    rw [List.dlookup_cons_ne _ _ hne]
+    simp only [List.dlookup_cons_eq, ksimp, hy, if_numberp_fix]
+  simp only [ksimp] at h1 h2
+  simp only [ksimp, h1, h2]
+  apply equal_ne_nil
+  have hr : ∀ v, Logic.realpart (Logic.fix v) = Logic.fix v := by intro v; scases v <;> simp
+  simp only [hr, lt_fix]
+  generalize Logic.lt x y = l
+  cases l <;> scases x <;> scases y <;> simp
 
 theorem ax_CompletionOfCar (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfCar := by
@@ -497,15 +662,32 @@ theorem ax_CompletionOfCharCode (sym : SymPrims) :
   generalize ρ _ = x
   scases x <;> simp
 
-/-- OPEN, routine: case split on the argument plus integer range arithmetic. -/
-theorem ax_CompletionOfCodeChar (sym : SymPrims) [SymLayer sym] :
+theorem ax_CompletionOfCodeChar (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfCodeChar := by
-  sorry
+  intro ρ; simp only [axiomCompletionOfCodeChar, ksimp]
+  generalize ρ _ = x
+  apply equal_ne_nil
+  scases x <;> try (simp; done)
+  rename_i n
+  by_cases h1 : n < 0
+  · have h3 : ¬ 0 ≤ n := by omega
+    simp [h1, h3, Logic.toRat]
+  · have h3 : 0 ≤ n := by omega
+    by_cases h2 : n < 256 <;> simp [h1, h2, h3, Logic.toRat]
 
-/-- OPEN, routine: relate `Ext.makeCharacterList` (values) to `Logic.makeCharacterList` (bytes). -/
 theorem ax_CompletionOfCoerce (sym : SymPrims) [SymLayer sym] :
     TermValid (ourStruct sym) axiomCompletionOfCoerce := by
-  sorry
+  intro ρ; simp only [axiomCompletionOfCoerce, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  apply equal_ne_nil
+  by_cases hy : y = symListVal
+  · subst hy
+    rw [coerce_list_route]
+    scases x <;> simp
+  · have h : (y == symListVal) = false := by simpa using hy
+    rw [coerce_string_route, makeCharacterList_ext]
+    simp [Logic.coerce, h]
 
 theorem ax_CompletionOfDenominator (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfDenominator := by
@@ -531,10 +713,13 @@ theorem ax_CompletionOfRealpart (sym : SymPrims) :
   generalize ρ _ = x
   scases x <;> simp
 
-/-- OPEN, routine: induction on the value; `Ext.acl2Count` is a non-negative integer. -/
-theorem ax_Acl2CountType (sym : SymPrims) [SymLayer sym] :
+theorem ax_Acl2CountType (sym : SymPrims) :
     TermValid (ourStruct sym) axiomAcl2CountType := by
-  sorry
+  intro ρ; simp only [axiomAcl2CountType, ksimp]
+  obtain ⟨n, hn, h⟩ := acl2Count_nonneg (ρ (acl2Sym "X"))
+  rw [h]
+  have : ¬ n < 0 := by omega
+  simp [Logic.toRat, this]
 
 /-! ## Refuted axioms -/
 
