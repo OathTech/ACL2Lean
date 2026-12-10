@@ -16,12 +16,18 @@ rev = "3a742f7bdaa8b1c351e74f32f6988b26360c8769"
 # The project's core model, built from the parent's sources: the evaluator
 # and its import closure, listed explicitly (none of these import Mathlib).
 # A core module that gains a new import needs that import added here.
+# The last five (proof-log parser, clause tree) are NOT part of what the
+# theorems are about: Soundness/DefsProvenance.lean runs the pipeline's own
+# ProofLog.parse / buildDevelopment / Development.toWorld on the captured
+# definition records, as a build-time check.
 [[lean_lib]]
 name = "ACL2LeanCore"
 srcDir = ".."
 roots = ["ACL2Lean"]
 globs = ["ACL2Lean.Syntax", "ACL2Lean.Logic", "ACL2Lean.Parser",
-         "ACL2Lean.Lexorder", "ACL2Lean.EvalOpt"]
+         "ACL2Lean.Lexorder", "ACL2Lean.EvalOpt",
+         "ACL2Lean.ProofLogTypes", "ACL2Lean.ProofLog", "ACL2Lean.ClauseId",
+         "ACL2Lean.ProofTree", "ACL2Lean.ClauseTree"]
 
 [[lean_lib]]
 name = "Soundness"

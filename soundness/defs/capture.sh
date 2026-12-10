@@ -44,7 +44,11 @@ want="$(grep -c '^(defthm ' "$book")"
 got="$(grep -a -c '^(:QED)' "$log.tmp")"
 [ "$want" = "$got" ] || fail "$got (:QED) records for $want defthms"
 
-: > "$out.tmp"
+# The records file is itself a (minimal) proof log: ACL2's own marker line,
+# then the 16 records, so the project's ProofLog.parse reads it as is.
+n="$(grep -a -c -x '(:BEGIN-PROOF-LOG)' "$log.tmp" || true)"
+[ "$n" = 1 ] || fail "$n (:BEGIN-PROOF-LOG) marker lines (want 1)"
+grep -a -x '(:BEGIN-PROOF-LOG)' "$log.tmp" > "$out.tmp"
 for f in "${names[@]}"; do
   n="$(grep -a -c -F "(:DEFUN $f :FORMALS " "$log.tmp" || true)"
   [ "$n" = 1 ] || fail "$n ground-zero records for $f (want 1)"
@@ -76,5 +80,5 @@ else
     echo "records-sha256: $(sha256sum "$out" | cut -d' ' -f1)"
     echo "captured-at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   } > "$meta"
-  echo "capture.sh: wrote $(wc -l < "$out") records to $out"
+  echo "capture.sh: wrote the marker and $(($(wc -l < "$out") - 1)) records to $out"
 fi

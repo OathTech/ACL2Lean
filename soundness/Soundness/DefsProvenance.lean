@@ -1,66 +1,51 @@
 import Soundness.Defs
+import ACL2Lean.ClauseTree
 
 /-!
 # The definitions in `Soundness/Defs.lean` are the captured ones
 
-`soundness/defs/ground-zero-defuns.txt` holds, verbatim, the 16
-`(:DEFUN f :FORMALS … :BODY … :SOURCE :GROUND-ZERO)` records the instrumented
-ACL2 emitted for `soundness/defs/kestrel-defined.lisp` (`capture.sh` there
-regenerates or re-checks it). The checks below read that file with the
-project's reader (`Parse.parseAll`, the reader `ProofLog.parse` uses), take
-`:FORMALS` and `:BODY` of each record as `ProofLog.parseEvent` does for a
-`:DEFUN` event, and compare with `kdef`: same formals, and the body is
-`Tm.toSExpr` of the `Tm` written in `Defs.lean`.
+`soundness/defs/ground-zero-defuns.txt` holds, verbatim, the proof-log marker
+line and the 16 `(:DEFUN f :FORMALS … :BODY … :SOURCE :GROUND-ZERO)` records
+the instrumented ACL2 emitted for `soundness/defs/kestrel-defined.lisp`
+(`capture.sh` there regenerates or re-checks it). The checks below run the
+PIPELINE'S OWN CODE on that text — `ProofLog.parse`, then
+`ClauseTree.buildDevelopment`, then `Development.toWorld`
+(`ACL2Lean/ProofLog.lean`, `ACL2Lean/ClauseTree.lean`, compiled into this
+workspace unmodified) — and compare the resulting world with `kestrelWorld`:
+the same 16 entries, each with the formals and body `kdef` gives.
 
 These are `#guard`s: build-time tests run by compiled evaluation. They tie
-the Lean data to the captured text; they are not part of any theorem.
+the Lean data to the captured text; they are not part of any theorem. Lake
+does not track `include_str` files: after changing the records file, touch
+this file's contents or delete its build output to re-run them.
 -/
 
 namespace ACL2.Soundness.Provenance
 
 open ACL2
 
-/-- The captured records. -/
+/-- The captured records (a minimal proof log). -/
 def recordsText : String := include_str "../defs/ground-zero-defuns.txt"
 
-/-- The value after keyword `k` in a property list. -/
-def plistGet (k : String) : List SExpr → Option SExpr
-  | .atom (.keyword k') :: v :: rest => if k' == k then some v else plistGet k rest
-  | _ => none
+/-- The world the pipeline builds from the captured records. -/
+def pipelineWorld : Except String World := do
+  let log ← ProofLog.parse recordsText
+  let dev ← ClauseTree.buildDevelopment log
+  pure dev.toWorld
 
-/-- `(name, formals, body)` of a ground-zero `:DEFUN` record; `none` for
-    anything else. -/
-def readRecord (s : SExpr) : Option (String × List Symbol × SExpr) :=
-  match s.toList? with
-  | some (.atom (.keyword "DEFUN") :: .atom (.symbol name) :: fields) =>
-    match plistGet "FORMALS" fields, plistGet "BODY" fields, plistGet "SOURCE" fields with
-    | some formalsE, some body, some (.atom (.keyword "GROUND-ZERO")) =>
-      match formalsE.toList? with
-      | some fs =>
-        (fs.mapM fun (e : SExpr) => match e with | .atom (.symbol x) => some x | _ => none).map fun formals =>
-          (name.name, formals, body)
-      | none => none
-    | _, _, _ => none
-  | _ => none
+/-- The pipeline's world has exactly the entries of `kestrelWorld`: 16 of
+    them, and for each of the 16 names the same (formals, body). -/
+def pipelineWorldMatches : Bool :=
+  match pipelineWorld with
+  | .ok w =>
+    w.defs.size == 16 && kestrelWorld.defs.size == 16 &&
+      kNames.all fun f =>
+        (w.defs.get? (mkSym f)).isSome &&
+          decide (w.defs.get? (mkSym f) = kestrelWorld.defs.get? (mkSym f))
+  | .error _ => false
 
-/-- The records as parsed, or `none` if the file does not parse or a record
-    is not a ground-zero `:DEFUN`. -/
-def records : Option (List (String × List Symbol × SExpr)) :=
-  match Parse.parseAll recordsText with
-  | .ok ss => ss.mapM readRecord
-  | .error _ => none
-
-/-- Record number `i` is the definition `kdef` gives for the `i`-th name. -/
-def recordMatches (r : String × List Symbol × SExpr) (f : String) : Bool :=
-  match kdef f with
-  | some d => r.1 == f && decide (r.2.1 = d.1.map mkSym) && decide (r.2.2 = d.2.toSExpr)
-  | none => false
-
--- the file parses into exactly the 16 records, in `kNames` order …
-#guard (records.map fun rs => rs.map (·.1)) == some kNames
--- … and each is the `kdef` entry (formals and body)
-#guard (records.map fun rs => (rs.zip kNames).all fun (r, f) => recordMatches r f) == some true
--- every `kNames` name has a `kdef` entry, and no name is a builtin
+#guard pipelineWorldMatches
+-- every `kNames` name has a `kdef` entry, and none is listed as a builtin
 #guard kNames.all fun f => (kdef f).isSome && !builtinNames.contains f
 
 end ACL2.Soundness.Provenance
