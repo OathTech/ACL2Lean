@@ -279,12 +279,14 @@ lint-sh:
     shellcheck -x -P scripts scripts/*.sh
     echo "shellcheck: all scripts clean"
 
-# Independent validation of the mirror products via the Lean FRO comparator
-# (kernel + nanoda replay from exported terms; see validation/README.md).
-# Requires the tools fetched per that README ("Fetching the tools").
+# Independent validation of the mirror products: `lake comparator` (built
+# into Lake since v4.35) checks statement match against the zero-import
+# challenge, the permitted-axiom list, and replays the exported proofs through
+# Lean's kernel and nanoda. It runs its own `bwrap` sandbox, so run it outside
+# any other sandbox; see validation/README.md.
+# KNOWN RED at v4.35.0 (TODO.md, in-flight): the export replay rejects proofs
+# that reduce string-literal equality.
 validate-products:
     cd validation && ./link-parent-libs.sh
-    cd validation && COMPARATOR_LANDRUN=$PWD/tools/landrun/landrun \
-      COMPARATOR_LEAN4EXPORT=$PWD/tools/lean4export/.lake/build/bin/lean4export \
-      COMPARATOR_NANODA=$PWD/tools/nanoda_lib/target/release/nanoda_bin \
-      lake env ./tools/comparator/.lake/build/bin/comparator comparator-config.json
+    cd validation && PATH="$(dirname "$(elan which lean)"):$PATH" \
+      lake comparator --config comparator-config.json

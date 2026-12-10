@@ -40,8 +40,14 @@ charter or the archive carry the record.
       an allowlist with a real `native_decide` tamper fixture. Open:
       (a) module-system migration — `lakefile.toml` opts both libraries out
       of Lake's non-module warning with `allowNonModules`, a suppression to
-      retire by migrating; (b) `validation/` tools (comparator, lean4export)
-      need their v4.35 builds, which needs network; (c) `lake check` outside
+      retire by migrating; (b) **independent validation is RED at v4.35.0**: `just
+      validate-products` now uses Lake's built-in `lake comparator`, and its
+      export replay (`leanexport` then `leanchecker --from-export`) rejects
+      any proof that reduces string-literal equality, which every `Symbol`
+      literal's canonicity proof does. Core-only repro, accepted by `lean`
+      and rejected by the replay:
+      `theorem t : ("ACL2" == "A") = false := Eq.refl false`. The bundled
+      nanoda overflows its stack on the same export. Unresolved; (c) `lake check` outside
       the sandbox.
 - [ ] **Driver scaling (branch `mdd/driver-scaling`, 2026-12-10, unmerged).**
       Landed on the branch: ground facts are kernel-checked once each as
