@@ -12,6 +12,8 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-10 [USER] Confirmed: a docs-only merge to `main` uses the fast gate
+  (the 2026-12-09 [AGENT] proposal below).
 - 2026-12-10 [USER] `AGENTS.md` is the canonical working-rules file;
   `CLAUDE.md` is a symlink to it. Dated docs that cite `CLAUDE.md` still
   resolve through the link.
