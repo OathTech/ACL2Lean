@@ -36,12 +36,14 @@ charter or the archive carry the record.
 ## In flight
 
 - [ ] **Kestrel soundness (`Soundness/`, 2026-12-10).** Partial result, zero
-      `sorry`: sound for the Kestrel logic minus 3 refuted axioms and the 20
-      symbol/package axioms; conditional on those 20 otherwise; evaluator
-      bridge over worlds holding ACL2's own definitions for 15 of 16 defined
-      functions. Open: the symbol/package model (BUG-013/014/017, BUG-029);
-      strings (BUG-028); complex numbers (BUG-009); whether the junk
-      interpretation of `COMPLEX` / `BAD-ATOM<=` should count as exclusions;
+      `sorry`: sound for the Kestrel logic minus 1 refuted axiom
+      (`coerce-inverse-2`) and the 20 symbol/package axioms; conditional on
+      those 20 otherwise; evaluator bridge over worlds holding ACL2's own
+      definitions for 15 of 16 defined functions. Complex numbers are modeled
+      (BUG-009 fixed on `mdd/model-complex`, 2026-12-10). Open: the
+      symbol/package model (BUG-013/014/017, BUG-029); strings (BUG-028);
+      the reader's `0/0` (BUG-032, needs an owner ruling); whether the junk
+      interpretation of `BAD-ATOM<=` should count as an exclusion;
       pipeline worlds beyond the 16 definitions; `noShadow` as a theorem.
       Details: `Soundness/README.md`.
 - [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and
@@ -107,9 +109,10 @@ charter or the archive carry the record.
 - [ ] **NS1 — three BVCHOP mirrors.** Execute the
       [first-goal charter](docs/plans/2026-09-05_bvchop-foundation-charter.md):
       bounds, idempotence, identity, and their complete replayed dependency
-      closure, preserving existing products. Full complex migration and two
-      pairs of checkpoint reviewers authorized 2026-09-05; implementation
-      not started.
+      closure, preserving existing products. Its complex-rational migration
+      (the paused `mdd/ns1-bvchop` branch's C1 stage) was carried onto the
+      v4.35 line on `mdd/model-complex`, 2026-12-10 (BUG-009); the rest of
+      that branch (C2 onward, the NS1 replay mechanisms) is not on this line.
 - [ ] **NS2–NS4 — word-library breadth, reusable imports, usable release.**
       Follow the [master plan](docs/plans/2026-09-05_master-plan.md): six selected
       mirrors, a held-out book without per-theorem proof glue, and a separate

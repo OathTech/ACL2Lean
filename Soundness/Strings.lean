@@ -64,6 +64,39 @@ theorem len_nonneg : ∀ x : SExpr, ∃ n : Int, 0 ≤ n ∧ Logic.len x = intVa
   | .nil => ⟨0, by omega, rfl⟩
   | .atom _ => ⟨0, by omega, rfl⟩
 
+theorem rationalp_fromRat (q : ℚ) :
+    Logic.rationalp (.atom (.number (Number.fromRat q))) = SExpr.t := by
+  unfold Number.fromRat; split <;> rfl
+
+theorem ratCount_nonneg {x : SExpr} (hx : Logic.rationalp x ≠ SExpr.nil) :
+    ∃ n : Int, 0 ≤ n ∧ Ext.ratCount x = intVal n := by
+  rcases x with _ | (_ | _ | _ | (n | ⟨n, d, hc⟩ | _) | _) | _ <;> try (simp at hx; done)
+  · by_cases h : n < 0
+    · exact ⟨-n, by omega, by simp [Ext.ratCount, Ext.integerAbs, Logic.toRat, h, neg_intVal]⟩
+    · exact ⟨n, by omega, by simp [Ext.ratCount, Ext.integerAbs, Logic.toRat, h]⟩
+  · by_cases h : n < 0
+    · exact ⟨-n + d, by omega, by simp [Ext.ratCount, Ext.integerAbs, Logic.toRat, h, neg_intVal]⟩
+    · exact ⟨n + d, by omega, by simp [Ext.ratCount, Ext.integerAbs, Logic.toRat, h]⟩
+
+/-- On a rational, `ACL2-COUNT` is its rational branch. -/
+theorem acl2Count_rational {x : SExpr} (hx : Logic.rationalp x ≠ SExpr.nil) :
+    Ext.acl2Count x = Ext.ratCount x := by
+  rcases x with _ | (_ | _ | _ | (_ | _ | _) | _) | _ <;> simp_all [Ext.acl2Count]
+
+theorem acl2Count_realpart_complex (r i : ℚ) (hi : i.num ≠ 0) :
+    Ext.acl2Count (Logic.realpart (.atom (.number (.complex r i hi)))) =
+      Ext.ratCount (Logic.realpart (.atom (.number (.complex r i hi)))) :=
+  acl2Count_rational (by
+    show Logic.rationalp (.atom (.number (Number.fromRat r))) ≠ _
+    rw [rationalp_fromRat]; simp)
+
+theorem acl2Count_imagpart_complex (r i : ℚ) (hi : i.num ≠ 0) :
+    Ext.acl2Count (Logic.imagpart (.atom (.number (.complex r i hi)))) =
+      Ext.ratCount (Logic.imagpart (.atom (.number (.complex r i hi)))) :=
+  acl2Count_rational (by
+    show Logic.rationalp (.atom (.number (Number.fromRat i))) ≠ _
+    rw [rationalp_fromRat]; simp)
+
 theorem acl2Count_nonneg (x : SExpr) : ∃ n : Int, 0 ≤ n ∧ Ext.acl2Count x = intVal n := by
   induction x with
   | nil => exact ⟨0, by omega, by simp [Ext.acl2Count]⟩
@@ -72,17 +105,18 @@ theorem acl2Count_nonneg (x : SExpr) : ∃ n : Int, 0 ≤ n ∧ Ext.acl2Count x 
     obtain ⟨m, hm, h2⟩ := ihb
     exact ⟨1 + (n + m), by omega, by simp [Ext.acl2Count, h1, h2]⟩
   | atom a =>
-    rcases a with _ | _ | s | (n | ⟨n, d, hc⟩) | _
+    rcases a with _ | _ | s | (n | ⟨n, d, hc⟩ | ⟨r, i, hi⟩) | _
     · exact ⟨0, by omega, by simp [Ext.acl2Count]⟩
     · exact ⟨0, by omega, by simp [Ext.acl2Count]⟩
     · obtain ⟨n, hn, h⟩ := len_nonneg (Logic.coerce (strVal s) symListVal)
       exact ⟨n, hn, by simp [Ext.acl2Count, Ext.length, h]⟩
-    · by_cases h : n < 0
-      · exact ⟨-n, by omega, by simp [Ext.acl2Count, Ext.integerAbs, Logic.toRat, h, neg_intVal]⟩
-      · exact ⟨n, by omega, by simp [Ext.acl2Count, Ext.integerAbs, Logic.toRat, h]⟩
-    · by_cases h : n < 0
-      · exact ⟨-n + d, by omega, by simp [Ext.acl2Count, Ext.integerAbs, Logic.toRat, h, neg_intVal]⟩
-      · exact ⟨n + d, by omega, by simp [Ext.acl2Count, Ext.integerAbs, Logic.toRat, h]⟩
+    · rw [acl2Count_rational (by simp)]; exact ratCount_nonneg (by simp)
+    · rw [acl2Count_rational (by simp)]; exact ratCount_nonneg (by simp)
+    · obtain ⟨a, ha, h1⟩ := ratCount_nonneg (x := .atom (.number (Number.fromRat r)))
+        (by rw [rationalp_fromRat]; simp)
+      obtain ⟨b, hb, h2⟩ := ratCount_nonneg (x := .atom (.number (Number.fromRat i)))
+        (by rw [rationalp_fromRat]; simp)
+      exact ⟨1 + (a + b), by omega, by simp [Ext.acl2Count, h1, h2]⟩
     · exact ⟨0, by omega, by simp [Ext.acl2Count]⟩
 
 end ACL2.Soundness

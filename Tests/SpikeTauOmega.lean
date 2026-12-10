@@ -45,6 +45,7 @@ theorem tau_leaf_07_subgoal_1'
       simp [plus, toRat, negOne, mkNumber, lt]
       omega
   | .atom (.number (.rational a b _)) => simp [zp, toInt] at h
+  | .atom (.number (.complex a b _)) => simp [zp, toInt] at h
   | .atom (.symbol s) => simp [zp, toInt] at h
   | .atom (.keyword k) => simp [zp, toInt] at h
   | .atom (.string s) => simp [zp, toInt] at h

@@ -10,16 +10,17 @@ in the Kestrel file's order.
 * `theorem ax_X` — axiom `X` is valid in `ourStruct sym`, for EVERY
   interpretation `sym` of the symbols our model lacks, assuming `SymLayer sym`
   only where the axiom mentions the symbols `T`/`NIL`/`LIST`/`STRING`, and
-  `ComplexBadAtomInterp sym` for the four `COMPLEX` axioms and
-  `BOOLEANP-BAD-ATOM<=` (a concrete interpretation of those two primitives).
+  `ComplexBadAtomInterp sym` for `BOOLEANP-BAD-ATOM<=` (a concrete
+  interpretation of that primitive).
 * `theorem not_ax_X` — axiom `X` is REFUTED: false in `ourStruct sym` for
-  every `sym`. These are findings about the model, not gaps in the proof.
+  every `sym` satisfying `SymLayer`. A finding about the model, not a gap in
+  the proof.
 * a field of `class SymPkgAxioms` — axiom `X` is about the symbol/package
   layer, which our model has no counterpart for; its truth depends on `sym`
   and it is an ASSUMPTION of the headline theorem (`Soundness/Target.lean`).
 
-Count: 33 formula axioms proved; of the 87 term axioms, 64 proved (5 of them
-under `ComplexBadAtomInterp`), 3 refuted, 20 assumed.
+Count: 33 formula axioms proved; of the 87 term axioms, 66 proved (1 of them
+under `ComplexBadAtomInterp`), 1 refuted, 20 assumed.
 -/
 
 namespace ACL2.Soundness
@@ -206,7 +207,10 @@ theorem ax_Acl2CountDef (sym : SymPrims) :
     Valid (ourStruct sym) axiomAcl2CountDef := by
   intro ρ; simp only [axiomAcl2CountDef, ksimp]
   generalize ρ _ = x
-  scases x <;> simp [Ext.acl2Count]
+  rcases x with _ | (_ | _ | _ | (n | ⟨n, d, hc⟩ | ⟨r, i, hi⟩) | _) | _
+  case atom.number.complex =>
+    rw [acl2Count_realpart_complex, acl2Count_imagpart_complex]; rfl
+  all_goals simp [Ext.acl2Count, Ext.ratCount]
 
 theorem ax_SymbolListpDef (sym : SymPrims) :
     Valid (ourStruct sym) axiomSymbolListpDef := by
@@ -240,9 +244,9 @@ theorem ax_BooleanValuedFunctions (sym : SymPrims) :
     TermValid (ourStruct sym) axiomBooleanValuedFunctions := by
   intro ρ; simp only [axiomBooleanValuedFunctions, ksimp]
   simp [booleanp_equal, booleanp_lt, booleanp_rationalp, booleanp_integerp, booleanp_consp,
-    booleanp_symbolp, booleanp_stringp, booleanp_characterp, -Logic.booleanp, -Logic.equal, -Logic.lt,
+    booleanp_symbolp, booleanp_stringp, booleanp_characterp, booleanp_complexRationalp,
+    -Logic.booleanp, -Logic.equal, -Logic.lt, -Logic.complexRationalp,
     -Logic.rationalp, -Logic.integerp, -Logic.consp, -Logic.symbolp, -Logic.stringp, -Logic.characterp]
-  simp
 
 theorem ax_DisjointComplexRationalpAndRationalp (sym : SymPrims) :
     TermValid (ourStruct sym) axiomDisjointComplexRationalpAndRationalp := by
@@ -265,20 +269,20 @@ theorem ax_Disjointness (sym : SymPrims) :
 theorem ax_Closure (sym : SymPrims) :
     TermValid (ourStruct sym) axiomClosure := by
   intro ρ; simp only [axiomClosure, ksimp]
-  simp [acl2Numberp_plus, acl2Numberp_times, acl2Numberp_neg, acl2Numberp_unarySlash, -Logic.acl2Numberp]
+  simp [acl2Numberp_plus, acl2Numberp_times, acl2Numberp_neg, acl2Numberp_reciprocal, -Logic.acl2Numberp]
 
 theorem ax_AssociativityOfPlus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomAssociativityOfPlus := by
   intro ρ; simp only [axiomAssociativityOfPlus, ksimp]
   apply equal_ne_nil
-  simp only [plus_eq, toQ_ofQ, add_assoc]
+  simp only [plus_eq, re_ofC, im_ofC, add_assoc]
 
 theorem ax_CommutativityOfPlus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCommutativityOfPlus := by
   intro ρ; simp only [axiomCommutativityOfPlus, ksimp]
   generalize ρ (acl2Sym "X") = x
   generalize ρ (acl2Sym "Y") = y
-  rw [plus_comm x y]; simp
+  rw [Logic.plus_comm x y]; simp
 
 theorem ax_UnicityOf0 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomUnicityOf0 := by
@@ -289,13 +293,14 @@ theorem ax_InverseOfPlus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomInverseOfPlus := by
   intro ρ; simp only [axiomInverseOfPlus, ksimp]
   apply equal_ne_nil
-  simp [plus_eq, neg_eq, ← ofQ_zero]
+  simp [plus_eq, neg_eq, intVal_zero_eq]
 
 theorem ax_AssociativityOfTimes (sym : SymPrims) :
     TermValid (ourStruct sym) axiomAssociativityOfTimes := by
   intro ρ; simp only [axiomAssociativityOfTimes, ksimp]
   apply equal_ne_nil
-  simp only [times_eq, toQ_ofQ, mul_assoc]
+  simp only [times_eq, re_ofC, im_ofC, ofC_eq_iff]
+  constructor <;> ring
 
 theorem ax_CommutativityOfTimes (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCommutativityOfTimes := by
@@ -314,18 +319,28 @@ theorem ax_InverseOfTimes (sym : SymPrims) :
   intro ρ; simp only [axiomInverseOfTimes, ksimp]
   generalize ρ _ = x
   qsimp
-  have key : x = ofQ (toQ x) → x ≠ ofQ 0 → toQ x * (toQ x)⁻¹ = 1 := by
+  have key : x = ofC (re x) (im x) → ¬ x = ofC 0 0 →
+      re x * (re x / (re x * re x + im x * im x)) -
+          im x * (-im x / (re x * re x + im x * im x)) = 1 ∧
+        re x * (-im x / (re x * re x + im x * im x)) +
+          im x * (re x / (re x * re x + im x * im x)) = 0 := by
     intro h1 h3
-    have hx : toQ x ≠ 0 := by
-      intro h0; apply h3; rw [h1, h0]
-    field_simp
+    have hn : re x * re x + im x * im x ≠ 0 := by
+      intro h0
+      have hr : re x = 0 := by nlinarith [mul_self_nonneg (re x), mul_self_nonneg (im x)]
+      have hi : im x = 0 := by nlinarith [mul_self_nonneg (re x), mul_self_nonneg (im x)]
+      apply h3; rw [h1, hr, hi]
+    constructor
+    · rw [mul_div_assoc', mul_div_assoc', ← sub_div, div_eq_one_iff_eq hn]; ring
+    · rw [mul_div_assoc', mul_div_assoc', ← add_div, div_eq_zero_iff]; left; ring
   tauto
 
 theorem ax_Distributivity (sym : SymPrims) :
     TermValid (ourStruct sym) axiomDistributivity := by
   intro ρ; simp only [axiomDistributivity, ksimp]
   qsimp
-  simp [mul_add]
+  rw [not_not]
+  constructor <;> ring
 
 theorem ax_LessThanOnOthers (sym : SymPrims) :
     TermValid (ourStruct sym) axiomLessThanOnOthers := by
@@ -333,9 +348,11 @@ theorem ax_LessThanOnOthers (sym : SymPrims) :
   generalize ρ (acl2Sym "X") = x
   generalize ρ (acl2Sym "Y") = y
   apply equal_ne_nil
-  simp only [lt_eq, plus_eq, neg_eq, toQ_ofQ, toQ_intVal, Int.cast_zero]
-  have : toQ x < toQ y ↔ toQ x + -toQ y < 0 := by constructor <;> intro h <;> linarith
-  simp only [this]
+  simp only [lt_eq, plus_eq, neg_eq, re_ofC, im_ofC, re_intVal, im_intVal, Int.cast_zero]
+  have h1 : re x < re y ↔ re x + -re y < 0 := by constructor <;> intro h <;> linarith
+  have h2 : re x = re y ↔ re x + -re y = 0 := by constructor <;> intro h <;> linarith
+  have h3 : im x < im y ↔ im x + -im y < 0 := by constructor <;> intro h <;> linarith
+  simp only [h1, h2, h3]
 
 theorem ax_Zero (sym : SymPrims) :
     TermValid (ourStruct sym) axiomZero := by
@@ -347,11 +364,23 @@ theorem ax_Trichotomy (sym : SymPrims) [SymLayer sym] :
   intro ρ; simp only [axiomTrichotomy, ksimp]
   generalize ρ _ = x
   qsimp
-  have key : x = ofQ (toQ x) → ¬ (0 < toQ x) → ¬ (0 < - toQ x) → x = ofQ 0 := by
+  have key : x = ofC (re x) (im x) →
+      ¬ (0 < re x ∨ 0 = re x ∧ 0 < im x) → ¬ (0 < -re x ∨ 0 = -re x ∧ 0 < -im x) →
+      x = ofC 0 0 := by
     intro h1 h2 h3
-    have : toQ x = 0 := by linarith
-    rw [h1, this]
-  have k2 : ¬ (0 < toQ x ∧ 0 < - toQ x) := by intro ⟨a, b⟩; linarith
+    have hr : re x = 0 := by
+      by_contra hne
+      rcases lt_or_gt_of_ne hne with h | h
+      · exact h3 (Or.inl (by linarith))
+      · exact h2 (Or.inl h)
+    have hi : im x = 0 := by
+      by_contra hne
+      rcases lt_or_gt_of_ne hne with h | h
+      · exact h3 (Or.inr ⟨by linarith, by linarith⟩)
+      · exact h2 (Or.inr ⟨by linarith, h⟩)
+    rw [h1, hr, hi]
+  have k2 : ¬ ((0 < re x ∨ 0 = re x ∧ 0 < im x) ∧ (0 < -re x ∨ 0 = -re x ∧ 0 < -im x)) := by
+    rintro ⟨a | ⟨a, a'⟩, b | ⟨b, b'⟩⟩ <;> linarith
   tauto
 
 theorem ax_Positive (sym : SymPrims) [SymLayer sym] :
@@ -360,8 +389,34 @@ theorem ax_Positive (sym : SymPrims) [SymLayer sym] :
   generalize ρ (acl2Sym "X") = x
   generalize ρ (acl2Sym "Y") = y
   qsimp
-  have k1 : 0 < toQ x → 0 < toQ y → 0 < toQ x + toQ y := fun a b => by linarith
-  have k2 : 0 < toQ x → 0 < toQ y → 0 < toQ x * toQ y := fun a b => mul_pos a b
+  have k1 : (0 < re x ∨ 0 = re x ∧ 0 < im x) → (0 < re y ∨ 0 = re y ∧ 0 < im y) →
+      (0 < re x + re y ∨ 0 = re x + re y ∧ 0 < im x + im y) := by
+    rintro (a | ⟨a, a'⟩) (b | ⟨b, b'⟩)
+    · exact Or.inl (by linarith)
+    · exact Or.inl (by linarith)
+    · exact Or.inl (by linarith)
+    · exact Or.inr ⟨by linarith, by linarith⟩
+  have k2 : im x = 0 → im y = 0 → (0 < re x ∨ 0 = re x ∧ 0 < im x) →
+      (0 < re y ∨ 0 = re y ∧ 0 < im y) →
+      (0 < re x * re y - im x * im y ∨
+        0 = re x * re y - im x * im y ∧ 0 < re x * im y + im x * re y) := by
+    intro hx hy a b
+    rw [hx] at a; rw [hy] at b
+    simp only [lt_self_iff_false, and_false, or_false] at a b
+    left; rw [hx, hy]; simpa using mul_pos a b
+  have k2' : (x = ofC (re x) (im x) ∧ im x = 0) → (y = ofC (re y) (im y) ∧ im y = 0) →
+      (0 < re x ∨ 0 = re x ∧ 0 < im x) → (0 < re y ∨ 0 = re y ∧ 0 < im y) →
+      (0 < re x * re y - im x * im y ∨
+        0 = re x * re y - im x * im y ∧ 0 < re x * im y + im x * re y) :=
+    fun hx hy => k2 hx.2 hy.2
+  clear k2
+  generalize (0 < re x ∨ 0 = re x ∧ 0 < im x) = PX at *
+  generalize (0 < re y ∨ 0 = re y ∧ 0 < im y) = PY at *
+  generalize (0 < re x + re y ∨ 0 = re x + re y ∧ 0 < im x + im y) = S at *
+  generalize (0 < re x * re y - im x * im y ∨
+    0 = re x * re y - im x * im y ∧ 0 < re x * im y + im x * re y) = M at *
+  generalize (x = ofC (re x) (im x) ∧ im x = 0) = RX at *
+  generalize (y = ofC (re y) (im y) ∧ im y = 0) = RY at *
   tauto
 
 theorem ax_RationalImplies1 (sym : SymPrims) :
@@ -378,38 +433,57 @@ theorem ax_RationalImplies2 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomRationalImplies2 := by
   intro ρ; simp only [axiomRationalImplies2, ksimp]
   generalize ρ _ = x
-  qsimp
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil]
   rintro ⟨h1, h2⟩
-  rw [not_not] at h1
   apply h2
-  rw [h1]
-  generalize toQ x = q
-  have hn : Logic.numerator (ofQ q) = intVal q.num := by unfold ofQ; split <;> simp
-  have hd : Logic.denominator (ofQ q) = intVal q.den := by
-    unfold ofQ; split
-    · rename_i h; simp [h]
+  rcases x with _ | (_ | _ | _ | (n | ⟨n, d, hc⟩ | _) | _) | _ <;> try (simp at h1; done)
+  · simp only [Logic.numerator, Logic.denominator]
+    refine Eq.trans ?_ (ofC_re_im_of_num (v := intVal n) (by simp))
+    rw [times_eq, reciprocal_eq, ofC_eq_iff]
+    simp
+  · have hd : d ≠ 0 := by
+      simp only [canonRat, Bool.and_eq_true, decide_eq_true_eq] at hc; omega
+    have hre : re (SExpr.atom (.number (.rational n d hc))) = (n : ℚ) / (d : ℚ) :=
+      (re_of_not_complex rfl).1
+    have him : im (SExpr.atom (.number (.rational n d hc))) = 0 := rfl
+    simp only [Logic.numerator, Logic.denominator]
+    refine Eq.trans ?_ (ofC_re_im_of_num (v := SExpr.atom (.number (.rational n d hc))) (by simp))
+    rw [times_eq, reciprocal_eq, ofC_eq_iff, hre, him]
+    have hd' : (d : ℚ) ≠ 0 := by exact_mod_cast hd
+    simp only [re_ofC, im_ofC, re_intVal, im_intVal]
+    constructor
+    · push_cast; field_simp; ring
     · simp
-  rw [hn, hd]
-  simp [Rat.num_div_den, ← div_eq_mul_inv]
 
 theorem ax_ComplexImplies1 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomComplexImplies1 := by
   intro ρ; simp only [axiomComplexImplies1, ksimp]
   generalize ρ _ = x
-  scases x <;> simp
+  scases x
+  case atom.number.complex => simp [rationalp_fromRat, -Logic.rationalp]
+  all_goals simp
 
 theorem ax_NonzeroImagpart (sym : SymPrims) :
     TermValid (ourStruct sym) axiomNonzeroImagpart := by
   intro ρ; simp only [axiomNonzeroImagpart, ksimp]
-  simp
+  generalize ρ _ = x
+  simp only [imagpart_eq, ne_eq, implies_eq_nil, not_eq_nil, equal_eq_nil,
+    complexRationalp_eq_nil, intVal_zero_eq, ofC_eq_iff]
+  rintro ⟨h1, h2⟩
+  exact h1 (not_not.mp h2).1.symm
 
 theorem ax_NonnegativeProduct (sym : SymPrims) :
     TermValid (ourStruct sym) axiomNonnegativeProduct := by
   intro ρ; simp only [axiomNonnegativeProduct, ksimp]
   generalize ρ _ = x
   qsimp
-  have := mul_self_nonneg (toQ x)
-  intro ⟨_, h⟩; exact absurd (not_not.mp h) (not_lt.mpr this)
+  rintro ⟨h1, h⟩
+  rw [not_not] at h1 h
+  rw [h1.2] at h
+  have := mul_self_nonneg (re x)
+  rcases h with h | ⟨h, h'⟩
+  · linarith
+  · simp at h'
 
 theorem ax_Integer0 (sym : SymPrims) :
     TermValid (ourStruct sym) axiomInteger0 := by
@@ -604,7 +678,11 @@ theorem ax_CompletionOfUnaryMinus (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfUnaryMinus := by
   intro ρ; simp only [axiomCompletionOfUnaryMinus, ksimp]
   generalize ρ _ = x
-  scases x <;> simp [Logic.neg, Logic.toRat, Logic.mkNumber]
+  apply equal_ne_nil
+  by_cases hx : Logic.acl2Numberp x = SExpr.nil
+  · obtain ⟨h1, h2⟩ := parts_nonnum hx
+    rw [neg_eq, h1, h2]; scases x <;> simp_all [intVal_zero_eq]
+  · scases x <;> simp_all
 
 theorem ax_CompletionOfUnarySlash (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfUnarySlash := by
@@ -612,11 +690,15 @@ theorem ax_CompletionOfUnarySlash (sym : SymPrims) :
   generalize ρ _ = x
   apply equal_ne_nil
   by_cases hx : Logic.acl2Numberp x = SExpr.nil
-  · have : unarySlash x = intVal 0 := by
-      unfold unarySlash; rw [toRat_nonnum hx]; rfl
+  · obtain ⟨h1, h2⟩ := parts_nonnum hx
+    have : Logic.reciprocal x = intVal 0 := by
+      rw [reciprocal_eq, h1, h2, intVal_zero_eq]; simp
     rw [this]; scases x <;> simp_all
   · by_cases h0 : x = intVal 0
-    · subst h0; simp [unarySlash, Logic.toRat]
+    · subst h0
+      have : Logic.reciprocal (intVal 0) = intVal 0 := by
+        rw [reciprocal_eq, intVal_zero_eq]; simp
+      simp [this]
     · scases x <;> simp_all
 
 theorem ax_CompletionOfLessThan (sym : SymPrims) :
@@ -642,10 +724,33 @@ theorem ax_CompletionOfLessThan (sym : SymPrims) :
   simp only [ksimp] at h1 h2
   simp only [ksimp, h1, h2]
   apply equal_ne_nil
-  have hr : ∀ v, Logic.realpart (Logic.fix v) = Logic.fix v := by intro v; scases v <;> simp
-  simp only [hr, lt_fix]
-  generalize Logic.lt x y = l
-  cases l <;> scases x <;> scases y <;> simp
+  have hre := realpart_eq
+  have him := imagpart_eq
+  have hfr : ∀ v, re (Logic.fix v) = re v := by intro v; rw [← ofC_re_im]; simp
+  have hfi : ∀ v, im (Logic.fix v) = im v := by intro v; rw [← ofC_re_im]; simp
+  simp only [hre, him, hfr, hfi]
+  by_cases hrat : Logic.rationalp x ≠ SExpr.nil ∧ Logic.rationalp y ≠ SExpr.nil
+  · have hc : Logic.if_ (Logic.rationalp x) (Logic.rationalp y) SExpr.nil ≠ SExpr.nil := by
+      obtain ⟨h1, h2⟩ := hrat
+      cases hrx : Logic.rationalp x <;> simp_all
+    cases hc' : Logic.if_ (Logic.rationalp x) (Logic.rationalp y) SExpr.nil <;> simp_all
+  · have hc : Logic.if_ (Logic.rationalp x) (Logic.rationalp y) SExpr.nil = SExpr.nil := by
+      rw [if_eq_nil]; by_cases h : Logic.rationalp x = SExpr.nil <;> simp_all
+    rw [hc, lt_eq x y]
+    have hlt : ∀ p q : ℚ, Logic.lt (ofC p 0) (ofC q 0) = if p < q then SExpr.t else SExpr.nil := by
+      intro p q; rw [lt_eq]; simp
+    have heq : ∀ p q : ℚ, Logic.equal (ofC p 0) (ofC q 0) = if p = q then SExpr.t else SExpr.nil := by
+      intro p q
+      by_cases h : p = q
+      · subst h; simp
+      · have : ofC p 0 ≠ ofC q 0 := fun e => h (ofC_eq_iff.mp e).1
+        simp [h, this]
+    rw [hlt, hlt, heq]
+    by_cases h1 : re x < re y
+    · simp [h1]
+    · by_cases h2 : re x = re y
+      · by_cases h3 : im x < im y <;> simp [h2, h3]
+      · simp [h1, h2]
 
 theorem ax_CompletionOfCar (sym : SymPrims) :
     TermValid (ourStruct sym) axiomCompletionOfCar := by
@@ -726,26 +831,6 @@ theorem ax_Acl2CountType (sym : SymPrims) :
 
 /-! ## Refuted axioms -/
 
-/-- REFUTED, for every `sym`: `(* #c(0 1) #c(0 1)) = -1`. Whatever value
-    `COMPLEX` is given, it is an `SExpr`, our `BINARY-*` treats it as a
-    rational, and no rational squares to `-1`. This is docs/BUGS.md BUG-009
-    (no complex numbers) as a theorem. -/
-theorem not_ax_SquareOfI (sym : SymPrims) : ¬ TermValid (ourStruct sym) axiomSquareOfI := by
-  intro h
-  have := h (fun _ => .nil)
-  simp only [axiomSquareOfI, term_i, term_int_neg1, ksimp] at this
-  exact this (by simp [times_self_ne_neg1])
-
-/-- REFUTED, for every `sym`: `(imagpart (complex x y)) = y` for rational
-    `x`, `y`. Our `IMAGPART` is constantly `0` (BUG-009 again); `y = 1`. -/
-theorem not_ax_ImagpartComplex (sym : SymPrims) :
-    ¬ TermValid (ourStruct sym) axiomImagpartComplex := by
-  intro h
-  have := h (fun s => if s = acl2Sym "Y" then intVal 1 else intVal 0)
-  simp only [axiomImagpartComplex, ksimp] at this
-  have hx : acl2Sym "X" ≠ acl2Sym "Y" := by decide
-  simp [hx] at this
-
 /-- REFUTED (given that the term `'LIST` denotes our `LIST` symbol):
     `(stringp x) → (coerce (coerce x 'list) 'string) = x`. Counterexample:
     the one-character string with code point 256 (`wideString`), which our
@@ -762,8 +847,9 @@ theorem not_ax_CoerceInverse2 (sym : SymPrims) [SymLayer sym] :
 
 /-! ## Axioms about primitives our model does not have
 
-`BAD-ATOM<=` and `COMPLEX` first (independent of the symbol/package layer),
-then the symbol/package axioms, which stay assumptions. -/
+`BAD-ATOM<=` first (independent of the symbol/package layer), then the
+complex-number axioms (about the model's own `COMPLEX` since BUG-009 was
+fixed), then the symbol/package axioms, which stay assumptions. -/
 
 theorem badAtom_nil (x : SExpr) : Ext.badAtom x = SExpr.nil := by
   scases x <;> simp [Ext.badAtom]
@@ -784,51 +870,106 @@ theorem ax_BadAtomLeqTotal (sym : SymPrims) :
   intro ρ; simp only [axiomBadAtomLeqTotal, ksimp, badAtom_nil]
   simp
 
-/-- A concrete interpretation of two of the primitives our model lacks,
-    chosen in this work (it is NOT part of the project's model):
-    `(COMPLEX x y) := (fix x)` and `(BAD-ATOM<= x y) := T`. With no complex
-    numbers in the value universe, `COMPLEX` cannot be faithful (the two
-    axioms that pin its imaginary part are refuted for every interpretation:
-    `not_ax_SquareOfI`, `not_ax_ImagpartComplex`); this choice satisfies the
-    other four `COMPLEX` axioms. `BAD-ATOM<=` is only constrained on bad
-    atoms, of which the universe has none (`badAtom_nil`). -/
+/-- A concrete interpretation of the one axiomatised primitive the model
+    lacks outside the symbol/package layer, chosen in this work (it is NOT
+    part of the project's model): `(BAD-ATOM<= x y) := T`. `BAD-ATOM<=` is
+    only constrained on bad atoms, of which the universe has none
+    (`badAtom_nil`). `COMPLEX` used to be here too; it is now the model's own
+    `Logic.complex` (docs/BUGS.md BUG-009, fixed). -/
 class ComplexBadAtomInterp (sym : SymPrims) : Prop where
-  complex : ∀ a b, sym (lispSym "COMPLEX") [a, b] = Logic.fix a
   badAtomLeq : ∀ a b, sym (acl2Sym "BAD-ATOM<=") [a, b] = SExpr.t
-
 
 theorem ax_BooleanpBadAtomLeq (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym] :
     TermValid (ourStruct sym) axiomBooleanpBadAtomLeq := by
   intro ρ; simp only [axiomBooleanpBadAtomLeq, ksimp, ComplexBadAtomInterp.badAtomLeq]
   simp
 
-theorem ax_ComplexDefinition (sym : SymPrims) [ComplexBadAtomInterp sym] :
+/-! ## The complex-number axioms, of the model's own `COMPLEX` -/
+
+/-- `#c(0 1)`, as the Kestrel term for it evaluates. -/
+theorem complex_zero_one :
+    Logic.complex (intVal ((0 : ℕ) : ℤ)) (intVal ((1 : ℕ) : ℤ)) = ofC 0 1 := by
+  rw [complex_eq]; simp
+
+theorem ax_ComplexDefinition (sym : SymPrims) :
     TermValid (ourStruct sym) axiomComplexDefinition := by
-  intro ρ; simp only [axiomComplexDefinition, term_i, ksimp, ComplexBadAtomInterp.complex]
+  intro ρ; simp only [axiomComplexDefinition, term_i, ksimp, complex_zero_one]
   generalize ρ (acl2Sym "X") = x
   generalize ρ (acl2Sym "Y") = y
-  simp only [ne_eq, implies_eq_nil, equal_eq_nil]
-  rintro ⟨_, h⟩
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil, and_eq_nil]
+  rintro ⟨hxy, h⟩
+  have hx : ¬ Logic.rationalp x = SExpr.nil := fun e => hxy (Or.inl e)
+  have hy : ¬ Logic.rationalp y = SExpr.nil := fun e => hxy (Or.inr e)
+  rw [rationalp_eq_nil, not_not] at hx hy
   apply h
-  simp [plus_eq, times_eq, ofQ_toQ]
+  rw [complex_eq, plus_eq, times_eq, ofC_eq_iff]
+  simp [hx.2, hy.2]
 
-theorem ax_RealpartImagpartElim (sym : SymPrims) [ComplexBadAtomInterp sym] :
+/-- `(* #c(0 1) #c(0 1)) = -1`. -/
+theorem ax_SquareOfI (sym : SymPrims) : TermValid (ourStruct sym) axiomSquareOfI := by
+  intro ρ; simp only [axiomSquareOfI, term_i, term_int_neg1, ksimp, complex_zero_one]
+  apply equal_ne_nil
+  refine Eq.trans ?_ (ofC_re_im_of_num (v := intVal (-((1 : ℕ) : ℤ))) (by simp))
+  rw [times_eq, ofC_eq_iff]
+  simp
+
+theorem ax_RealpartImagpartElim (sym : SymPrims) :
     TermValid (ourStruct sym) axiomRealpartImagpartElim := by
-  intro ρ; simp only [axiomRealpartImagpartElim, ksimp, ComplexBadAtomInterp.complex]
+  intro ρ; simp only [axiomRealpartImagpartElim, ksimp]
   generalize ρ _ = x
-  scases x <;> simp
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil]
+  rintro ⟨h1, h⟩
+  apply h
+  rw [complex_eq, realpart_eq, imagpart_eq]
+  simp only [re_ofC, im_ofC, ↓reduceIte]
+  exact ofC_re_im_of_num h1
 
-theorem ax_RealpartComplex (sym : SymPrims) [ComplexBadAtomInterp sym] :
+theorem ax_RealpartComplex (sym : SymPrims) :
     TermValid (ourStruct sym) axiomRealpartComplex := by
-  intro ρ; simp only [axiomRealpartComplex, ksimp, ComplexBadAtomInterp.complex]
+  intro ρ; simp only [axiomRealpartComplex, ksimp]
   generalize ρ (acl2Sym "X") = x
-  scases x <;> simp
+  generalize ρ (acl2Sym "Y") = y
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil, and_eq_nil]
+  rintro ⟨hxy, h⟩
+  have hx : ¬ Logic.rationalp x = SExpr.nil := fun e => hxy (Or.inl e)
+  rw [rationalp_eq_nil, not_not] at hx
+  apply h
+  rw [realpart_eq, complex_eq]
+  simp only [re_ofC, hx.2, ↓reduceIte]
+  have := hx.1; rw [hx.2] at this; exact this.symm
 
-theorem ax_CompletionOfComplex (sym : SymPrims) [ComplexBadAtomInterp sym] :
-    TermValid (ourStruct sym) axiomCompletionOfComplex := by
-  intro ρ; simp only [axiomCompletionOfComplex, ksimp, ComplexBadAtomInterp.complex]
+/-- `(imagpart (complex x y)) = y` for rational `x`, `y`. -/
+theorem ax_ImagpartComplex (sym : SymPrims) :
+    TermValid (ourStruct sym) axiomImagpartComplex := by
+  intro ρ; simp only [axiomImagpartComplex, ksimp]
   generalize ρ (acl2Sym "X") = x
-  scases x <;> simp
+  generalize ρ (acl2Sym "Y") = y
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil, and_eq_nil]
+  rintro ⟨hxy, h⟩
+  have hy : ¬ Logic.rationalp y = SExpr.nil := fun e => hxy (Or.inr e)
+  rw [rationalp_eq_nil, not_not] at hy
+  apply h
+  rw [imagpart_eq, complex_eq]
+  simp only [im_ofC, hy.2, ↓reduceIte]
+  have := hy.1; rw [hy.2] at this; exact this.symm
+
+theorem ax_CompletionOfComplex (sym : SymPrims) :
+    TermValid (ourStruct sym) axiomCompletionOfComplex := by
+  intro ρ; simp only [axiomCompletionOfComplex, ksimp]
+  generalize ρ (acl2Sym "X") = x
+  generalize ρ (acl2Sym "Y") = y
+  apply equal_ne_nil
+  have key : ∀ v : SExpr, (if im (Logic.if_ (Logic.rationalp v) v (intVal 0)) = 0
+      then re (Logic.if_ (Logic.rationalp v) v (intVal 0)) else 0) = if im v = 0 then re v else 0 := by
+    intro v
+    rcases v with _ | (_ | _ | _ | (n | ⟨n, d, hc⟩ | ⟨r, i, hi⟩) | _) | _
+    case atom.number.complex =>
+      have : i ≠ 0 := fun h => hi (by simp [h])
+      have him : im (.atom (.number (.complex r i hi))) = i := rfl
+      simp [him, this]
+    all_goals simp [im, re, Logic.numberParts, Logic.rationalValue]
+  rw [complex_eq, complex_eq, key, key]
+
 /-- The 20 Kestrel axioms about the symbol/package layer
     (`SYMBOL-NAME`, `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`,
     `PKG-WITNESS`, `PKG-IMPORTS`), which our model has no counterpart for:

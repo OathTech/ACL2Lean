@@ -12,6 +12,13 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-10 [USER] Complex rationals are modelled in the trusted core
+  (BUG-009) before the soundness work merges: carry the complex-rational
+  migration from the paused `mdd/ns1-bvchop` branch, and nothing else from
+  it, onto the v4.35 line.
+- 2026-12-10 [AGENT] While that question is open for the owner, the reader
+  keeps refusing `0/0`, which the ACL2 image built here reads as `0`
+  (BUG-032, pinned `known-bug`): refusing can never yield a wrong value.
 - 2026-12-10 [USER] The no-warnings rule covers this project's own code;
   warnings emitted by a dependency's files are outside it.
 - 2026-12-10 [USER] The Kestrel soundness development lives in the root

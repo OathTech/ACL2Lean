@@ -24,9 +24,12 @@ every per-axiom obligation; each line should read
 
 1. **`full_soundness_false`** — soundness for the FULL Kestrel logic is false
    for the model, for every interpretation of the primitives the model lacks.
+   The witness is `coerce-inverse-2` when the term `'LIST` denotes the
+   model's `LIST` symbol, and the definitional axiom of `LENGTH` when it
+   does not.
 2. **`soundness_fragment`**, **`soundness_fragment_exists`** — unconditional.
-   For the Kestrel logic with all 11 rules, all 33 formula axioms and 64 of
-   the 87 term axioms (`provedTermAxioms`: all but the 3 refuted and the 20
+   For the Kestrel logic with all 11 rules, all 33 formula axioms and 66 of
+   the 87 term axioms (`provedTermAxioms`: all but the 1 refuted and the 20
    symbol/package axioms), every formula provable from valid assumptions is
    valid in `ourStruct symWitness`.
    Its contrapositive is stated separately as **`holds_not_refutable`** /
@@ -34,8 +37,8 @@ every per-axiom obligation; each line should read
    its negation proved in the fragment. (The converse of soundness, "true in
    the model implies provable", is not proved and cannot hold for all
    formulas; for ground evaluation facts it is open.)
-3. **`soundness_core`** — conditional. For the logic minus only the 3 refuted
-   axioms (`coreTermAxioms`, 84 term axioms), the same holds in `ourStruct
+3. **`soundness_core`** — conditional. For the logic minus only the refuted
+   axiom (`coreTermAxioms`, 86 term axioms), the same holds in `ourStruct
    sym` for any `sym` satisfying three assumptions, one of which
    (`SymPkgAxioms sym`: the 20 symbol/package axioms hold) nobody has shown
    to be satisfiable.
@@ -65,13 +68,19 @@ Obligation count (11 rules + 33 formula axioms + 87 term axioms + `ordLt_wf`
 
 | status | count | what |
 | --- | --- | --- |
-| proved | 126 | 11 rules, 33 formula axioms, 64 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
-| refuted | 4 | `square-of-i`, `imagpart-complex`, `coerce-inverse-2`; agreement for `MEMBER-SYMBOL-NAME` |
+| proved | 128 | 11 rules, 33 formula axioms, 66 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
+| refuted | 2 | `coerce-inverse-2`; agreement for `MEMBER-SYMBOL-NAME` |
 | assumed | 20 | the symbol/package term axioms (`SymPkgAxioms`) |
 | open (`sorry`) | 0 | |
 
-Of the 64 proved term axioms, 5 are proved for a concrete interpretation of
-two missing primitives chosen in this work (`ComplexBadAtomInterp`, below).
+Of the 66 proved term axioms, 1 (`booleanp-bad-atom<=`) is proved for a
+concrete interpretation of a missing primitive chosen in this work
+(`ComplexBadAtomInterp`, below). The complex-number axioms are proved of the
+model's own numbers: `square-of-i` and `imagpart-complex`, refuted until
+docs/BUGS.md BUG-009 was fixed (2026-12-10), are `ax_SquareOfI` and
+`ax_ImagpartComplex`, and `complex-definition`, `realpart-imagpart-elim`,
+`realpart-complex` and `completion-of-complex` are about `Logic.complex`,
+the evaluator's `COMPLEX` builtin, where they used to be about a placeholder.
 
 ## Defined functions: `evalOpt` on ACL2's definitions
 
@@ -119,7 +128,7 @@ argument (`agree_schema`).
 
 | function | Kestrel axiom vs ACL2's body as captured | agreement |
 | --- | --- | --- |
-| `ACL2-COUNT` | same shape; both have the complex branch, which `Ext.acl2Count` omits (`complex-rationalp` is constantly `NIL` in the model) | proved |
+| `ACL2-COUNT` | same shape; both have the complex branch, and so does `Ext.acl2Count` (it spells the recursion on `realpart`/`imagpart` with `Ext.ratCount`, the rational branch, to stay structural; `acl2Count_rational` relates the two). The induction measure is `szc`, under which a complex number is larger than its parts | proved |
 | `BAD-ATOM` | axiom `(not (or …))`; body an `IF` nest ending `'NIL … 'T` | proved |
 | `CHARACTER-LISTP` | same test `(consp l)`; `and` expanded | proved |
 | `INTEGER-ABS` | same | proved |
@@ -154,7 +163,7 @@ outside `bridge_defs`.
 `callBuiltin` entry at that arity, or one of the 15 functions at its arity
 (`definedSig`). `bridge_defs`: for such `t` and any `HasKestrelDefs` world,
 `evalOpt` converges to the Tarski value. `fragment_provable_evalOpt_defs`: if
-the logic (minus the 23 excluded axioms) proves `t ≠ NIL`, then `evalOpt`
+the logic (minus the 21 excluded axioms) proves `t ≠ NIL`, then `evalOpt`
 converges on `t` to a non-`NIL` value in that world. `Evaluable t →
 EvaluableDefs t`, so builtin-only terms are covered in these worlds too; the
 empty-world theorems of item 4 are unchanged.
@@ -168,13 +177,14 @@ is a builtin or a special form (`defined_agree`).
 
 ## What is refuted (findings about the model)
 
-Each is false in `ourStruct sym` for every `sym` and proved so in
-`Soundness/Axioms.lean`:
+False in `ourStruct sym` for every `sym` satisfying `SymLayer`, and proved so
+in `Soundness/Axioms.lean`:
 
-- `not_ax_SquareOfI`, `not_ax_ImagpartComplex` — the value universe has no
-  complex numbers (docs/BUGS.md BUG-009).
 - `not_ax_CoerceInverse2` — strings are Unicode `String`s and `coerce`
-  truncates code points to bytes (docs/BUGS.md BUG-028). Needs `SymLayer sym`.
+  truncates code points to bytes (docs/BUGS.md BUG-028).
+
+(`not_ax_SquareOfI` and `not_ax_ImagpartComplex` are gone: both axioms are
+proved now that the value universe has complex rationals.)
 
 And, about the evaluator rather than `ourStruct` (`Soundness/Agree.lean`):
 
@@ -190,12 +200,12 @@ classes:
 
 - `SymLayer sym` (4 facts): the terms the Kestrel axioms use for the symbols
   `T`, `NIL`, `LIST`, `STRING` denote the model's values for them.
-- `ComplexBadAtomInterp sym` (2 equations): `(COMPLEX x y) = (fix x)` and
-  `(BAD-ATOM<= x y) = T`. An interpretation chosen here, not part of the
-  model. `COMPLEX` cannot be faithful without complex numbers; this choice
-  satisfies the 4 `COMPLEX` axioms that are not refuted. The three
-  `BAD-ATOM<=` order axioms hold for every `sym` because the universe has no
-  bad atoms.
+- `ComplexBadAtomInterp sym` (1 equation): `(BAD-ATOM<= x y) = T`. An
+  interpretation chosen here, not part of the model; only
+  `booleanp-bad-atom<=` uses it. The three `BAD-ATOM<=` order axioms hold for
+  every `sym` because the universe has no bad atoms. The class keeps its
+  name, but `COMPLEX` is no longer in it: `COMPLEX` is interpreted by the
+  evaluator's builtin.
 - `SymPkgAxioms sym` (20 fields): the Kestrel axioms about `SYMBOL-NAME`,
   `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`,
   `PKG-IMPORTS` are valid. **Assumed, and not known to be satisfiable**
@@ -232,7 +242,7 @@ the evaluator, in a world holding those definitions, agrees with that reading.
 
 It does not establish:
 
-- anything about the 3 refuted axioms (the model is NOT a model of the full
+- anything about the refuted axiom (the model is NOT a model of the full
   logic) or, unconditionally, about the 20 symbol/package axioms;
 - anything about `evalOpt` on `MEMBER-SYMBOL-NAME` beyond the divergence
   above, or on any world function other than the 15: user defuns, `let`,
@@ -256,7 +266,7 @@ It does not establish:
 
 `Semantics.lean` (Tarski semantics) → `Rules.lean` (`soundness_from`: the 11
 rules, any structure) → `Interp.lean` (`ourStruct`) → `Eval.lean`, `Prims.lean`,
-`Arith.lean` (numbers as `ℚ`), `Strings.lean` → `Axioms.lean` (one obligation
+`Arith.lean` (numbers as pairs over `ℚ`), `Strings.lean` → `Axioms.lean` (one obligation
 per Kestrel axiom) → `Symbols.lean`, `Ordinal.lean`, `Bridge.lean`;
 `Conv.lean` (oracle evaluation of first-order terms) → `Defs.lean` (ACL2's
 definitions, `kestrelWorld`) → `DefsProvenance.lean` (checks against the

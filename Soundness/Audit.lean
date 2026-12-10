@@ -79,8 +79,6 @@ open ACL2.Soundness
 #print axioms memberSymbolName_atom
 
 -- refuted axioms
-#print axioms not_ax_SquareOfI
-#print axioms not_ax_ImagpartComplex
 #print axioms not_ax_CoerceInverse2
 
 -- evidence on the symbol/package layer
@@ -92,7 +90,7 @@ open ACL2.Soundness
 #print axioms commonLisp_LIST_relabelled
 #print axioms symPkgAxioms_force
 
--- the 97 axiom obligations proved (33 formula axioms, 64 term axioms)
+-- the 99 axiom obligations proved (33 formula axioms, 66 term axioms)
 #print axioms ax_EqualityForEqual
 #print axioms ax_Reflexivity
 #print axioms ax_TIsNotNil
@@ -187,6 +185,8 @@ open ACL2.Soundness
 #print axioms ax_BadAtomLeqTotal
 #print axioms ax_BooleanpBadAtomLeq
 #print axioms ax_ComplexDefinition
+#print axioms ax_SquareOfI
+#print axioms ax_ImagpartComplex
 #print axioms ax_RealpartImagpartElim
 #print axioms ax_RealpartComplex
 #print axioms ax_CompletionOfComplex

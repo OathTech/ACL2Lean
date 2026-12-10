@@ -1,5 +1,5 @@
 import Soundness.Defs
-import Soundness.Prims
+import Soundness.Strings
 
 /-!
 # Agreement: `evalOpt` on ACL2's definitions computes the `Ext` functions
@@ -87,6 +87,13 @@ instance : HasKestrelDefs kestrelWorld where
 /-- A size on values under which `car` and `cdr` of a cons are smaller. -/
 def sz : SExpr → Nat
   | .cons a b => 1 + sz a + sz b
+  | _ => 0
+
+/-- `sz` for `ACL2-COUNT`, whose recursion also descends from a complex
+    number to its real and imaginary parts (rationals, of size `0`). -/
+def szc : SExpr → Nat
+  | .cons a b => 1 + szc a + szc b
+  | .atom (.number (.complex ..)) => 1
   | _ => 0
 
 /-- The oracle used to evaluate a definition body: `rec` first (the
@@ -221,6 +228,14 @@ theorem agree_schema {f : String} {formals : List String} {B : Tm}
 @[simp] theorem df_MAKE_CHARACTER_LIST (a : SExpr) :
     defFn sym "MAKE-CHARACTER-LIST" [a] = some (Ext.makeCharacterList a) := rfl
 @[simp] theorem df_BAD_ATOM (a : SExpr) : defFn sym "BAD-ATOM" [a] = some (Ext.badAtom a) := rfl
+
+@[simp] theorem szc_car_lt (x y : SExpr) : szc x < szc (.cons x y) := by
+  simp only [szc]; omega
+@[simp] theorem szc_cdr_lt (x y : SExpr) : szc y < szc (.cons x y) := by
+  simp only [szc]; omega
+@[simp] theorem szc_fromRat_lt (q r i : ℚ) (hi : i.num ≠ 0) :
+    szc (.atom (.number (Number.fromRat q))) < szc (.atom (.number (.complex r i hi))) := by
+  unfold Number.fromRat; split <;> simp [szc]
 
 @[simp] theorem sz_nil : sz .nil = 0 := rfl
 @[simp] theorem sz_atom (a : Atom) : sz (.atom a) = 0 := rfl
@@ -397,7 +412,7 @@ theorem agree_NO_DUPLICATESP_EQUAL :
 
 theorem agree_ACL2_COUNT :
     ∀ vs v, defFn sym "ACL2-COUNT" vs = some v → ApplyConv w "ACL2-COUNT" vs v := by
-  refine agree_schema w sym (hk := rfl) (fun vs => sz (vs.headD .nil)) ["INTEGER-ABS", "LENGTH"]
+  refine agree_schema w sym (hk := rfl) (fun vs => szc (vs.headD .nil)) ["INTEGER-ABS", "LENGTH"]
     (by
       intro g hg
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
@@ -410,8 +425,17 @@ theorem agree_ACL2_COUNT :
   | [a], h =>
     obtain rfl := Option.some.inj h
     refine ⟨rfl, ?_⟩
-    scases a <;>
-      simp [Body.acl2Count, evT, evTs, special, orc, bindArgs, Ext.acl2Count]
+    rcases a with _ | (_ | _ | _ | (n | ⟨n, d, hc⟩ | ⟨r, i, hi⟩) | _) | _
+    case atom.number.complex =>
+      have hr := acl2Count_realpart_complex r i hi
+      have hi' := acl2Count_imagpart_complex r i hi
+      simp only [Logic.realpart, Logic.imagpart] at hr hi'
+      have hL : Ext.acl2Count (.atom (.number (.complex r i hi))) =
+          Logic.plus (intVal 1)
+            (Logic.plus (Ext.ratCount (.atom (.number (Number.fromRat r))))
+              (Ext.ratCount (.atom (.number (Number.fromRat i))))) := rfl
+      simp [Body.acl2Count, evT, evTs, special, orc, bindArgs, hL, hr, hi']
+    all_goals simp [Body.acl2Count, evT, evTs, special, orc, bindArgs, Ext.acl2Count, Ext.ratCount]
 
 /-! For the two ordinal functions `Logic.toBool` is kept folded and driven by
 these lemmas (unfolding it, as the proofs above do, leaves conditions that

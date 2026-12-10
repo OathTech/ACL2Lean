@@ -21,11 +21,10 @@ value universe `SExpr`:
    in `Soundness/Agree.lean`: for 15 of the 16, `evalOpt` running ACL2's
    definition converges to the `Ext` value on every argument; for
    `MEMBER-SYMBOL-NAME` it does not converge (no `SYMBOL-NAME` primitive);
-4. otherwise — the 7 primitives the Kestrel logic axiomatises and our model
-   has no counterpart for at all (`COMPLEX`, `SYMBOL-NAME`,
-   `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`,
-   `PKG-IMPORTS`, `BAD-ATOM<=`) and every other symbol — by the parameter
-   `sym`.
+4. otherwise — the 6 primitives the Kestrel logic axiomatises and our model
+   has no counterpart for at all (`SYMBOL-NAME`, `SYMBOL-PACKAGE-NAME`,
+   `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`, `PKG-IMPORTS`,
+   `BAD-ATOM<=`) and every other symbol — by the parameter `sym`.
 
 Dispatch is by symbol NAME only, the package is ignored: that is what our
 evaluator does (docs/BUGS.md BUG-017) and the interpretation mirrors it.
@@ -42,13 +41,6 @@ abbrev SymPrims := KSymbol → List SExpr → SExpr
     0–255). -/
 def kname (s : KSymbol) : String :=
   String.ofList (s.name.map (fun b => Char.ofNat b.toNat))
-
-/-- The reciprocal primitive (`UNARY-` followed by a slash) as `callBuiltin` computes it (the evaluator has it inline). -/
-def unarySlash (a : SExpr) : SExpr :=
-  let (n, d) := Logic.toRat a
-  if n == 0 then .atom (.number (.int 0))
-  else if n > 0 then Logic.mkNumber (Int.ofNat d) n.natAbs
-  else Logic.mkNumber (-(Int.ofNat d)) n.natAbs
 
 /-- The symbol `LIST` as our model spells it (`coerce` tests for exactly
     this value). -/
@@ -124,14 +116,23 @@ def integerAbs (x : SExpr) : SExpr :=
   Logic.if_ (Logic.integerp x) (Logic.if_ (Logic.lt x (intVal 0)) (Logic.neg x) x)
     (intVal 0)
 
+/-- `ACL2-COUNT` on a rational: the rational branch of its definition. -/
+def ratCount (x : SExpr) : SExpr :=
+  Logic.if_ (Logic.integerp x) (integerAbs x)
+    (Logic.plus (integerAbs (Logic.numerator x)) (Logic.denominator x))
+
+/-- The complex branch recurs on `(realpart x)` and `(imagpart x)`, which are
+    rationals; the recursion is spelled with `ratCount` so that it is
+    structural (`acl2Count_rational`, `Soundness/Strings.lean`, relates the
+    two). -/
 def acl2Count : SExpr → SExpr
   | .cons a b => Logic.plus (intVal 1) (Logic.plus (acl2Count a) (acl2Count b))
   | x =>
-    Logic.if_ (Logic.rationalp x)
-      (Logic.if_ (Logic.integerp x) (integerAbs x)
-        (Logic.plus (integerAbs (Logic.numerator x)) (Logic.denominator x)))
-      -- no complex branch: `complex-rationalp` is constantly NIL in the model
-      (Logic.if_ (Logic.stringp x) (length x) (intVal 0))
+    Logic.if_ (Logic.rationalp x) (ratCount x)
+      (Logic.if_ (Logic.complexRationalp x)
+        (Logic.plus (intVal 1)
+          (Logic.plus (ratCount (Logic.realpart x)) (ratCount (Logic.imagpart x))))
+        (Logic.if_ (Logic.stringp x) (length x) (intVal 0)))
 
 def symbolListp : SExpr → SExpr
   | .cons a b => Logic.if_ (Logic.symbolp a) (symbolListp b) .nil
@@ -304,7 +305,7 @@ def ourStruct (sym : SymPrims) : KStruct SExpr := ⟨ourConst, ourFn sym⟩
     (ourStruct sym).fn (acl2Sym "UNARY--") [a] = Logic.neg a := rfl
 
 @[ksimp] theorem fn_UNARYSlash (sym : SymPrims) (a : SExpr) :
-    (ourStruct sym).fn (acl2Sym "UNARY-/") [a] = unarySlash a := rfl
+    (ourStruct sym).fn (acl2Sym "UNARY-/") [a] = Logic.reciprocal a := rfl
 
 @[ksimp] theorem fn_ACL2_COUNT (sym : SymPrims) (a : SExpr) :
     (ourStruct sym).fn (acl2Sym "ACL2-COUNT") [a] = Ext.acl2Count a := rfl
@@ -355,7 +356,7 @@ def ourStruct (sym : SymPrims) : KStruct SExpr := ⟨ourConst, ourFn sym⟩
     (ourStruct sym).fn (acl2Sym "SYMBOL-LISTP") [a] = Ext.symbolListp a := rfl
 
 @[ksimp] theorem fn_COMPLEX (sym : SymPrims) (a b : SExpr) :
-    (ourStruct sym).fn (lispSym "COMPLEX") [a, b] = sym (lispSym "COMPLEX") [a, b] := rfl
+    (ourStruct sym).fn (lispSym "COMPLEX") [a, b] = Logic.complex a b := rfl
 
 @[ksimp] theorem fn_INTERN_IN_PACKAGE_OF_SYMBOL (sym : SymPrims) (a b : SExpr) :
     (ourStruct sym).fn (acl2Sym "INTERN-IN-PACKAGE-OF-SYMBOL") [a, b] = sym (acl2Sym "INTERN-IN-PACKAGE-OF-SYMBOL") [a, b] := rfl

@@ -131,11 +131,33 @@ differentially
 tested.
 
 ## BUG-009 — no complex-rational class (numbers/lexorder)
-Status: open
-Pinned-by: none (complex numbers not modeled; `unsupported` in the differential
-— Tests/differential/corpus/complex-and-packages.lisp)
+Status: fixed
+Pinned-by: differential (Tests/differential/corpus/complex-arith.lisp,
+complex-reader.lisp, complex-and-packages.lisp)
 `alphorder` places complex/complex-rationals between rationals and characters.
-We do not model complex numbers at all.
+The model omitted complex numbers entirely.
+
+**Fixed 2026-12-10 (branch `mdd/model-complex`).** The fix was written on
+the paused NS1 branch (`mdd/ns1-bvchop`, commit `276f4b8`, 2026-09-06, its
+"C1" stage) and carried onto the v4.35 line without the rest of that
+branch. `Number` has a third constructor `complex (real imag : Rat)` with
+`imag ≠ 0` in the type, so a complex with zero imaginary part IS the
+rational (`Number.fromParts`). `Logic.plus/minus/times/div/neg/reciprocal/
+expt/lt/le/ge/gt`, `rationalp`, `complexRationalp`, `realpart`, `imagpart`
+and the new builtin `complex` compute on components; `numberLe`
+(`Lexorder.lean`) orders every rational before every complex, then by real
+and imaginary part; the reader accepts `#C(r i)` with rational components;
+the printer writes `#C(r i)`. In the replay layer the three domain
+restrictions recorded below are gone: `COMPLEX-RATIONALP` branches are
+walked, the admission measure is ACL2's exact `acl2-count`
+(`ValueCount.lean`), and type-set bit 6 is inhabited (`tsAcl2MaskOk`
+deleted). `Tests/ComplexReplay.lean` replays the three theorems of the
+`cov-complex` / `cov-complex-defun` pattern books and pins their statements.
+In `Soundness/` the Kestrel axioms `square-of-i` and `imagpart-complex`,
+previously refuted, are proved, and the four other `COMPLEX` axioms are
+proved of `Logic.complex` (see `Soundness/README.md`). `#2C(…)` dispatch
+arguments remain a refused reader syntax, classified `unsupported`. Gate and
+differential results are in the commit that closes this entry.
 
 **New-book reproduction (2026-09-05):** a fresh capture of
 `acl2/books/kestrel/bv/bvchop.lisp` at fork `e8d78e513d6867d04002f0df644da1723cc96e89`
@@ -145,6 +167,9 @@ succeeds, but `acl2lean-replay --dump` rejects it with
 integer-oriented book reaches the limitation through its dependencies.
 Commands and scope are recorded in the
 [post-sorting assessment](notes/2026-09-05_next-north-star-assessment.md).
+
+**Pre-fix dependency record:** the dated notes below describe the former
+implementation and the sites the fix had to change.
 
 Dependency note (2026-07-20, STRINGP-lift audit): `Logic.rationalp` coincides
 with `Logic.acl2Numberp` ON THE MODEL (both true exactly on `.atom (.number _)`)
@@ -716,3 +741,79 @@ one defined function whose agreement with `evalOpt` is not established
 (`soundness/README.md`). Adding the primitives is a trusted-core change and
 depends on the symbol/package model (BUG-013, BUG-014, BUG-017), since
 their values must respect package imports.
+
+## BUG-030 — reader accepts a rational literal with denominator zero
+Status: fixed
+Pinned-by: differential (Tests/differential/corpus/complex-reader.lisp)
+
+The pre-NS1 `Parser.lean` rational-token branch passed any parsed natural denominator
+to `Logic.mkNumber`. That smart constructor's zero-denominator completion
+returns integer zero, so `(quote 1/0)` evaluates to `0` in ACL2Lean.
+The pinned ACL2 reader rejects the token with `READER-ERROR`, caused by
+`DIVISION-BY-ZERO`. Reader acceptance must not inherit arithmetic completion.
+
+Reproduced 2026-09-05 at ACL2Lean `b452b70` and fork
+`e8d78e513d6867d04002f0df644da1723cc96e89`: the built Lean CLI's
+`eval "(quote 1/0)"` prints `0`; the freshly built ACL2 image reading
+`(value-triple '1/0)` emits the reader error. Transcripts are in the NS1
+worktree's `.tmp/ns1/zero-denominator-{lean,acl2}.out`.
+The new complex reader would inherit this divergence if it accepted
+components through the current rational parser. Reject zero denominators
+at the reader boundary and cover ordinary and complex-component literals
+with isolated differential tests. See the
+[NS1 numeric design](notes/2026-09-05_ns1-numeric-design.md).
+
+**Fixed** on the NS1 branch 2026-09-06 and carried to the v4.35 line
+2026-12-10 with BUG-009 (numbered BUG-028 on that branch): the reader
+rejects zero denominators before numeric construction. One case, `0/0`,
+turned out to be accepted by the image built here: BUG-032.
+
+## BUG-031 — rational term-order weight drops the recursive call limit
+Status: fixed
+Pinned-by: none (internal term-weight API; source/ACL2 boundary probes and
+Tests/TermOrderTest.lean guards pin the repaired rational and complex paths)
+
+The pre-NS1 `TermOrder.fnCountEvgAtom` expanded a rational's numerator and denominator
+with direct `fnCountEvgInt` calls, omitting the recursive call-count checks
+of ACL2's `fn-count-evg-rec` (`linear-a.lisp:1492` onward). Near the limit,
+this computes a small weight where ACL2 saturates at 200000 and can change
+term-order tie-breaking.
+
+Reproduced 2026-09-05 on the unchanged model: `fnCountEvgRec` of `1/2`,
+accumulator 0 and calls 997, 998, 999 gives `[6, 6, 6]`; the same three
+calls to the freshly built ACL2 image give `(6 200000 200000)`.
+Complex constants recurse through the same component path: ACL2 gives
+`(9 200000 200000)` for `#C(1/2 1)` at calls 995, 996, 997.
+Inputs and outputs are in `.tmp/ns1/term-weight-{lean,acl2}.*` in the NS1
+worktree. Preserve both accumulator saturation and call-count saturation
+when adding complex weights, and repair the existing rational path with
+source-based boundary checks. See the
+[NS1 numeric design](notes/2026-09-05_ns1-numeric-design.md).
+
+**Fixed** on the NS1 branch 2026-09-06 and carried to the v4.35 line
+2026-12-10 with BUG-009 (numbered BUG-029 on that branch): every
+rational/complex component visit checks both source limits, preserving the
+component order and call increments. The focused guards
+(`Tests/TermOrderTest.lean`) include a public 499-cons input.
+
+## BUG-032 — reader refuses `0/0`, which the reference image reads as `0`
+Status: open
+Pinned-by: differential
+`known-bug bug:BUG-032 lean <refused>` in complex-reader.lisp.
+
+Found 2026-12-10 while carrying the BUG-030 reader fix onto the v4.35 line.
+The fix rejects every rational token with denominator zero. The ACL2 image
+built here (fork commit pinned by the submodule, host SBCL 2.6.0.debian)
+rejects `1/0`, `5/0`, `#C(1/0 2)` and `#C(1 2/0)` with `READER-ERROR …
+failed to build ratio`, but reads `0/0` (and `-0/0`) as the integer `0`:
+`(equal '0/0 0)` prints `T`. The NS1 branch recorded `'0/0` as refused by
+the image it was built against (2026-09-05), so the behaviour follows the
+host Lisp's reader, not ACL2 source.
+
+The Lean reader stays fail-closed (it refuses; it never produces a value
+ACL2 does not). Before BUG-030's fix it read `0/0` as `0`, agreeing with
+this image, but also read `1/0` as `0`, which no image does. Open question
+for the owner: whether the reference is "the image as built on this host"
+(then accept a zero numerator over a zero denominator as `0`) or the
+stricter reading (then this entry is a host quirk to keep pinned).
+Reproduce: `printf "'0/0\n" | ACL2_CUSTOMIZATION=NONE acl2/saved_acl2 --no-sysinit`.
