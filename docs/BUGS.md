@@ -696,3 +696,23 @@ Fix options: restrict `Atom.string` to byte strings at the type level (the
 BUG-012 Option A route) with the reader decoding source bytes, or make the
 reader refuse non-Latin-1 string characters (fail-closed) and carry the
 invariant.
+
+## BUG-029 — `SYMBOL-NAME` (and the other symbol/package primitives) are not builtins
+Status: open
+Pinned-by: none (found by proof, 2026-12-10: `memberSymbolName_diverges` in
+`soundness/Soundness/Agree.lean`; not yet pinned in the differential corpus)
+`SYMBOL-NAME` is an ACL2 primitive: it has no defun, so it can only be
+evaluated by a builtin. `callBuiltin` (`ACL2Lean/EvalOpt.lean`) has no entry
+for it, nor for `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`,
+`PKG-WITNESS` or `PKG-IMPORTS`. The evaluator therefore returns `none` at
+every fuel on any call that reaches one. Proved for a real ACL2 definition:
+in a world holding ACL2's ground-zero body of `MEMBER-SYMBOL-NAME`,
+evaluation on a cons argument never converges
+(`memberSymbolName_diverges`), while it agrees with ACL2's value on a
+non-cons (`memberSymbolName_atom`). The failure is closed (no wrong value
+is produced), so this is a coverage divergence, not a wrong-answer one.
+Consequence for the Kestrel soundness result: `MEMBER-SYMBOL-NAME` is the
+one defined function whose agreement with `evalOpt` is not established
+(`soundness/README.md`). Adding the primitives is a trusted-core change and
+depends on the symbol/package model (BUG-013, BUG-014, BUG-017), since
+their values must respect package imports.
