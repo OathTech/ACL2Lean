@@ -89,28 +89,21 @@ theorem sem_symbolpPkgWitness (h : TermValid (ourStruct sym) axiomSymbolpPkgWitn
   have a := h (fun _ => x)
   simpa only [axiomSymbolpPkgWitness, ksimp] using a
 
-theorem str_commonLisp :
-    String.ofList (("COMMON-LISP".toList.map Char.toUInt8).map fun c => Char.ofNat c.toNat) =
-      "COMMON-LISP" := by decide
-
 theorem sem_lispPackage (h : TermValid (ourStruct sym) axiomLispPackage) :
-    pkgImports sym (strVal "COMMON-LISP") = SExpr.nil := by
+    pkgImports sym (strLit "COMMON-LISP") = SExpr.nil := by
   have a := h (fun _ => SExpr.nil)
-  simp only [axiomLispPackage, ksimp, Term.stringAscii, evalTerm_string, str_commonLisp] at a
+  simp only [axiomLispPackage, ksimp, Term.stringAscii, evalTerm_string] at a
   simp only [ne_eq, equal_eq_nil, not_not] at a
   exact a
 
 theorem sem_pkgWitnessCommonLisp
     (h : TermValid (ourStruct sym) axiomSymbolPackageNamePkgWitnessName) :
-    symPkg sym (pkgWitness sym (strVal "COMMON-LISP")) = strVal "COMMON-LISP" := by
-  have a := h (fun _ => strVal "COMMON-LISP")
+    symPkg sym (pkgWitness sym (strLit "COMMON-LISP")) = strLit "COMMON-LISP" := by
+  have a := h (fun _ => strLit "COMMON-LISP")
   simp only [axiomSymbolPackageNamePkgWitnessName, ksimp, Term.stringAscii, evalTerm_string] at a
-  have e : String.ofList ((("".toList.map Char.toUInt8)).map fun c => Char.ofNat c.toNat) = "" := by
-    decide
-  have hne : strVal "COMMON-LISP" ≠ strVal "" := by decide
-  simp only [e, ne_eq, equal_eq_nil, not_not] at a
+  simp only [ne_eq, equal_eq_nil, not_not] at a
   refine a.trans ?_
-  simp [hne]
+  simp
 
 /-! ## Consequences -/
 
@@ -162,32 +155,34 @@ theorem list_symbol_forced [SymLayer sym]
     (h3 : TermValid (ourStruct sym) axiomLispPackage)
     (h4 : TermValid (ourStruct sym) axiomSymbolPackageNameInternInPackageOfSymbol)
     (h6 : TermValid (ourStruct sym) axiomSymbolNameInternInPackageOfSymbol) :
-    symName sym symListVal = strVal "LIST" ∧ symPkg sym symListVal = strVal "COMMON-LISP" := by
+    symName sym symListVal = strLit "LIST" ∧ symPkg sym symListVal = strLit "COMMON-LISP" := by
   have l := SymLayer.list (sym := sym) (fun _ => SExpr.nil)
   simp only [symList, Term.symbol, ksimp, evalTerm_string] at l
-  have e1 : String.ofList ((lispSym "LIST").name.map fun c => Char.ofNat c.toNat) = "LIST" := by
-    decide
-  have e2 : String.ofList ((lispSym "LIST").pack.map fun c => Char.ofNat c.toNat) =
-      "COMMON-LISP" := by decide
+  have e1 : (lispSym "LIST").name = "LIST".toList.map Char.toUInt8 := rfl
+  have e2 : (lispSym "LIST").pack = "COMMON-LISP".toList.map Char.toUInt8 := rfl
   rw [e1, e2] at l
-  have hw := sem_symbolpPkgWitness sym h2 (strVal "COMMON-LISP")
+  have hw := sem_symbolpPkgWitness sym h2 (strLit "COMMON-LISP")
   have hpw := sem_pkgWitnessCommonLisp sym h1
-  have hs : Logic.stringp (strVal "LIST") ≠ SExpr.nil := by simp
+  have hs : Logic.stringp (strLit "LIST") ≠ SExpr.nil := by simp
   constructor
-  · have := sem_symbolNameIntern sym h6 (strVal "LIST") _ hs hw
-    rwa [show internIn sym (strVal "LIST") (pkgWitness sym (strVal "COMMON-LISP")) = symListVal
+  · have := sem_symbolNameIntern sym h6 (strLit "LIST") _ hs hw
+    rwa [show internIn sym (strLit "LIST") (pkgWitness sym (strLit "COMMON-LISP")) = symListVal
       from l] at this
-  · have := sem_symbolPackageNameIntern sym h4 (strVal "LIST") _ hs hw
+  · have := sem_symbolPackageNameIntern sym h4 (strLit "LIST") _ hs hw
       (by rw [hpw, sem_lispPackage sym h3]; rfl)
-    rw [show internIn sym (strVal "LIST") (pkgWitness sym (strVal "COMMON-LISP")) = symListVal
+    rw [show internIn sym (strLit "LIST") (pkgWitness sym (strLit "COMMON-LISP")) = symListVal
       from l, hpw] at this
     exact this
 
 /-- The literal reading of a symbol value: its `name` field is its
-    `SYMBOL-NAME` and its `package` field is its `SYMBOL-PACKAGE-NAME`. -/
+    `SYMBOL-NAME` and its `package` field is its `SYMBOL-PACKAGE-NAME`. The
+    fields are Lean `String`s and ACL2 strings are character-code lists
+    (BUG-028); they are read by `strLit`, the Kestrel library's spelling of
+    an ASCII literal, exact on the ASCII names the reader produces
+    (BUG-033). -/
 def LiteralSymbols : Prop :=
-  ∀ s : Symbol, symName sym (.atom (.symbol s)) = strVal s.name ∧
-    symPkg sym (.atom (.symbol s)) = strVal s.package
+  ∀ s : Symbol, symName sym (.atom (.symbol s)) = strLit s.name ∧
+    symPkg sym (.atom (.symbol s)) = strLit s.package
 
 /-- No interpretation satisfying these five axioms reads symbol values
     literally: the model's `LIST` has package field `"ACL2"` but must have
@@ -215,9 +210,9 @@ theorem commonLisp_LIST_relabelled [SymLayer sym]
     (h4 : TermValid (ourStruct sym) axiomSymbolPackageNameInternInPackageOfSymbol)
     (h5 : TermValid (ourStruct sym) axiomInternInPackageOfSymbolSymbolName)
     (h6 : TermValid (ourStruct sym) axiomSymbolNameInternInPackageOfSymbol) :
-    ¬ (symName sym (.atom (.symbol { package := "COMMON-LISP", name := "LIST" })) = strVal "LIST" ∧
+    ¬ (symName sym (.atom (.symbol { package := "COMMON-LISP", name := "LIST" })) = strLit "LIST" ∧
         symPkg sym (.atom (.symbol { package := "COMMON-LISP", name := "LIST" })) =
-          strVal "COMMON-LISP") := by
+          strLit "COMMON-LISP") := by
   rintro ⟨hn, hp⟩
   obtain ⟨fn, fp⟩ := list_symbol_forced sym h1 h2 h3 h4 h6
   have := symbol_unique sym h5 (x := symListVal)
@@ -232,9 +227,9 @@ theorem symPkgAxioms_force [SymLayer sym] [SymPkgAxioms sym] :
         symName sym x = symName sym x' → symPkg sym x = symPkg sym x' → x = x') ∧
       ¬ LiteralSymbols sym ∧
       ¬ (symName sym (.atom (.symbol { package := "COMMON-LISP", name := "LIST" })) =
-            strVal "LIST" ∧
+            strLit "LIST" ∧
           symPkg sym (.atom (.symbol { package := "COMMON-LISP", name := "LIST" })) =
-            strVal "COMMON-LISP") :=
+            strLit "COMMON-LISP") :=
   ⟨fun _ _ hx hx' hn hp =>
       symbol_unique sym SymPkgAxioms.ax_InternInPackageOfSymbolSymbolName hx hx' hn hp,
     literal_reading_refuted sym SymPkgAxioms.ax_SymbolPackageNamePkgWitnessName

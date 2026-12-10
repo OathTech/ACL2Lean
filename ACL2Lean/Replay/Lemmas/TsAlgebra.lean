@@ -72,7 +72,7 @@ def tsIndex (v : SExpr) : Nat :=
 @[simp] theorem tsIndex_complex (r i : Rat) (hi : i.num ≠ 0) :
     tsIndex (.atom (.number (.complex r i hi))) = 6 := rfl
 
-@[simp] theorem tsIndex_string (s : String) :
+@[simp] theorem tsIndex_string (s : List UInt8) :
     tsIndex (.atom (.string s)) = 12 := rfl
 
 @[simp] theorem tsIndex_char (c : UInt8) :

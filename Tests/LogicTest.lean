@@ -4,7 +4,7 @@ open ACL2
 
 private abbrev I (n : Int) : SExpr := .atom (.number (.int n))
 private abbrev R (n : Int) (d : Nat) : SExpr := Logic.mkNumber n d
-private abbrev S (s : String) : SExpr := .atom (.string s)
+private abbrev S (s : String) : SExpr := .atom (.string (textToBytes s))
 private abbrev Sym (n : String) : SExpr := .atom (.symbol { name := n })
 
 -- === Rational arithmetic ===
@@ -238,3 +238,11 @@ private abbrev Sym (n : String) : SExpr := .atom (.symbol { name := n })
 
 -- append on improper list
 #guard Logic.append (SExpr.cons (I 1) (I 2)) (I 3) = SExpr.cons (I 1) (I 3)
+
+-- === coerce on byte strings (BUG-028): the round trip is the identity ===
+#guard Logic.coerce (S "€") (.atom (.symbol { name := "LIST" })) =
+  SExpr.ofList [.atom (.char 226), .atom (.char 130), .atom (.char 172)]
+#guard Logic.coerce (Logic.coerce (S "€") (.atom (.symbol { name := "LIST" })))
+  (.atom (.symbol { name := "STRING" })) = S "€"
+#guard Logic.coerce (SExpr.ofList [.atom (.char 233), .atom (.char 0), .nil])
+  (.atom (.symbol { name := "STRING" })) = .atom (.string [233, 0, 0])

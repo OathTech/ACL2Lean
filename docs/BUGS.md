@@ -694,33 +694,60 @@ type is modeled, so it stays fail-closed (`<refused>`), pinned
 first (a modeling decision, deferred). Distinct from BUG-004 (bare `.`-token
 floats, no `#`) and BUG-005 (radix `#x/#b/#o/#Nr`, the standard CL reader).
 
-## BUG-028 — strings are Unicode `String`s: non-byte characters, and `coerce` truncates them
-Status: open
-Pinned-by: none (found by proof, 2026-12-10: `not_ax_CoerceInverse2` in
-`soundness/Soundness/Axioms.lean`; not yet pinned in the differential corpus —
-how the harness and real ACL2 treat non-ASCII source bytes has not been run)
+## BUG-028 — strings were Unicode `String`s: non-byte characters, and `coerce` truncated them
+Status: fixed
+Pinned-by: none (fixed 2026-12-10 — the junk values are now UNREPRESENTABLE;
+the reachable part is pinned as `match` entries in
+`Tests/differential/corpus/byte-strings.lisp`, and the reader's refusals in
+`byte-tokens.lisp`)
 An ACL2 string is a sequence of ACL2 characters, i.e. of codes 0–255
 (`coerce-inverse-2`: `(implies (stringp x) (equal (coerce (coerce x 'list)
-'string) x))`). Our `Atom.string` carries a Lean `String` (Unicode scalar
-values), so the value universe contains strings that are not ACL2 objects at
+'string) x))`). Our `Atom.string` carried a Lean `String` (Unicode scalar
+values), so the value universe contained strings that are not ACL2 objects at
 all — any string with a code point ≥ 256 — while `Atom.char` is a byte.
-`Logic.coerce x 'list` maps each code point through `UInt8.ofNat c.toNat`
-(truncation mod 256), so on such a string the `'list`/`'string` round trip is
-not the identity and `coerce-inverse-2` is FALSE in the model: proved in Lean
-as `not_ax_CoerceInverse2` (counterexample: the one-character string with
-code point 256), which is why that axiom is excluded from the Kestrel
-soundness target (`soundness/README.md`). It is reachable from source text,
-not only from hand-built values: the reader keeps a non-ASCII character in a
-string literal as ONE code point (observed 2026-12-10: parsing `"€"` gives a
-string whose `(coerce … 'list)` is the single character with code 172 and
-whose round trip differs from the original), where ACL2's byte-oriented
-reader is expected to see the UTF-8 bytes as three characters (inferred from
-the ACL2 character model; real ACL2 was not run on this input). Same
-pattern as BUG-012 (junk outside ACL2's value space), in the string space.
-Fix options: restrict `Atom.string` to byte strings at the type level (the
-BUG-012 Option A route) with the reader decoding source bytes, or make the
-reader refuse non-Latin-1 string characters (fail-closed) and carry the
-invariant.
+`Logic.coerce x 'list` mapped each code point through `UInt8.ofNat c.toNat`
+(truncation mod 256), so on such a string the `'list`/`'string` round trip
+was not the identity and `coerce-inverse-2` was FALSE in the model (proved,
+then, as `not_ax_CoerceInverse2`). It was reachable from source text: the
+reader kept a non-ASCII character in a string literal as ONE code point
+(`"€"` read as a one-character string whose `(coerce … 'list)` was the single
+character with code 172). Same pattern as BUG-012 (junk outside ACL2's value
+space), in the string space.
+FIXED 2026-12-10 (the BUG-012 route — mirror ACL2's value space at the type
+level): `Atom.string` carries `List UInt8`, the string's character codes.
+Every value is an ACL2 string and every ACL2 string is one value; there is
+no invariant to carry, and `coerce` is a `map` in one direction and
+`make-character-list` in the other. `coerce-inverse-2` is PROVED
+(`ax_CoerceInverse2`, `Soundness/Axioms.lean`). Bytes rather than a
+well-formedness proof on a Lean `String`: it is the Kestrel library's own
+representation (`Term.string (codes : List UInt8)`), it needs no proof term
+on reflected literals, and kernel equality on byte lists was measured 3–40×
+cheaper than on `String` literals under Lean v4.35 (4 characters: 0.4 ms vs
+1.2 ms; 43: 1.8 ms vs 22 ms; 215: 5.9 ms vs 210 ms).
+What real ACL2 does with non-ASCII source text was established by running
+`acl2/saved_acl2` (SBCL host) on UTF-8 input, 2026-12-10 — it reads and
+prints ONE CHARACTER PER BYTE:
+`(coerce "€" 'list)` is three characters with codes 226 130 172 and
+`(length "€")` = 3; `"€"` prints as the same three bytes; the round trip
+`(equal (coerce (coerce "€" 'list) 'string) "€")` = T; `(code-char 233)`
+prints as `#\` and the single byte E9; a string prints raw between double
+quotes with a backslash before `"` and `\` only; `(lexorder "é" "z")` = NIL
+and `(lexorder "é" "€")` = T (order by code); `#\é` is a reader error
+(two bytes are not a character name) that halts the session.
+The model now matches all of that: the reader works on source BYTES
+(`Parse.byteStream`; books and `acl2lean eval`'s stdin are read as bytes,
+so input that is not UTF-8 reads as ACL2 reads it — observed: a lone byte
+E9 in a string literal is one character, and `#\` plus that byte has code
+233 — and Lean text goes through `Parse.sourceStream`, its UTF-8 bytes), a
+code above 255 in a string or `#\` literal handed to the reader directly is
+refused (it was truncated), the printer renders strings ACL2's way
+(`reprString`; it was Lean's `repr`, which escapes control characters), and
+`acl2lean eval` writes one byte per character. Proof logs are still read as
+text (`IO.FS.readFile`): a log that is not valid UTF-8 is refused there, a
+valid one is parsed by bytes. The non-UTF-8 cases are unit-tested
+(`Tests/ParserTest.lean`), not in the differential corpus, whose manager
+is text-based. Symbol, keyword and package NAMES are still Lean
+`String`s: see BUG-033.
 
 ## BUG-029 — `SYMBOL-NAME` (and the other symbol/package primitives) are not builtins
 Status: open
@@ -817,3 +844,37 @@ for the owner: whether the reference is "the image as built on this host"
 (then accept a zero numerator over a zero denominator as `0`) or the
 stricter reading (then this entry is a host quirk to keep pinned).
 Reproduce: `printf "'0/0\n" | ACL2_CUSTOMIZATION=NONE acl2/saved_acl2 --no-sysinit`.
+
+## BUG-033 — non-ASCII bytes in symbol/keyword tokens are refused; symbol names are still Lean `String`s
+Status: open
+Pinned-by: differential
+ACL2 accepts non-ASCII bytes in a symbol or keyword token, one character
+per byte, and its host Lisp (SBCL) upcases the Latin-1 letters of an
+UNESCAPED token. Observed in `acl2/saved_acl2`, 2026-12-10, on UTF-8 input:
+`(coerce (symbol-name 'é) 'list)` has codes 195 169 (both bytes already
+upper-case or caseless); `(coerce (symbol-name '€) 'list)` has codes
+194 130 172 (the lead byte 226, `â`, upcased to 194) while
+`(coerce (symbol-name '|€|) 'list)` has 226 130 172, and
+`(equal '€ '|€|)` = NIL. Our reader REFUSES any byte above 127 in a
+symbol, keyword or package token, bar-escaped or not (`asciiToken`,
+`ACL2Lean/Parser.lean`): it does not model the host's Latin-1 case folding
+(which leaves Latin-1 for some characters), so it fails closed —
+over-strict where ACL2 accepts, never a wrong value. Pinned
+`known-bug bug:BUG-033 lean <refused>` in `byte-tokens.lisp`. No file in the
+current corpus has such a token.
+What stays unmodelled behind the refusal: `Symbol.name`, `Symbol.package`
+and `Keyword` are Lean `String`s, not ACL2 strings (BUG-028 changed string
+VALUES only). The value universe therefore still contains symbols and
+keywords whose names hold code points above 255 — not ACL2 objects, and
+not producible by the reader, but quantified over by every ∀-environment
+statement. No modelled primitive turns a name into a string value
+(`SYMBOL-NAME` and the other symbol/package primitives are not builtins,
+BUG-029), so names are observed only through `equal` and through
+`lexorder`'s `symbol<` (code-point order, which is ACL2's byte order on the
+names the reader can produce); no replayed statement about strings is
+affected. It becomes load-bearing when BUG-029 is fixed: a faithful
+`SYMBOL-NAME` must return an ACL2 string for every symbol value and
+`INTERN-IN-PACKAGE-OF-SYMBOL` must invert it on EVERY string
+(`symbol-name-intern-in-package-of-symbol`), which needs names to be
+exactly the ACL2 strings — the byte representation, or a carried invariant.
+That is a change to symbol identity (BUG-013/017); fold it into that work.

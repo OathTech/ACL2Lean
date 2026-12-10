@@ -36,14 +36,15 @@ charter or the archive carry the record.
 ## In flight
 
 - [ ] **Kestrel soundness (`Soundness/`, 2026-12-10).** Partial result, zero
-      `sorry`: sound for the Kestrel logic minus 1 refuted axiom
-      (`coerce-inverse-2`) and the 20 symbol/package axioms; conditional on
-      those 20 otherwise; evaluator bridge over worlds holding ACL2's own
-      definitions for 15 of 16 defined functions. Complex numbers are modeled
-      (BUG-009 fixed on `mdd/model-complex`, 2026-12-10). Open: the
-      symbol/package model (BUG-013/014/017, BUG-029); strings (BUG-028);
-      the reader's `0/0` (BUG-032, needs an owner ruling); whether the junk
-      interpretation of `BAD-ATOM<=` should count as an exclusion;
+      `sorry`: no Kestrel term axiom is refuted any more (complex numbers,
+      BUG-009, and string values, BUG-028, are both modelled); sound for the
+      Kestrel logic minus the 20 symbol/package axioms, and for the full
+      logic conditional on those 20; evaluator bridge over worlds holding
+      ACL2's own definitions for 15 of 16 defined functions. Open: the
+      symbol/package model (BUG-013/014/017, BUG-029); symbol names as ACL2
+      strings (BUG-033); the reader's `0/0` (BUG-032, needs an owner
+      ruling); whether the junk interpretation of `BAD-ATOM<=` should count
+      as an exclusion;
       pipeline worlds beyond the 16 definitions; `noShadow` as a theorem.
       Details: `Soundness/README.md`.
 - [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and

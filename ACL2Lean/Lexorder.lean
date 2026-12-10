@@ -18,7 +18,7 @@ open Logic
 inductive LexView
   | number (v : Number)
   | char (c : UInt8)
-  | string (s : String)
+  | string (s : List UInt8)
   | sym (name pkg : String)
 
 /-- Ordering among broad view kinds. The number comparator below orders

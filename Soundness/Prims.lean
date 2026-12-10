@@ -55,20 +55,9 @@ theorem booleanp_characterp (x : SExpr) : Logic.booleanp (Logic.characterp x) = 
 
 /-- `coerce` to anything but the symbol `LIST` takes the string route. -/
 theorem coerce_string_route (x : SExpr) :
-    Logic.coerce x symStringVal =
-      strVal (String.ofList ((Logic.makeCharacterList x).map fun c => Char.ofNat c.toNat)) := by
+    Logic.coerce x symStringVal = strVal (Logic.makeCharacterList x) := by
   have hne : (symStringVal == symListVal) = false := by decide
   simp [Logic.coerce, hne]
 
-/-- A string our value universe contains and ACL2's does not: one character
-    with code 256 (an ACL2 string is a sequence of characters with codes
-    0–255; ours is a Lean `String`, i.e. Unicode). -/
-def wideString : SExpr := strVal (String.singleton (Char.ofNat 256))
-
-/-- On that string our `coerce` is not a round trip: the `LIST` route
-    truncates each code point to a byte. -/
-theorem coerce_wide :
-    Logic.coerce (Logic.coerce wideString symListVal) symStringVal ≠ wideString := by
-  decide
 
 end ACL2.Soundness

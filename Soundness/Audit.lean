@@ -79,7 +79,7 @@ open ACL2.Soundness
 #print axioms memberSymbolName_atom
 
 -- refuted axioms
-#print axioms not_ax_CoerceInverse2
+-- (none)
 
 -- evidence on the symbol/package layer
 #print axioms symbol_unique
@@ -90,7 +90,7 @@ open ACL2.Soundness
 #print axioms commonLisp_LIST_relabelled
 #print axioms symPkgAxioms_force
 
--- the 99 axiom obligations proved (33 formula axioms, 66 term axioms)
+-- the 100 axiom obligations proved (33 formula axioms, 67 term axioms)
 #print axioms ax_EqualityForEqual
 #print axioms ax_Reflexivity
 #print axioms ax_TIsNotNil
@@ -161,6 +161,7 @@ open ACL2.Soundness
 #print axioms ax_CodeCharCharCodeIsIdentity
 #print axioms ax_CharCodeCodeCharIsIdentity
 #print axioms ax_CoerceInverse1
+#print axioms ax_CoerceInverse2
 #print axioms ax_StringpCoerce
 #print axioms ax_CharacterListpCoerce
 #print axioms ax_NilSymbol

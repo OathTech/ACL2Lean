@@ -29,7 +29,7 @@ private def plistExtras (known : List String) : List SExpr → List (String × S
 /-- Extract a string from a symbol or string atom. -/
 private def atomString? : SExpr → Option String
   | .atom (.symbol s) => some s.name
-  | .atom (.string s) => some s
+  | .atom (.string s) => some (bytesToText s)
   | .atom (.keyword k) => some k
   | _ => none
 
@@ -1098,7 +1098,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
           -- ACL2's SYSFILE form: an active book under the system books
           -- dir prints as `(:SYSTEM . "relative/path.lisp")`.
           | .cons (.atom (.keyword "SYSTEM")) (.atom (.string s)) =>
-            pure (some s)
+            pure (some (bytesToText s))
           | _ => throw s!"INCLUDE-BOOK-EDGE: bad :PARENT: {repr p}"
       | none => throw "INCLUDE-BOOK-EDGE: missing :PARENT"
     return .includeBookEdge book parent

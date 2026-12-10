@@ -48,7 +48,11 @@ abbrev symListVal : SExpr := .atom (.symbol { name := "LIST" })
 /-- The symbol `STRING` as our reader produces it. -/
 abbrev symStringVal : SExpr := .atom (.symbol { name := "STRING" })
 abbrev intVal (n : Int) : SExpr := .atom (.number (.int n))
-abbrev strVal (s : String) : SExpr := .atom (.string s)
+/-- The string value with these character codes. -/
+abbrev strVal (codes : List UInt8) : SExpr := .atom (.string codes)
+/-- The string value an ASCII literal denotes, as the Kestrel library's
+    `Term.stringAscii` spells it. -/
+abbrev strLit (s : String) : SExpr := strVal (s.toList.map Char.toUInt8)
 
 /-! ## Lean counterparts of the Kestrel logic's DEFINED functions
 

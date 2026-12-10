@@ -161,7 +161,15 @@ instance : Repr Number where
 inductive Atom
   | symbol (value : Symbol)
   | keyword (value : Keyword)
-  | string (value : String)
+  /-- An ACL2 STRING: a finite sequence of ACL2 characters, i.e. of codes
+      0–255 — stored as exactly that, the list of codes (BUG-028). Every
+      value of this type is an ACL2 string and every ACL2 string is one
+      value: there is no invariant to carry and nothing to truncate
+      (`coerce` to a list is a `map`). It is NOT a Lean `String` (Unicode
+      scalar values), which contains strings ACL2 does not have. Source text
+      denotes the string of its BYTES (`Parse.sourceStream`): ACL2 reads and
+      prints one character per byte. -/
+  | string (value : List UInt8)
   | number (value : Number)
   /-- An ACL2 CHARACTER: the code points 0–255 exactly (ACL2's character
       domain — `char-code` is `< 256`). Stored as the raw code. A character is
@@ -183,11 +191,31 @@ def reprChar (c : UInt8) : String :=
     | 13  => "Return"
     | n   => String.singleton (Char.ofNat n)
 
+/-- The bytes of an ACL2 string as TEXT, one code point (0–255) per byte.
+    For display, and for the places that use an ACL2 string as a Lean-side
+    name (`in-package`, `include-book`, proof-log fields). Written out one
+    byte per code point (`Main.lean`), this is ACL2's own output. -/
+def bytesToText (bs : List UInt8) : String :=
+  String.ofList (bs.map fun b => Char.ofNat b.toNat)
+
+/-- The ACL2 string a piece of Lean text denotes: its UTF-8 bytes, which is
+    what ACL2 reads from the same text in a source file. The identity on
+    ASCII. -/
+def textToBytes (s : String) : List UInt8 := s.toUTF8.toList
+
+/-- Render a string the way ACL2's printer does: between double quotes, with
+    a backslash before each `"` and `\` and every other character raw (a
+    newline prints as a newline). -/
+def reprString (bs : List UInt8) : String :=
+  "\"" ++ String.ofList (bs.foldr (fun b acc =>
+    let c := Char.ofNat b.toNat
+    if c = '"' ∨ c = '\\' then '\\' :: c :: acc else c :: acc) []) ++ "\""
+
 instance : Repr Atom where
   reprPrec a _ := match a with
     | .symbol s => repr s
     | .keyword k => ":" ++ k
-    | .string s => repr s
+    | .string s => reprString s
     | .number n => repr n
     | .char c => reprChar c
 
@@ -357,7 +385,7 @@ namespace GoalHint
 
 private def renderGoal (expr : SExpr) : String :=
   match expr with
-  | .atom (.string s) => s
+  | .atom (.string s) => bytesToText s
   | .atom (.symbol s) => toString (SExpr.atom (.symbol s))
   | _ => toString expr
 
@@ -581,7 +609,7 @@ namespace Event
 /-- Peel off docstrings and declarations from a function body list. -/
 partial def parseDefunBody (doc : Option String) (decls : List SExpr) (rest : List SExpr) : (Option String × List SExpr × SExpr) :=
   match rest with
-  | SExpr.atom (.string s) :: rest => parseDefunBody (some s) decls rest
+  | SExpr.atom (.string s) :: rest => parseDefunBody (some (bytesToText s)) decls rest
   | (d@(SExpr.cons (SExpr.atom (.symbol sym)) _)) :: rest =>
       if sym.normalizedName = "declare" then
         parseDefunBody doc (d :: decls) rest
@@ -650,7 +678,7 @@ partial def classify (sexpr : SExpr) : Except String Event :=
       match sym.normalizedName with
       | "in-package" =>
           match rest.toList? with
-          | some [SExpr.atom (.string pkg)] => .ok (.inPackage pkg)
+          | some [SExpr.atom (.string pkg)] => .ok (.inPackage (bytesToText pkg))
           | some [SExpr.atom (.symbol pkg)] => .ok (.inPackage pkg.name)
           | _ => .error s!"malformed in-package: {repr sexpr}"
       | "include-book" =>
@@ -660,7 +688,7 @@ partial def classify (sexpr : SExpr) : Except String Event :=
               let dirs := tail.filterMap fun
                 | SExpr.atom (.keyword kw) => some kw
                 | _ => none
-              .ok (.includeBook path dirs)
+              .ok (.includeBook (bytesToText path) dirs)
           | some (SExpr.atom (.symbol path) :: tail) =>
               let dirs := tail.filterMap fun
                 | SExpr.atom (.keyword kw) => some kw

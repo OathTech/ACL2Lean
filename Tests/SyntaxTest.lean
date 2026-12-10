@@ -56,12 +56,12 @@ private def int (n : Int) : SExpr := .atom (.number (.int n))
   | _ => false
 
 -- in-package
-#guard match Event.classify (SExpr.ofList [sym "in-package", .atom (.string "ACL2")]) with
+#guard match Event.classify (SExpr.ofList [sym "in-package", .atom (.string (textToBytes "ACL2"))]) with
   | .ok (.inPackage "ACL2") => true
   | _ => false
 
 -- include-book
-#guard match Event.classify (SExpr.ofList [sym "include-book", .atom (.string "arithmetic")]) with
+#guard match Event.classify (SExpr.ofList [sym "include-book", .atom (.string (textToBytes "arithmetic"))]) with
   | .ok (.includeBook "arithmetic" _) => true
   | _ => false
 

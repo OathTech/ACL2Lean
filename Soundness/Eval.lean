@@ -50,10 +50,9 @@ theorem makeCharacterList_chars : ∀ cs : List UInt8,
   | [] => by simp [SExpr.ofList, Logic.makeCharacterList]
   | c :: cs => by simp [SExpr.ofList, Logic.makeCharacterList, makeCharacterList_chars cs]
 
-/-- A quoted string evaluates to the Lean string with those code points. -/
+/-- A quoted string evaluates to the string value with those codes. -/
 theorem evalTerm_string (codes : List UInt8) :
-    evalTerm (ourStruct sym) ρ (Term.string codes) =
-      strVal (String.ofList (codes.map fun c => Char.ofNat c.toNat)) := by
+    evalTerm (ourStruct sym) ρ (Term.string codes) = strVal codes := by
   have hne : (symStringVal == symListVal) = false := by decide
   simp only [Term.string, ksimp, List.map_map, Logic.coerce, hne]
   have : (List.map (evalTerm (ourStruct sym) ρ ∘ Term.char) codes) =

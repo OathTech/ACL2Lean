@@ -9,7 +9,7 @@ private abbrev I (n : Int) : SExpr := .atom (.number (.int n))
 -- Atoms and nil have count 0
 #guard SExpr.nil.consCount = 0
 #guard (I 42).consCount = 0
-#guard (SExpr.atom (.string "hi")).consCount = 0
+#guard (SExpr.atom (.string (textToBytes "hi"))).consCount = 0
 #guard (SExpr.atom (.symbol { name := "x" })).consCount = 0
 
 -- Single cons: 1 + car.count + cdr.count

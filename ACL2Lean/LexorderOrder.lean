@@ -132,7 +132,7 @@ theorem alphLe_antisymm : ∀ {a b : LexView},
   case number.number v1 v2 =>
     exact numberLe_antisymm h12 h21
   case char.char c1 c2 => exact UInt8.le_antisymm h12 h21
-  case string.string s1 s2 => exact String.le_antisymm h12 h21
+  case string.string s1 s2 => exact List.le_antisymm h12 h21
   case sym.sym n1 p1 n2 p2 => exact symbolLe_antisymm h12 h21
 
 theorem alphLe_trans : ∀ {a b c : LexView},
@@ -142,7 +142,7 @@ theorem alphLe_trans : ∀ {a b c : LexView},
   case number.number.number v1 v2 v3 =>
     exact numberLe_trans h12 h23
   case char.char.char c1 c2 c3 => exact UInt8.le_trans h12 h23
-  case string.string.string s1 s2 s3 => exact String.le_trans h12 h23
+  case string.string.string s1 s2 s3 => exact List.le_trans h12 h23
   case sym.sym.sym n1 p1 n2 p2 n3 p3 => exact symbolLe_trans h12 h23
 
 theorem alphLe_total (a b : LexView) :
@@ -150,7 +150,7 @@ theorem alphLe_total (a b : LexView) :
   cases a <;> cases b <;> simp [alphLe, viewKind]
   case number.number v1 v2 => exact numberLe_total _ _
   case char.char c1 c2 => exact UInt8.le_total c1 c2
-  case string.string s1 s2 => exact String.le_total s1 s2
+  case string.string s1 s2 => exact List.le_total s1 s2
   case sym.sym n1 p1 n2 p2 => exact symbolLe_total n1 p1 n2 p2
 
 /-! ## `lexView?` is injective -/

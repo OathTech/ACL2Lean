@@ -6,7 +6,7 @@ private abbrev I (n : Int) : SExpr := .atom (.number (.int n))
 private abbrev R (n : Int) (d : Nat) : SExpr := Logic.mkNumber n d
 private abbrev Sym (n : String) : SExpr := .atom (.symbol { name := n })
 private abbrev Kw (k : String) : SExpr := .atom (.keyword k)
-private abbrev Str (s : String) : SExpr := .atom (.string s)
+private abbrev Str (s : String) : SExpr := .atom (.string (textToBytes s))
 
 -- === nil / t are ORDINARY SYMBOLS (COMMON-LISP), NOT special "smallest" ===
 -- ACL2 orders nil within the symbol class (name "NIL"): a number sorts BEFORE
@@ -96,3 +96,12 @@ private abbrev Ch (n : Nat) : SExpr := .atom (.char (UInt8.ofNat n))
 -- === Reflexivity ===
 
 #guard lexorder (SExpr.ofList [I 1, I 2, I 3]) (SExpr.ofList [I 1, I 2, I 3]) = SExpr.t
+
+-- === Strings order by character code, one character per byte (BUG-028) ===
+-- pinned against real ACL2 in Tests/differential/corpus/byte-strings.lisp
+
+#guard lexorder (Str "é") (Str "z") = SExpr.nil   -- 195 > 122
+#guard lexorder (Str "z") (Str "é") = SExpr.t
+#guard lexorder (Str "é") (Str "€") = SExpr.t     -- 195 < 226
+#guard lexorder (Str "a") (Str "ab") = SExpr.t    -- a proper prefix is smaller
+#guard lexorder (Str "ab") (Str "a") = SExpr.nil

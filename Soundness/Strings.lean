@@ -16,8 +16,7 @@ open ACL2.Logic
 theorem coerce_list_route (x : SExpr) :
     Logic.coerce x symListVal =
       match x with
-      | .atom (.string s) =>
-        SExpr.ofList (s.toList.map fun c => SExpr.atom (.char (UInt8.ofNat c.toNat)))
+      | .atom (.string s) => SExpr.ofList (s.map fun c => SExpr.atom (.char c))
       | _ => SExpr.nil := by
   have h : (symListVal == symListVal) = true := by decide
   have e : ∀ l : List SExpr, l.foldr SExpr.cons SExpr.nil = SExpr.ofList l := by
@@ -41,13 +40,6 @@ theorem characterListp_eq {x : SExpr} (h : Ext.characterListp x ≠ SExpr.nil) :
     scases a <;> simp [Ext.characterListp] at h
     simp only [Logic.makeCharacterList, List.map_cons, SExpr.ofList]
     rw [← ihb h]
-
-theorem byte_roundtrip (c : UInt8) : UInt8.ofNat (Char.ofNat c.toNat).toNat = c := by
-  have h := c.toNat_lt
-  have : (Char.ofNat c.toNat).toNat = c.toNat := by
-    have hv : c.toNat.isValidChar := Or.inl (by omega)
-    rw [Char.toNat_ofNat]; simp [hv]
-  rw [this]; simp
 
 theorem makeCharacterList_ext (x : SExpr) :
     Logic.makeCharacterList (Ext.makeCharacterList x) = Logic.makeCharacterList x := by

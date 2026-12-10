@@ -12,15 +12,14 @@ in the Kestrel file's order.
   only where the axiom mentions the symbols `T`/`NIL`/`LIST`/`STRING`, and
   `ComplexBadAtomInterp sym` for `BOOLEANP-BAD-ATOM<=` (a concrete
   interpretation of that primitive).
-* `theorem not_ax_X` — axiom `X` is REFUTED: false in `ourStruct sym` for
-  every `sym` satisfying `SymLayer`. A finding about the model, not a gap in
-  the proof.
+* No axiom is refuted (`not_ax_X` declarations existed until BUG-009 and
+  BUG-028 were fixed).
 * a field of `class SymPkgAxioms` — axiom `X` is about the symbol/package
   layer, which our model has no counterpart for; its truth depends on `sym`
   and it is an ASSUMPTION of the headline theorem (`Soundness/Target.lean`).
 
-Count: 33 formula axioms proved; of the 87 term axioms, 66 proved (1 of them
-under `ComplexBadAtomInterp`), 1 refuted, 20 assumed.
+Count: 33 formula axioms proved; of the 87 term axioms, 67 proved (1 of them
+under `ComplexBadAtomInterp`), 0 refuted, 20 assumed.
 -/
 
 namespace ACL2.Soundness
@@ -616,8 +615,21 @@ theorem ax_CoerceInverse1 (sym : SymPrims) [SymLayer sym] :
   rintro ⟨h1, h2⟩
   apply h2
   rw [coerce_string_route, coerce_list_route]
-  conv_rhs => rw [characterListp_eq h1]
-  simp [List.map_map, Function.comp_def, byte_roundtrip]
+  exact (characterListp_eq h1).symm
+
+/-- `(stringp x) → (coerce (coerce x 'list) 'string) = x`: a string IS its
+    list of character codes (BUG-028, fixed), so exploding it and collecting
+    the codes again is the identity. -/
+theorem ax_CoerceInverse2 (sym : SymPrims) [SymLayer sym] :
+    TermValid (ourStruct sym) axiomCoerceInverse2 := by
+  intro ρ; simp only [axiomCoerceInverse2, ksimp]
+  generalize ρ _ = x
+  simp only [ne_eq, implies_eq_nil, equal_eq_nil]
+  rintro ⟨h1, h2⟩
+  apply h2
+  rw [coerce_string_route, coerce_list_route]
+  scases x <;> simp at h1
+  simp [makeCharacterList_chars]
 
 theorem ax_StringpCoerce (sym : SymPrims) :
     TermValid (ourStruct sym) axiomStringpCoerce := by
@@ -631,11 +643,7 @@ theorem ax_CharacterListpCoerce (sym : SymPrims) [SymLayer sym] :
   rw [coerce_list_route]
   split
   · rename_i s
-    have := characterListp_ofList_chars (s.toList.map fun c => UInt8.ofNat c.toNat)
-    rw [List.map_map] at this
-    rw [show (fun c : Char => SExpr.atom (.char (UInt8.ofNat c.toNat))) =
-      ((fun c => SExpr.atom (.char c)) ∘ fun c : Char => UInt8.ofNat c.toNat) from rfl, this]
-    simp
+    simp [characterListp_ofList_chars s]
   · simp [Ext.characterListp]
 
 /-- A character list is the list of its bytes. -/
@@ -829,21 +837,11 @@ theorem ax_Acl2CountType (sym : SymPrims) :
   have : ¬ n < 0 := by omega
   simp [Logic.toRat, this]
 
-/-! ## Refuted axioms -/
+/-! ## Refuted axioms
 
-/-- REFUTED (given that the term `'LIST` denotes our `LIST` symbol):
-    `(stringp x) → (coerce (coerce x 'list) 'string) = x`. Counterexample:
-    the one-character string with code point 256 (`wideString`), which our
-    value universe contains and ACL2's does not. NOT a complex-number issue
-    and not in docs/BUGS.md. -/
-theorem not_ax_CoerceInverse2 (sym : SymPrims) [SymLayer sym] :
-    ¬ TermValid (ourStruct sym) axiomCoerceInverse2 := by
-  intro h
-  have := h (fun _ => wideString)
-  simp only [axiomCoerceInverse2, ksimp] at this
-  have h1 : Logic.stringp wideString = SExpr.t := rfl
-  rw [h1] at this
-  simp [coerce_wide] at this
+(none: `coerce-inverse-2` is proved since BUG-028 was fixed, `square-of-i`
+and `imagpart-complex` since BUG-009 was; see `ax_CoerceInverse2`,
+`ax_SquareOfI`, `ax_ImagpartComplex`) -/
 
 /-! ## Axioms about primitives our model does not have
 

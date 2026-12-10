@@ -86,7 +86,8 @@ name := \"{escapeStringLit s.name}\" }))"
   | .atom (.number (.rational n d _)) => s!"(Logic.mkNumber ({n}) ({d}))"
   | .atom (.number (.complex r i _)) =>
     s!"(Logic.mkParts (mkRat ({r.num}) {r.den}) (mkRat ({i.num}) {i.den}))"
-  | .atom (.string s) => s!"(SExpr.atom (.string \"{escapeStringLit s}\"))"
+  -- an ACL2 string is its list of character codes (BUG-028): emit the codes
+  | .atom (.string s) => s!"(SExpr.atom (.string ({s.map (·.toNat)} : List UInt8)))"
   | .atom (.keyword k) => s!"(SExpr.atom (.keyword \"{escapeStringLit k}\"))"
   | .atom (.char c) => s!"(SExpr.atom (.char ({c.toNat} : UInt8)))"
   | .cons a b => s!"(SExpr.cons {translateLiteral a} {translateLiteral b})"

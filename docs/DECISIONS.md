@@ -19,6 +19,18 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 - 2026-12-10 [AGENT] While that question is open for the owner, the reader
   keeps refusing `0/0`, which the ACL2 image built here reads as `0`
   (BUG-032, pinned `known-bug`): refusing can never yield a wrong value.
+- 2026-12-10 [USER] BUG-028 (strings that are not ACL2 strings) is fixed in
+  the model before the soundness work merges; the trusted-core change is
+  authorised for that purpose.
+- 2026-12-10 [AGENT] A string value is its list of character codes
+  (`Atom.string (value : List UInt8)`), not a Lean `String` with a
+  well-formedness proof: it is the Kestrel library's representation, carries
+  no invariant, and kernel equality on it measured 3–40× cheaper than on
+  `String` literals at v4.35 (docs/BUGS.md BUG-028).
+- 2026-12-10 [AGENT] Symbol, keyword and package names stay Lean `String`s
+  (changing them is a symbol-identity change, out of scope); the reader
+  refuses non-ASCII bytes in those tokens rather than model the host Lisp's
+  Latin-1 case folding (docs/BUGS.md BUG-033).
 - 2026-12-10 [USER] The no-warnings rule covers this project's own code;
   warnings emitted by a dependency's files are outside it.
 - 2026-12-10 [USER] The Kestrel soundness development lives in the root

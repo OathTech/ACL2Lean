@@ -22,14 +22,14 @@ There is no `sorry`, `axiom` or `native_decide` in `Soundness/`.
 every per-axiom obligation; each line should read
 `[propext, Classical.choice, Quot.sound]`.
 
-1. **`full_soundness_false`** — soundness for the FULL Kestrel logic is false
-   for the model, for every interpretation of the primitives the model lacks.
-   The witness is `coerce-inverse-2` when the term `'LIST` denotes the
-   model's `LIST` symbol, and the definitional axiom of `LENGTH` when it
-   does not.
+1. **`full_soundness_false`** — soundness for the FULL Kestrel logic fails
+   for every interpretation of the primitives the model lacks under which
+   the term `'LIST` does not denote the model's `LIST` symbol (witness: the
+   definitional axiom of `LENGTH`). It used to be stated for every
+   interpretation; the axioms that witnessed that are now proved.
 2. **`soundness_fragment`**, **`soundness_fragment_exists`** — unconditional.
-   For the Kestrel logic with all 11 rules, all 33 formula axioms and 66 of
-   the 87 term axioms (`provedTermAxioms`: all but the 1 refuted and the 20
+   For the Kestrel logic with all 11 rules, all 33 formula axioms and 67 of
+   the 87 term axioms (`provedTermAxioms`: all but the 20
    symbol/package axioms), every formula provable from valid assumptions is
    valid in `ourStruct symWitness`.
    Its contrapositive is stated separately as **`holds_not_refutable`** /
@@ -37,8 +37,8 @@ every per-axiom obligation; each line should read
    its negation proved in the fragment. (The converse of soundness, "true in
    the model implies provable", is not proved and cannot hold for all
    formulas; for ground evaluation facts it is open.)
-3. **`soundness_core`** — conditional. For the logic minus only the refuted
-   axiom (`coreTermAxioms`, 86 term axioms), the same holds in `ourStruct
+3. **`soundness_core`** — conditional. For the full logic
+   (`coreTermAxioms`, all 87 term axioms), the same holds in `ourStruct
    sym` for any `sym` satisfying three assumptions, one of which
    (`SymPkgAxioms sym`: the 20 symbol/package axioms hold) nobody has shown
    to be satisfiable.
@@ -68,12 +68,12 @@ Obligation count (11 rules + 33 formula axioms + 87 term axioms + `ordLt_wf`
 
 | status | count | what |
 | --- | --- | --- |
-| proved | 128 | 11 rules, 33 formula axioms, 66 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
-| refuted | 2 | `coerce-inverse-2`; agreement for `MEMBER-SYMBOL-NAME` |
+| proved | 129 | 11 rules, 33 formula axioms, 67 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
+| refuted | 1 | agreement for `MEMBER-SYMBOL-NAME` |
 | assumed | 20 | the symbol/package term axioms (`SymPkgAxioms`) |
 | open (`sorry`) | 0 | |
 
-Of the 66 proved term axioms, 1 (`booleanp-bad-atom<=`) is proved for a
+Of the 67 proved term axioms, 1 (`booleanp-bad-atom<=`) is proved for a
 concrete interpretation of a missing primitive chosen in this work
 (`ComplexBadAtomInterp`, below). The complex-number axioms are proved of the
 model's own numbers: `square-of-i` and `imagpart-complex`, refuted until
@@ -163,7 +163,7 @@ outside `bridge_defs`.
 `callBuiltin` entry at that arity, or one of the 15 functions at its arity
 (`definedSig`). `bridge_defs`: for such `t` and any `HasKestrelDefs` world,
 `evalOpt` converges to the Tarski value. `fragment_provable_evalOpt_defs`: if
-the logic (minus the 21 excluded axioms) proves `t ≠ NIL`, then `evalOpt`
+the logic (minus the 20 excluded axioms) proves `t ≠ NIL`, then `evalOpt`
 converges on `t` to a non-`NIL` value in that world. `Evaluable t →
 EvaluableDefs t`, so builtin-only terms are covered in these worlds too; the
 empty-world theorems of item 4 are unchanged.
@@ -180,11 +180,11 @@ is a builtin or a special form (`defined_agree`).
 False in `ourStruct sym` for every `sym` satisfying `SymLayer`, and proved so
 in `Soundness/Axioms.lean`:
 
-- `not_ax_CoerceInverse2` — strings are Unicode `String`s and `coerce`
-  truncates code points to bytes (docs/BUGS.md BUG-028).
-
-(`not_ax_SquareOfI` and `not_ax_ImagpartComplex` are gone: both axioms are
-proved now that the value universe has complex rationals.)
+No Kestrel axiom is refuted. `square-of-i` and `imagpart-complex` were,
+until the value universe gained complex rationals (docs/BUGS.md BUG-009);
+`coerce-inverse-2` was, while strings were Unicode `String`s (docs/BUGS.md
+BUG-028). A string value is now its list of character codes. All three are
+proved (`ax_SquareOfI`, `ax_ImagpartComplex`, `ax_CoerceInverse2`).
 
 And, about the evaluator rather than `ourStruct` (`Soundness/Agree.lean`):
 
@@ -232,6 +232,12 @@ Proved for every `sym` satisfying the named axioms:
 So an interpretation satisfying `SymPkgAxioms` and `SymLayer`, if one exists,
 has to relabel values. Whether one exists is not proved either way here.
 
+Symbol and package NAMES are still Lean `String` fields, not ACL2 strings
+(docs/BUGS.md BUG-033): the universe has symbol values whose names hold code
+points above 255. `LiteralSymbols` reads the fields through `strLit` (exact
+on ASCII names); the theorems above do not depend on that choice beyond the
+names `"LIST"`, `"ACL2"` and `"COMMON-LISP"`.
+
 ## What this does and does not establish about ACL2Lean
 
 It establishes that the project's VALUE UNIVERSE and PRIMITIVES (`SExpr`,
@@ -242,7 +248,8 @@ the evaluator, in a world holding those definitions, agrees with that reading.
 
 It does not establish:
 
-- anything about the refuted axiom (the model is NOT a model of the full
+- unconditionally, anything about the 20 symbol/package axioms (no
+  interpretation satisfying them is exhibited here);
   logic) or, unconditionally, about the 20 symbol/package axioms;
 - anything about `evalOpt` on `MEMBER-SYMBOL-NAME` beyond the divergence
   above, or on any world function other than the 15: user defuns, `let`,

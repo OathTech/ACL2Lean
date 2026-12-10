@@ -26,6 +26,32 @@ private def printTheoremMetadata (name : ACL2.Symbol) (info : ACL2.TheoremInfo) 
   if !extraKeys.isEmpty then
     IO.println s!"  other-options: {String.intercalate ", " extraKeys}"
 
+/-- Write one line of printed value the way ACL2 does: ONE BYTE PER
+    CHARACTER. The printer renders an ACL2 character with code `n` as the
+    code point `n` (`reprChar`, `reprString`), and ACL2 writes it as the
+    byte `n` (observed in the real image, 2026-12-10: `"€"` prints as the
+    three bytes it was read from, `(code-char 233)` as `#\` and the byte
+    E9), where `IO.println` would write the UTF-8 encoding of the code
+    point. A code point above 255 has no such byte: fail closed. -/
+private def putValueLine (line : String) : IO Unit := do
+  let mut out := ByteArray.empty
+  for c in line.toList do
+    if c.toNat < 256 then out := out.push (UInt8.ofNat c.toNat)
+    else throw (IO.userError s!"value line holds a code point above 255 ({c.toNat}): \
+                                not printable as ACL2 characters")
+  let stdout ← IO.getStdout
+  stdout.write (out.push 10)
+  stdout.flush
+
+/-- All of stdin as BYTES (ACL2 reads one character per byte, so the input
+    need not be valid UTF-8, which `IO.FS.Stream.readToEnd` requires). -/
+private partial def readStdinBytes : IO ByteArray := do
+  let stdin ← IO.getStdin
+  let rec loop (acc : ByteArray) : IO ByteArray := do
+    let chunk ← stdin.read 65536
+    if chunk.isEmpty then pure acc else loop (acc ++ chunk)
+  loop ByteArray.empty
+
 /-- Evaluate a STREAM of s-expression forms against a fixed world, printing one
     value per form — the same "forms in → values out" interface ACL2 presents
     when you pipe forms to its stdin. This is what makes the Lean interpreter
@@ -35,15 +61,15 @@ private def printTheoremMetadata (name : ACL2.Symbol) (info : ACL2.TheoremInfo) 
     output corresponds to form N of the input. NOTE: this is a plain
     interpreter capability (batch evaluation) — it carries NO test/expectation
     logic; comparison lives entirely in the external differential manager. -/
-private def evalFormStream (w : ACL2.World) (input : String) : IO Unit := do
-  match ACL2.Parse.parseAll input with
+private def evalFormStream (w : ACL2.World) (input : ByteArray) : IO Unit := do
+  match ACL2.Parse.parseAllBytes input with
   | .error e => throw (IO.userError s!"Parse error: {e}")
   | .ok forms =>
       let fuel := 100000
       for form in forms do
         match ACL2.evalOpt fuel w {} form with
-        | none => IO.println "<stuck>"
-        | some res => IO.println s!"{repr res}"
+        | none => putValueLine "<stuck>"
+        | some res => putValueLine s!"{repr res}"
 
 def main (args : List String) : IO Unit := do
   match args with
@@ -53,17 +79,17 @@ def main (args : List String) : IO Unit := do
   | ["eval"] => do
       -- Stream mode: forms from stdin → one value per form (empty world).
       -- Same interface as `acl2 < forms.lisp`; the peer for differential testing.
-      let input ← IO.FS.Stream.readToEnd (← IO.getStdin)
+      let input ← readStdinBytes
       evalFormStream ACL2.World.empty input
   | ["eval", exprStr] => do
-      match ACL2.Parse.parseSExpr exprStr.toList with
+      match ACL2.Parse.parseSExpr (ACL2.Parse.sourceStream exprStr) with
       | .error e => IO.eprintln s!"Parse error: {e}"
       | .ok (sexpr, _) =>
           let w := ACL2.World.empty
           let fuel := 100000
           match ACL2.evalOpt fuel w {} sexpr with
           | none => IO.eprintln "Eval: fuel exhaustion (try a larger fuel)"
-          | some res => IO.println s!"{repr res}"
+          | some res => putValueLine s!"{repr res}"
   | ["eval-in", path] => do
       -- Stream mode against the world loaded from `path`: forms from stdin →
       -- one value per form. Peer to `acl2 < (book then forms)`.
@@ -72,7 +98,7 @@ def main (args : List String) : IO Unit := do
       | .error e => throw (IO.userError s!"Load error: {e}")
       | .ok evs =>
           let w := ACL2.World.replay evs
-          let input ← IO.FS.Stream.readToEnd (← IO.getStdin)
+          let input ← readStdinBytes
           evalFormStream w input
   | ["eval-in", path, exprStr] => do
       let events ← ACL2.loadEventsFromFile path
@@ -80,13 +106,13 @@ def main (args : List String) : IO Unit := do
       | .error e => IO.eprintln s!"Load error: {e}"
       | .ok evs =>
           let w := ACL2.World.replay evs
-          match ACL2.Parse.parseSExpr exprStr.toList with
+          match ACL2.Parse.parseSExpr (ACL2.Parse.sourceStream exprStr) with
           | .error e => IO.eprintln s!"Parse error: {e}"
           | .ok (sexpr, _) =>
               let fuel := 100000
               match ACL2.evalOpt fuel w {} sexpr with
               | none => IO.eprintln "Eval: fuel exhaustion (try a larger fuel)"
-              | some res => IO.println s!"{repr res}"
+              | some res => putValueLine s!"{repr res}"
   | ["gen-world", path] => do
       let events ← ACL2.loadEventsFromFile path
       match events with

@@ -53,8 +53,8 @@ private def parseFails (input : String) : Bool :=
 #guard parseOne "-1/3" = some (Logic.mkNumber (-1) 3)
 
 -- String literals
-#guard parseOne "\"hello\"" = some (.atom (.string "hello"))
-#guard parseOne "\"\"" = some (.atom (.string ""))
+#guard parseOne "\"hello\"" = some (.atom (.string (textToBytes "hello")))
+#guard parseOne "\"\"" = some (.atom (.string (textToBytes "")))
 
 -- Keywords: unescaped tokens upcase (readtable :upcase, BUG-002)
 #guard parseOne ":foo" = some (.atom (.keyword "FOO"))
@@ -152,7 +152,7 @@ private def parseFails (input : String) : Bool :=
 -- === String escapes ===
 
 -- String with escaped quote
-#guard parseOne "\"a\\\"b\"" = some (.atom (.string "a\"b"))
+#guard parseOne "\"a\\\"b\"" = some (.atom (.string (textToBytes "a\"b")))
 
 -- === Nested block comments ===
 
@@ -171,3 +171,36 @@ private def parseFails (input : String) : Bool :=
 
 -- Unterminated list
 #guard parseFails "(1 2"
+
+-- === Strings are byte sequences (BUG-028); non-ASCII tokens (BUG-033) ===
+-- Values pinned against real ACL2 in Tests/differential/corpus/byte-strings.lisp
+-- and byte-tokens.lisp.
+
+-- `parseAll` reads source text one character per UTF-8 byte: "€" is the
+-- three characters 226 130 172, "é" the two characters 195 169
+#guard parseAll "\"€\"" = some [.atom (.string [226, 130, 172])]
+#guard parseAll "\"é\"" = some [.atom (.string [195, 169])]
+#guard parseAll "\"a\\éb\"" = some [.atom (.string [97, 195, 169, 98])]
+-- a multi-byte character after `#\` is a character-name error, as in ACL2
+#guard parseAll "#\\é" = none
+-- a code point above 255 handed to the reader directly is refused, never
+-- truncated (it was `#\¬`, code 172, before the fix)
+#guard parseOne "\"€\"" = none
+#guard parseOne "#\\€" = none
+-- non-ASCII in symbol and keyword tokens is refused, escaped or not
+#guard parseAll "é" = none
+#guard parseAll "|é|" = none
+#guard parseAll ":é" = none
+#guard parseAll ":|é|" = none
+#guard parseAll "acl2::é" = none
+-- the printer writes a string as ACL2 does: only `"` and `\` are escaped
+#guard toString (SExpr.atom (.string (textToBytes "a\"b\\c"))) = "\"a\\\"b\\\\c\""
+#guard toString (SExpr.atom (.string [65, 10, 66])) = "\"A\nB\""
+#guard toString (SExpr.atom (.string [226, 130, 172])) = "\"\u00e2\u0082\u00ac\""
+
+-- source BYTES that are not UTF-8 read the same way, one character per byte
+-- (real ACL2, 2026-12-10: `(len (coerce "<E9>" 'list))` = 1, `(char-code
+-- #\<E9>)` = 233)
+#guard (Parse.parseAllBytes ⟨#[34, 0xE9, 34]⟩).toOption = some [.atom (.string [233])]
+#guard (Parse.parseAllBytes ⟨#[35, 92, 0xE9]⟩).toOption = some [.atom (.char 233)]
+#guard (Parse.parseAllBytes "\"€\"".toUTF8).toOption = some [.atom (.string [226, 130, 172])]

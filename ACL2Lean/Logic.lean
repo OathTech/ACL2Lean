@@ -465,13 +465,10 @@ def makeCharacterList : SExpr → List UInt8
 def coerce (x y : SExpr) : SExpr :=
   if y == .atom (.symbol { name := "LIST" }) then
     match x with
-    | .atom (.string s) =>
-      (s.toList.map (fun c => SExpr.atom (.char (UInt8.ofNat c.toNat)))).foldr
-        .cons .nil
+    | .atom (.string s) => (s.map (fun c => SExpr.atom (.char c))).foldr .cons .nil
     | _ => .nil
   else
-    .atom (.string (String.ofList
-      ((makeCharacterList x).map (fun c => Char.ofNat c.toNat))))
+    .atom (.string (makeCharacterList x))
 
 /-- ACL2 `booleanp` — `t` iff the value is exactly `t` or `nil`
     (`(or (equal x t) (equal x nil))`). -/
@@ -509,8 +506,8 @@ def coerce (x y : SExpr) : SExpr :=
     "" (`(string-append "ab" 'c)` = "ab"); the old definition required
     both. -/
 @[inline, simp] def string_append (a b : SExpr) : SExpr :=
-  let s1 := match a with | .atom (.string x) => x | _ => ""
-  let s2 := match b with | .atom (.string x) => x | _ => ""
+  let s1 := match a with | .atom (.string x) => x | _ => []
+  let s2 := match b with | .atom (.string x) => x | _ => []
   .atom (.string (s1 ++ s2))
 
 /-- Two's complement bitwise AND on integers.

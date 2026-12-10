@@ -7,6 +7,40 @@ namespace Parse
 
 abbrev Stream := List Char
 
+/-- The reader's input for source BYTES: one stream element per byte, as
+    the character with that code (0–255). This is how ACL2 reads source —
+    one character per byte, whatever the bytes — so a non-ASCII character
+    in a string literal is as many ACL2 characters as it has bytes (observed
+    in the real image, 2026-12-10: `(length "€")` = 3 and `(coerce "€"
+    'list)` has codes 226 130 172; a lone byte E9, which is not UTF-8, is
+    the one character with code 233; BUG-028). Every reader entry point
+    goes through this, so the stream never holds a code above 255. -/
+def byteStream (bs : ByteArray) : Stream :=
+  bs.toList.map fun b => Char.ofNat b.toNat
+
+/-- The reader's input for a piece of source TEXT: the stream of its UTF-8
+    bytes. -/
+def sourceStream (s : String) : Stream := byteStream s.toUTF8
+
+/-- The ACL2 character code of a stream element. `none` above 255: no ACL2
+    character has such a code, and none arises from `sourceStream`; a caller
+    that hands the reader raw Unicode text is refused, never truncated. -/
+private def charByte? (c : Char) : Option UInt8 :=
+  if c.toNat < 256 then some (UInt8.ofNat c.toNat) else none
+
+/-- Non-ASCII characters in a symbol, keyword or package token are REFUSED
+    (BUG-033). ACL2 accepts them (one character per byte, and its host Lisp
+    upcases the Latin-1 letters of an unescaped token: observed 2026-12-10,
+    `'€` has name codes 194 130 172, `'|€|` has 226 130 172); the reader
+    does not model that case folding, and symbol names are Lean `String`s,
+    so it fails closed rather than produce a name ACL2 would not. -/
+private def asciiToken (what : String) (tok : String) : Except String Unit :=
+  if tok.toList.any (fun c => c.toNat ≥ 128) then
+    .error s!"non-ASCII character in {what} token unsupported (ACL2 reads one \
+              character per byte and upcases Latin-1 letters; not modeled — \
+              fail-closed, see BUG-033)"
+  else .ok ()
+
 -- ACL2 reads unescaped symbol tokens with readtable-case :upcase
 -- (*acl2-readtable* = (copy-readtable nil), acl2.lisp:2026), so a bare token's
 -- name is UPCASED; `|bar|`-escaped tokens are read verbatim (handled on the
@@ -53,13 +87,19 @@ partial def skipWS : Stream → Stream
       else
         c :: cs
 
-private def readString : Stream → Except String (String × Stream)
+private def readString : Stream → Except String (List UInt8 × Stream)
   | [] => .error "unterminated string"
   | c :: cs =>
       if c = '"' then
-        let rec go : List Char → Stream → Except String (String × Stream)
+        let rec go : List Char → Stream → Except String (List UInt8 × Stream)
           | _, [] => .error "unterminated string"
-          | acc, '"' :: rest => .ok (String.ofList (acc.reverse), rest)
+          | acc, '"' :: rest =>
+              -- an ACL2 string is its characters' codes (BUG-028)
+              match acc.reverse.mapM charByte? with
+              | some bytes => .ok (bytes, rest)
+              | none => .error "string literal holds a character with code above 255 \
+                                (not an ACL2 character; read source through \
+                                `Parse.sourceStream`)"
           | acc, '\\' :: rest =>
               match rest with
               | [] => .error "unterminated escape"
@@ -335,6 +375,9 @@ mutual
         -- (equal '|NIL| nil) = T in ACL2), while `|nil|` (name "nil") is a
         -- distinct symbol. Map the verbatim name to the canonical constructors.
         | .ok (str, rest) =>
+            match asciiToken "symbol" str with
+            | .error e => .error e
+            | .ok () =>
             -- FAIL-CLOSED if the closing `|` is followed by more token chars
             -- (`|ABC|xyz`): that is the mixed-escaping case (per-run escaping
             -- unimplemented, BUG-010) — reading only `ABC` and leaving `xyz`
@@ -366,9 +409,17 @@ mutual
         | c0 :: rest' =>
             let (more, tail) := span isCharTokChar rest'
             if more.isEmpty then
-              -- single character: its code point (ACL2 chars are 0–255; a
-              -- literal outside that range cannot arise from a byte source).
-              .ok (SExpr.atom (.char (UInt8.ofNat c0.toNat)), tail)
+              -- single character: its code. ACL2 chars are 0–255; a code
+              -- above that cannot arise from `sourceStream` and is refused
+              -- (it was truncated mod 256 before BUG-028's fix). A multi-byte
+              -- character after `#\` reaches the name arm below and is an
+              -- error there, as in ACL2 (observed 2026-12-10: `#\é` is a
+              -- reader error that halts the session).
+              match charByte? c0 with
+              | some b => .ok (SExpr.atom (.char b), tail)
+              | none => .error "character literal with code above 255 (not an \
+                                ACL2 character; read source through \
+                                `Parse.sourceStream`)"
             else
               let name := (String.ofList (c0 :: more)).toUpper
               match name with
@@ -469,6 +520,9 @@ mutual
         match goKw [] rest with
         | .error e => .error e
         | .ok (str, rest) =>
+            match asciiToken "keyword" str with
+            | .error e => .error e
+            | .ok () =>
             -- FAIL-CLOSED on trailing token chars (mixed escaping, BUG-010).
             match rest with
             | c :: _ =>
@@ -480,12 +534,18 @@ mutual
             | [] => .ok (SExpr.atom (.keyword str), rest)
     | ':' :: _ =>
         let (tok, rest) := readAtom cs
+        match asciiToken "keyword" tok with
+        | .error e => .error e
+        | .ok () =>
         -- Bare keywords obey the same :upcase rule (name upcased); the KEYWORD
         -- package is implicit.
         let kw := ((tok.drop 1).toString).map Char.toUpper
         .ok (SExpr.atom (.keyword kw), rest)
     | _ =>
         let (rawTok, rest) := readAtom cs
+        match asciiToken "symbol" rawTok with
+        | .error e => .error e
+        | .ok () =>
         -- FAIL-CLOSED on mixed/partial escaping within a token (BUG-010).
         -- `readAtom` treats `|` and `\` as ordinary atom chars, so a token
         -- with an interior/leading escaped RUN (`a|B|c`, `foo\Bar`) is NOT
@@ -594,23 +654,31 @@ mutual
               .ok (SExpr.atom (.symbol { name := tok }), rest)
 end
 
-/-- Parse all s-expressions from a string. -/
-partial def parseAll : String → Except String (List SExpr)
-  | str =>
-    let rec loop : Stream → List SExpr → Except String (List SExpr)
-      | cs, acc =>
-        let cs := skipWS cs
-        match cs with
-        | [] => .ok acc.reverse
-        | ')' :: _ => .error "extra )"
-        | _ =>
-            match parseSExpr cs with
-            | .error e => .error e
-            | .ok (sx, rest) => loop rest (sx :: acc)
-    loop str.toList []
+/-- Parse all s-expressions from a reader stream. -/
+partial def parseStream (input : Stream) : Except String (List SExpr) :=
+  let rec loop : Stream → List SExpr → Except String (List SExpr)
+    | cs, acc =>
+      let cs := skipWS cs
+      match cs with
+      | [] => .ok acc.reverse
+      | ')' :: _ => .error "extra )"
+      | _ =>
+          match parseSExpr cs with
+          | .error e => .error e
+          | .ok (sx, rest) => loop rest (sx :: acc)
+  loop input []
+
+/-- Parse all s-expressions from a string (read as its UTF-8 bytes). -/
+def parseAll (str : String) : Except String (List SExpr) :=
+  parseStream (sourceStream str)
+
+/-- Parse all s-expressions from source bytes — a file or stream as ACL2
+    reads it, valid UTF-8 or not. -/
+def parseAllBytes (bs : ByteArray) : Except String (List SExpr) :=
+  parseStream (byteStream bs)
 
 private def parseOne (input : String) : Except String SExpr := do
-  let (sx, rest) ← parseSExpr input.toList
+  let (sx, rest) ← parseSExpr (sourceStream input)
   let rest := skipWS rest
   if rest.isEmpty then
     pure sx

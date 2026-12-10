@@ -8,9 +8,10 @@ namespace ACL2
 /-- Parse a raw ACL2 source file into events — fails closed on any form the
     classifier rejects. -/
 def loadEventsFromFile (path : System.FilePath) : IO (Except String (List Event)) := do
-  let contents ← IO.FS.readFile path
+  -- bytes, not text: ACL2 reads one character per byte, valid UTF-8 or not
+  let contents ← IO.FS.readBinFile path
   pure <| do
-    let raw ← Parse.parseAll contents
+    let raw ← Parse.parseAllBytes contents
     raw.mapM Event.classify
 
 /-- Count how often each event constructor appears. -/

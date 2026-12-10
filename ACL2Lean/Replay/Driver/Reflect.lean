@@ -49,7 +49,14 @@ def reflectNumber : Number → Expr
 def reflectAtom : Atom → Expr
   | .symbol s => mkApp (mkConst ``Atom.symbol) (reflectSymbol s)
   | .keyword k => mkApp (mkConst ``Atom.keyword) (mkStrLit k)
-  | .string s => mkApp (mkConst ``Atom.string) (mkStrLit s)
+  | .string s =>
+    -- an ACL2 string is its list of character codes (BUG-028): one
+    -- `UInt8.ofNat <lit>` per character, as for `.char` below
+    let u8 := mkConst ``UInt8
+    mkApp (mkConst ``Atom.string) <| s.foldr (fun b acc =>
+      mkApp3 (mkConst ``List.cons [Level.zero]) u8
+        (mkApp (mkConst ``UInt8.ofNat) (mkNatLit b.toNat)) acc)
+      (mkApp (mkConst ``List.nil [Level.zero]) u8)
   | .number n => mkApp (mkConst ``Atom.number) (reflectNumber n)
   | .char c => mkApp (mkConst ``Atom.char)
       (mkApp (mkConst ``UInt8.ofNat) (mkNatLit c.toNat))
