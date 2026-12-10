@@ -254,7 +254,9 @@ one is provided.
     just validate-products           # independent re-check of the mirrors
     lake exe acl2lean dump-proof-tree <log>
 
-The toolchain is pinned in `lean-toolchain`. At v4.33.0 Lake has no
-`lake check`; the independent kernel replay is `just validate-products`
-(comparator + nanoda, tools fetched per `validation/README.md`). Other
+The toolchain is pinned in `lean-toolchain` (v4.35.0). `lake check` replays
+the whole build through the kernel and rejects non-standard axioms; run it
+outside any other sandbox when a result is claimed. `just validate-products`
+(`lake comparator`: statement match plus nanoda) is red at v4.35.0; see
+`validation/README.md`. Other
 checkouts kept for reference go in the gitignored `deps/`.

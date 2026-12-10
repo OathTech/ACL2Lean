@@ -9,7 +9,21 @@ of the "kernel-checked" claim from OUTSIDE the project's own build: the
 validator never runs the project's tactics or macros — it consumes only
 exported proof terms.
 
-STATUS: committed on `mdd/validation-harness` (2026-08-19), branched
+STATUS AT LEAN v4.35.0 (2026-12-10): RED. The harness now runs Lake's
+built-in `lake comparator` (`just validate-products`); the separately
+fetched tools described below are no longer used, and the sections from
+"THE VERDICT" on describe the v4.33.0 harness and its last clean runs
+(2026-08-19; again 2026-12-09 on main at v4.33.0). At v4.35.0, run with
+`--inadvisably-no-sandbox`, the comparator exits 1: its
+selected-declaration export loses what the kernel needs to reduce
+string-literal equality (core-only repro:
+`theorem t : ("ACL2" == "A") = false := Eq.refl false` is accepted by
+`lean` and by a whole-module export replay, rejected from a
+selected-declaration export), and the bundled nanoda aborts with a stack
+overflow on the same export. `lake check`, which exports whole modules,
+accepts the project. Not resolved; tracked in `TODO.md`.
+
+HISTORY: committed on `mdd/validation-harness` (2026-08-19), branched
 from main @ 71399d2 (post release-hygiene merge), and RUN CLEAN against
 that tree (fresh full run; verdict below). The committed surface is the
 harness DEFINITION (challenge, solution, config, spec copies, this

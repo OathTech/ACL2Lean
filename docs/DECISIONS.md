@@ -12,6 +12,16 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-10 [USER] Move to Lean v4.35.0 / Mathlib v4.35.0 together with the
+  driver-scaling redesign, landing with `just validate-products` recorded as
+  red (selected-declaration export and nanoda fail at v4.35.0; `lake check`
+  is clean).
+- 2026-12-10 [USER] The `Tests.SpikeTauOmega` axiom receipt is re-pinned to
+  the three standard axioms at v4.35.0.
+- 2026-12-10 [AGENT] `lakefile.toml` sets `allowNonModules` on both
+  libraries; migrating to the module system is tracked in `TODO.md`.
+- 2026-12-09 [USER] The DP-leaf axiom scan is an allowlist of the three
+  standard axioms, kept as a speedbump.
 - 2026-12-10 [USER] Confirmed: a docs-only merge to `main` uses the fast gate
   (the 2026-12-09 [AGENT] proposal below).
 - 2026-12-10 [USER] `AGENTS.md` is the canonical working-rules file;

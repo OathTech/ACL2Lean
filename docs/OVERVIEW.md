@@ -111,7 +111,10 @@ conflating them is the standing documentation hazard here.
 match against a zero-import challenge file, a permitted-axioms check pinned to
 the classical trio, and replay of the exported proof terms from an empty
 environment by BOTH Lean's kernel and [nanoda](https://github.com/ammkrn/nanoda_lib),
-an independently developed Rust kernel. `just validate-products` runs it; the
+an independently developed Rust kernel. That check last passed at Lean
+v4.33.0 (2026-12-09); at v4.35.0 it is red for a toolchain reason and the
+whole-project kernel replay `lake check` is the working independent check
+(status in the README below). `just validate-products` runs it; the
 harness, its trust boundaries, and the tool-fetch instructions are in
 [`validation/README.md`](../validation/README.md).
 
@@ -293,8 +296,8 @@ lake exe acl2lean eval "<expr>"         # evaluate an s-expression
 ```
 
 `just validate-products` re-checks the mirror products through the external
-comparator + nanoda kernels (see *Trust model*; tools fetched per
-`validation/README.md`). `just ci` is the conformance gate for a merge; `just claim-gate` is the full
+comparator + nanoda kernels (see *Trust model*; red at v4.35.0, status in
+`validation/README.md`); `lake check` replays the whole build through the kernel. `just ci` is the conformance gate for a merge; `just claim-gate` is the full
 recorded gate required at any commit claiming green (see `AGENTS.md` on the
 two gating tiers). When inspecting a proof, use `dump-proof-tree` — the flat
 log misleads about how nodes compose.
