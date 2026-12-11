@@ -22,12 +22,23 @@ Read "What this does and does not establish" before quoting it: `symFull` is
 a reading chosen to make the symbol/package axioms true, not something the
 evaluator implements.
 
+**Extension (2026-12-11): worlds with book-defined functions.** The Kestrel
+logic has no definitional principle, so a defun enters only as a hypothesis
+`f(xs) = body` in `Φ`. For a world `w` meeting `WorldOK` and functions total
+in `w`, those hypotheses are valid in `worldStruct w symFull` (the model
+above with the world's total functions read as `evalOpt` computes them), so
+everything provable from them is valid there (`soundness_world`). It is
+instantiated on a real book (`Soundness/RevBook.lean`): the replayed
+statement `app-assoc` cannot be refuted from the book's definitional axioms.
+See "Book-defined functions" below.
+
 ## What is proved
 
 Build: `lake build Soundness` from the repo root.
 There is no `sorry`, `axiom` or `native_decide` in `Soundness/`.
 `Soundness/Audit.lean` prints `#print axioms` for the theorems below and for
-every per-axiom obligation (216 lines); each should read
+every per-axiom obligation (255 lines, 39 of them for the world-function
+result); each should read
 `[propext, Classical.choice, Quot.sound]`.
 
 1. **THE HEADLINE: `soundness_symFull`, `soundness_exists`**
@@ -90,6 +101,12 @@ every per-axiom obligation (216 lines); each should read
 9. **`ordLt_wf`** (`Soundness/Ordinal.lean`) — `O<` restricted to `O-P` is
    well-founded on `SExpr` (needed by the induction rule), by an order
    embedding into Mathlib's `ONote`.
+10. **`soundness_world`**, **`world_holds_not_refutable`**,
+    **`provable_evalOpt_world`**, **`replayed_not_refutable`**
+    (`Soundness/WorldTarget.lean`) and the instance
+    **`RevBook.app_assoc_not_refutable`** (`Soundness/RevBook.lean`) — items
+    1 and 7 for worlds with book-defined functions; statements and
+    hypotheses in "Book-defined functions" below.
 
 Obligation count (11 rules + 33 formula axioms + 87 term axioms + `ordLt_wf`
 + `bridge` + 16 agreement statements + `bridge_defs` = 150):
@@ -209,6 +226,147 @@ definition, then `callBuiltin`, all by NAME; `ourFn` tries `IF`, then
 `callBuiltin`, then `defFn`. They agree on `EvaluableDefs` terms because the
 world shadows no builtin (`HasKestrelDefs.noShadow`) and none of the 15 names
 is a builtin or a special form (`defined_agree`).
+
+## Book-defined functions: worlds built from a proof log
+
+Files: `WorldStruct.lean` (the structure, `WorldOK`, definitional axioms),
+`WorldCompat.lean` (a decidable condition for `WorldOK`), `WorldBridge.lean`
+(evaluator convergence, `bridge_world`), `Translate.lean` (logged terms to
+Kestrel terms, `defAxioms`), `WorldTotal.lean` and `DriverTotal.lean`
+(totality from the replay driver), `WorldTarget.lean` (the statements),
+`RevBook.lean` and `BetaBook.lean` (two real books).
+
+**The structure.** `Total w f n`: `f` applied to any `n` values converges
+in `w` (`∃ v, ApplyConv w f vs v`). `worldSym w sym` is `sym` overridden at
+every (symbol, argument list) whose name `w` defines and that is total in
+`w` at that arity, by the value `evalOpt` converges to;
+`worldStruct w sym := ourStruct (worldSym w sym)`. A world function that is
+not total at an arity is left to `sym` there. Dispatch is by name, as in
+`ourStruct`: the Kestrel symbol's package is ignored, and the world entry
+looked up is the ACL2-package symbol of that name.
+
+**What the world must satisfy: `WorldOK w`** (three fields):
+
+- `noShadow`: no definition under a name `callBuiltin` answers for;
+- `reserved`: no definition under `IF`, the five symbol/package primitives,
+  or `BAD-ATOM<=`;
+- `agree`: where the world defines one of the 16 Kestrel-defined names,
+  whatever its definition converges to is the value of the Lean function
+  `ourStruct` uses (`defFn` is consulted before `sym`).
+
+`WorldCheck w` is a decidable sufficient condition (`WorldOK.of_check`): no
+definition under a name in `builtinNames` or `reservedNames`, and
+`KestrelCompat w`: under each of the 16 names, no definition or ACL2's own
+(`kdef`). A log-built world holds the ground-zero snapshot of only some of
+the 16, so `HasKestrelDefs` does not apply to it; `agree_of_compat` extends
+the world by the missing definitions and carries convergence up by
+`evalOpt_world_mono`. `MEMBER-SYMBOL-NAME` is covered honestly: on a cons
+list its definition converges to nothing (BUG-029), so `agree` says nothing
+there and the function is not `Total`; it therefore has no definitional
+axiom from the world, and the structure reads it as `Ext.memberSymbolName`
+(which satisfies the Kestrel axiom). The other special-form names (`QUOTE`,
+`LET`, `LET*`, `LAMBDA`) need not be excluded for the model statements;
+calls of them are outside the evaluator-form statements.
+
+**Definitional axioms.** `Denotes w S b B`: under any valuation `ρ` and any
+environment binding `B`'s variables as `ρ` values them, `evalOpt` converges
+on `b` in `w` to `evalTerm S ρ B`. `IsDefAxiom w S ψ`: `ψ` is `f(xs) = B`
+for a function `w` defines with formals `xs` (none repeated) and a body `B`
+denotes, total in `w`, `B` having no variable outside `xs`.
+`defAxiom_valid`: under `WorldOK w`, such a `ψ` is valid in
+`worldStruct w sym`, for every `sym`.
+
+**The translation.** `translate w tot b : Option KTerm` for a logged
+(translated) ACL2 term `b`, `tot` listing the world functions, with
+arities, that may be called; `translate_denotes`: if it returns `B`, the
+world is `WorldOK` and the listed functions are total, then `B` denotes `b`.
+Covered: variables; `NIL`, integers, strings, characters (bare or quoted)
+and quoted `T`, and quoted conses of these; `IF`; evaluator builtins at
+fixed arity; listed world functions; lambda applications whose body uses
+exactly its formals (substituted away: the Kestrel syntax has no binder).
+Refused (`none`, never a stand-in): quoted symbols other than `T`/`NIL`
+and keywords (their Kestrel terms are `INTERN-IN-PACKAGE-OF-SYMBOL` calls;
+not done), rational and complex constants, `LET`/`LET*`, the variadic
+builtin `LIST`, symbols outside the ACL2 package or with non-ASCII names, a
+lambda with an unused formal or a free variable, and calls of anything not
+listed. `defAxioms w tot : Finset KFormula` is the set of `f(xs) = B` for
+the listed functions whose body translates.
+
+A function symbol gets the package the Kestrel axioms use (`ksym`:
+`COMMON-LISP` for names on the Kestrel import list, else `ACL2`;
+`ksym_spot` checks ten names). Evaluator builtins the Kestrel logic does
+not axiomatise (`ENDP`, `ZP`, `1+`, `NFIX`, `LEXORDER`, `EXPT`, …) are
+accepted in translated terms: the structure reads them by `callBuiltin`,
+and to the logic they are function symbols with no axioms.
+
+**The statements** (`WorldTarget.lean`), all under `WorldOK w`:
+
+    theorem soundness_world (hw : WorldOK w) {Φ : Finset KFormula}
+        (hΦ : ∀ ψ ∈ Φ, IsDefAxiom w (worldStruct w symFull) ψ) {φ : KFormula}
+        (h : Provable Φ φ) : Valid (worldStruct w symFull) φ
+
+    theorem soundness_world_defAxioms (hw : WorldOK w) {tot : List (String × Nat)}
+        (htot : ∀ p ∈ tot, Total w p.1 p.2) {φ : KFormula}
+        (h : Provable (defAxioms w tot) φ) : Valid (worldStruct w symFull) φ
+
+`soundness_world_of` is the same for every `sym` whose override still meets
+the three assumptions, and `soundness_world_interp` for every reading
+`interp kestrelImports base` (the override commutes with `interp`:
+`worldSym_interp`). `world_holds_not_refutable` /
+`world_defAxioms_not_refutable`: a formula that holds in the structure at
+one valuation has no refutation from the definitional axioms.
+`provable_evalOpt_world`: a provable `t ≠ NIL` with `t` in `EvaluableIn w`
+(calls: 3-argument `IF`, builtins, functions `w` defines that are total)
+evaluates to non-`NIL` under `evalOpt` in `w`; `EvaluableDefs.toIn` shows
+this class contains `EvaluableDefs` in a `HasKestrelDefs` world, so it
+generalises `provable_evalOpt_defs`. `provable_evalOpt_translate`: the same
+for a logged term and its translation. `replayed_not_refutable`: a term
+`evalOpt` evaluates to non-`NIL` in every environment (a replayed
+statement) has a translation `B` with neither `B = NIL` nor `¬ (B ≠ NIL)`
+provable from `defAxioms w tot`.
+
+**Totality** is a hypothesis of all of these. For a pipeline world it is
+discharged by the replay driver's own proofs: `world_total% dev world "FN"`
+(`DriverTotal.lean`) returns the term `buildTotalEnv` builds from the log's
+admission data, and `total_of_driver1`–`3` restate it over argument values.
+Nothing in `Soundness/` proves a book function total by hand.
+
+**The instance** (`RevBook.lean`): the book `recon-tests/02-rev`, world
+`revWorldD` (what `derive_world` builds from the log: `APP`, `REV` and ten
+ground-zero snapshot defuns), replayed statement `appAssocReplayedCond`.
+`revWorld_ok` is `WorldCheck` by kernel evaluation; `revWorld_total` is the
+driver's 12 totality proofs; `revAxioms := defAxioms revWorldD revTot` has
+11 members (`revAxioms_card`), `LENGTH` having none because its body quotes
+the symbol `LIST` (`length_no_axiom`); `appAxiom_mem` and `revAxiom_mem`
+exhibit the `APP` and `REV` axioms.
+
+    theorem app_assoc_not_refutable :
+        ¬ Provable revAxioms (.eq appAssocTerm constNil) ∧
+          ¬ Provable revAxioms (.not (.neq appAssocTerm constNil))
+
+`appAssocTerm` is `(equal (app (app a b) c) (app a (app b c)))` and
+`appAssoc_translate` shows it is `translate` of the replayed statement's
+term. `BetaBook.lean` runs the same on `pattern-tests/p2-beta-preprocess`,
+whose function `G` has a lambda body: `g_axiom` is the computed axiom
+`(g n) = (binary-* (binary-+ n 1) (binary-+ n 1))`.
+
+**Outside this result.**
+
+- Constrained functions (`encapsulate`, `defchoose`): they have no world
+  entry, and their constraints are not definitional axioms. A statement
+  about them is not covered.
+- Functions that are not total in `w`, or whose totality the driver does
+  not prove: no axiom, and the structure reads them as `sym` does.
+- Bodies and statements `translate` refuses (list above). In particular a
+  statement with a quoted symbol constant is not covered.
+- That `defAxioms` contains an axiom for EVERY function of a world: it has
+  one per listed function whose body translates; the count is a per-world
+  fact (`revAxioms_card`).
+- Provability: nothing here says the Kestrel logic PROVES `app-assoc` from
+  the axioms. The result is that it cannot refute it.
+- The induction principle a book's defuns justify in ACL2 beyond the
+  Kestrel induction rule, and anything else an ACL2 `defun` event adds
+  (type prescriptions, executable counterparts, guards).
 
 ## What is refuted (findings about the model)
 
@@ -430,15 +588,18 @@ It does not establish:
   `intern-in-package-of-symbol`, so the evaluator-form theorems do not cover
   terms containing one;
 - anything about `evalOpt` on `MEMBER-SYMBOL-NAME` beyond the divergence
-  above, or on any world function other than the 15: user defuns, `let`,
-  `lambda` and the other special forms are outside `EvaluableDefs`;
+  above, or on a world function that is not total, or on surface `let`:
+  these are outside `EvaluableIn` and `translate` ("Book-defined
+  functions" above says what is inside);
 - that a world the pipeline builds from a full proof log satisfies
   `HasKestrelDefs`. The instance is proved for `kestrelWorld`, and
   `kestrelWorld` is checked (by `#guard`, not by a theorem) to be what
-  `Development.toWorld` builds from the 16 captured records. For a larger
-  world the two fields are lookups, decidable per world; `noShadow` also
-  relies on `builtinNames` listing every `callBuiltin` arm, which the main
-  project checks by script (`scripts/check-no-shadow.sh`), not in Lean;
+  `Development.toWorld` builds from the 16 captured records. A log-built
+  world holds only some of the 16; the condition that applies to it is
+  `WorldOK`, proved for `revWorldD` and `betaWorldD` by evaluating
+  `WorldCheck`, and not proved for pipeline worlds in general (it is one
+  `decide` per world). `callBuiltin_mem` proves that `builtinNames` covers
+  every name `callBuiltin` answers for;
 - that the captured bodies are ACL2's definitions, beyond the capture itself:
   the records come from the instrumented fork's emission
   (`emit-ground-zero-defuns`, `acl2/ld.lisp`), which is our code;
@@ -462,7 +623,13 @@ per Kestrel axiom) → `Symbols.lean`, `Ordinal.lean`, `Bridge.lean`;
 definitions, `kestrelWorld`) → `DefsProvenance.lean` (checks against the
 capture in `defs/`) and `Agree.lean` (agreement) → `BridgeDefs.lean` →
 `Target.lean` (statements for every interpretation) → `SymTarget.lean` (the
-exhibited interpretation and the headline) → `Audit.lean`.
+exhibited interpretation and the headline) → `WorldStruct.lean` →
+`WorldCompat.lean`, `WorldBridge.lean` → `Translate.lean` →
+`WorldTarget.lean`; `WorldStruct.lean` → `WorldTotal.lean` →
+`DriverTotal.lean`; all → `RevBook.lean`, `BetaBook.lean` → `Audit.lean`.
+`DriverTotal.lean`, `RevBook.lean` and `BetaBook.lean` import the replay
+pipeline (`ACL2Lean/Imported/Waypoints/`); the other files import only the
+core model.
 
 ## Known warnings
 

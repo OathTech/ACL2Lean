@@ -1,5 +1,8 @@
 import Soundness.Target
 import Soundness.SymTarget
+import Soundness.WorldTarget
+import Soundness.RevBook
+import Soundness.BetaBook
 
 /-!
 # Axiom audit
@@ -14,7 +17,9 @@ of the Kestrel logic, all proved valid — 67 term axioms for every
 interpretation `sym` with `SymLayer` and `BadAtomLeqInterp`, the 20
 symbol/package axioms for the exhibited interpretation `symFull`. No axiom
 is refuted and none is assumed. One agreement statement
-(`MEMBER-SYMBOL-NAME`) is false.
+(`MEMBER-SYMBOL-NAME`) is false. World functions: the model theorems hold in
+`worldStruct w symFull` under `WorldOK w` and totality, and are instantiated
+on the book `02-rev` (last two blocks).
 -/
 
 open ACL2.Soundness
@@ -266,3 +271,52 @@ open ACL2.Soundness
 #print axioms symFull_symbol_const
 #print axioms nil_package_forced
 #print axioms no_empty_package
+
+-- WORLD FUNCTIONS (`Soundness/WorldStruct.lean`, `WorldCompat.lean`,
+-- `WorldBridge.lean`, `Translate.lean`, `WorldTotal.lean`, `WorldTarget.lean`):
+-- soundness, non-refutation and the evaluator form with book-defined functions
+#print axioms soundness_world
+#print axioms soundness_world_defAxioms
+#print axioms soundness_world_interp
+#print axioms soundness_world_of
+#print axioms world_holds_not_refutable
+#print axioms world_defAxioms_not_refutable
+#print axioms provable_evalOpt_world
+#print axioms provable_evalOpt_translate
+#print axioms valid_of_evTrue
+#print axioms replayed_not_refutable
+#print axioms defAxiom_valid
+#print axioms worldStruct_fn
+#print axioms worldSym_interp
+#print axioms WorldOK.of_check
+#print axioms agree_of_compat
+#print axioms callBuiltin_mem
+#print axioms worldOK_empty
+#print axioms worldOK_kestrelWorld
+#print axioms bridge_world
+#print axioms translate_denotes
+#print axioms defAxioms_isDefAxiom
+#print axioms total_of_quoted
+#print axioms EvaluableDefs.toIn
+
+-- THE INSTANCE (`Soundness/RevBook.lean`): the book `02-rev`, world
+-- `revWorldD`, replayed statement `app-assoc`
+#print axioms RevBook.app_assoc_not_refutable
+#print axioms RevBook.appAssoc_valid
+#print axioms RevBook.rev_soundness
+#print axioms RevBook.rev_consistent
+#print axioms RevBook.revWorld_ok
+#print axioms RevBook.revWorld_total
+#print axioms RevBook.revTot_all
+#print axioms RevBook.revAxioms_card
+#print axioms RevBook.appAxiom_mem
+#print axioms RevBook.revAxiom_mem
+#print axioms RevBook.appAssoc_translate
+
+-- a logged body with a lambda (`Soundness/BetaBook.lean`): book
+-- `p2-beta-preprocess`, world `betaWorldD`
+#print axioms BetaBook.g_axiom
+#print axioms BetaBook.g_body
+#print axioms BetaBook.betaWorld_total
+#print axioms BetaBook.beta_soundness
+#print axioms ksym_spot

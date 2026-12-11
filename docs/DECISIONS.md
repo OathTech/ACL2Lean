@@ -35,6 +35,29 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
   that theorem false; raised with the owner. (g) Found and left open:
   BUG-039 (a book redefining its own function), BUG-040 (`make-event`),
   BUG-041 (a `.lisp` defun body that is a lone string or several forms).
+- 2026-12-11 [AGENT] Soundness with book-defined functions
+  (`mdd/soundness-defs`): (a) the structure is `ourStruct (worldSym w sym)`,
+  `worldSym` overriding `sym` only where the world defines the name AND the
+  function is total at that arity; a partial function keeps `sym`'s reading
+  and gets no axiom. (b) The condition on worlds about the 16
+  Kestrel-defined names is semantic (`WorldOK.agree`), with a decidable
+  sufficient lookup condition (`KestrelCompat`: absent or ACL2's own
+  definition), because a log-built world holds only some of the 16 and
+  `HasKestrelDefs` asks for all. (c) Lambda applications are translated by
+  substitution, and only when the body uses exactly its formals; a lambda
+  with an unused formal is refused, not approximated. (d) Quoted symbols
+  other than `T`/`NIL`, keywords and non-integer numbers are refused by the
+  translation. (e) Function symbols get the package of the Kestrel import
+  list (`ksym`). (f) Evaluator builtins the Kestrel logic does not
+  axiomatise are accepted in translated terms as symbols the logic knows
+  nothing about. (g) Totality for the instance comes from the replay
+  driver's `buildTotalEnv` through a new elaborator in `Soundness/`
+  (`world_total%`), calling the driver's public functions; the driver is
+  unchanged. (h) The `Soundness` library now imports the replay pipeline in
+  three files (`DriverTotal`, `RevBook`, `BetaBook`); the general theorems
+  still import only the core model. (i) The instance book is
+  `recon-tests/02-rev` (statement `app-assoc`); `p2-beta-preprocess` is a
+  second world, used to check the lambda arm on a logged body.
 - 2026-12-11 [AGENT] Carrying out the first refusal batch
   (`mdd/refusal-batch`): (a) `Symbol.isNamed` compares the package as well
   as the name everywhere, not only in the evaluator, so special forms, `T`

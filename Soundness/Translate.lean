@@ -59,6 +59,15 @@ def ksym (n : String) : KSymbol :=
 
 theorem kname_ksym {n : String} (h : AsciiS n) : kname (ksym n) = n := dec_bytes h
 
+/-- `ksym` gives the symbols the Kestrel axioms are written with (a spot
+    check on names from both packages, not a statement about all of them). -/
+theorem ksym_spot :
+    ksym "IF" = lispSym "IF" ∧ ksym "EQUAL" = lispSym "EQUAL" ∧ ksym "CONS" = lispSym "CONS" ∧
+      ksym "CONSP" = lispSym "CONSP" ∧ ksym "CAR" = lispSym "CAR" ∧ ksym "CDR" = lispSym "CDR" ∧
+      ksym "BINARY-+" = acl2Sym "BINARY-+" ∧ ksym "BINARY-*" = acl2Sym "BINARY-*" ∧
+      ksym "O-P" = acl2Sym "O-P" ∧ ksym "ACL2-COUNT" = acl2Sym "ACL2-COUNT" := by
+  decide +kernel
+
 /-- The Kestrel symbol for an evaluator symbol, if it is an ACL2-package
     symbol with an ASCII name. -/
 def ksymOf? (s : Symbol) : Option KSymbol :=

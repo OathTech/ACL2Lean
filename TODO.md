@@ -60,11 +60,27 @@ charter or the archive carry the record.
       one-form `eval`). NOT done there, needs the owner: an environment
       binding for `T` still overrides the constant, and stopping that makes
       `Soundness.bridge` false as stated (a Kestrel variable may be named
-      `T`). Left open: BUG-038..041; (d) pipeline worlds
-      beyond the 16 definitions; `noShadow` as a theorem; quoted symbol
-      constants are outside `Evaluable`. Settled: `0/0` stays refused
+      `T`). Left open: BUG-038..041; (d) quoted symbol
+      constants are outside `Evaluable` and `translate`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.
       Details: `Soundness/README.md`.
+- [ ] **Soundness with book-defined functions (`Soundness/World*.lean`,
+      `Translate.lean`, branch `mdd/soundness-defs`, 2026-12-11).** Result,
+      zero `sorry`: for a world meeting `WorldOK` and functions total in
+      it, the definitional axioms are valid in `worldStruct w symFull`, so
+      whatever Kestrel's logic proves from them is valid
+      (`soundness_world`), with non-refutation and the evaluator form.
+      Instance on the real book `02-rev`: `app-assoc` cannot be refuted
+      from the book's 11 computed axioms (`RevBook.app_assoc_not_refutable`),
+      totality taken from the replay driver (`world_total%`). Awaiting:
+      owner review and merge. Open: (a) `translate` refuses quoted symbols
+      other than `T`/`NIL`, rationals, and lambdas with an unused formal;
+      (b) constrained functions (`encapsulate`, `defchoose`) and non-total
+      definitions are outside; (c) `WorldOK` is checked per world, not
+      proved of `Development.toWorld` in general; (d) `conv_lambda` and
+      `bindArgs_get` follow the current binder handling in `EvalOpt.lean`
+      and need a look when `mdd/model-integrated`'s binder change lands.
+      Details: `Soundness/README.md`, "Book-defined functions".
 - [ ] **ACL2 fork: merge with master (after the soundness merge).** The
       fork is at the 8.7 release (`mdd/acl2-8.7`, nothing moved). Kestrel's
       model follows master after 2026-10-19, where `ABS`, `CODE-CHAR`,
