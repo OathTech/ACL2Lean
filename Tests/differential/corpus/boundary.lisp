@@ -115,8 +115,8 @@
 ; double-colon internal access and dotted symbols.
 ;@ match
 'acl2::foo
-;@ match
-'keyword::foo
+; (`'keyword::foo` was a control here until 2026-12-11; the reader now
+; refuses every prefix but `acl2::` — BUG-035, pinned in reader-refusals.lisp.)
 ;@ match
 'foo.bar
 ; A colon INSIDE a |…| escape is a genuine colon-in-name symbol (NOT a

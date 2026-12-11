@@ -66,8 +66,9 @@
 (lexorder 'abc :abc)
 ;@ match
 (lexorder :aaa :bbb)
-;@ match
-(lexorder 'acl2::foo 'common-lisp::foo)
+; (`(lexorder 'acl2::foo 'common-lisp::foo)` was here until 2026-12-11; the
+; reader now refuses every prefix but `acl2::` — BUG-035, pinned in
+; reader-refusals.lisp.)
 
 ; ── nil / t are ORDINARY SYMBOLS (COMMON-LISP), NOT special "smallest": a
 ;    number/char/string sorts BEFORE them; nil ("NIL") < t ("T") by name. This

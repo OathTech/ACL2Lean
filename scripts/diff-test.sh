@@ -208,11 +208,12 @@ for file in "${files[@]}"; do
       form="${iso_forms[$i]}"
       # ACL2, isolated: value line after the @@GO@@ marker, or <refused> on any
       # read/translate/interface error (incl. the session-halting float error).
+      # A reader-level rejection (an illegal comma) prints `HARD ACL2 ERROR`.
       { echo '(set-guard-checking nil)'; [[ -n "$book" ]] && printf '(ld "%s")\n' "$book";
         echo '(cw "@@GO@@~%")'; printf '%s\n' "$form"; echo '(good-bye)'; } > "$tmp/iso.in"
       "$ACL2_BIN" --no-sysinit < "$tmp/iso.in" > "$tmp/iso.raw" 2>&1
       local_acl2=""
-      if sed -n '/@@GO@@/,$p' "$tmp/iso.raw" | grep -qaE '^ACL2 Error|^Error:|floating-point input|Halted'; then
+      if sed -n '/@@GO@@/,$p' "$tmp/iso.raw" | grep -qaE '^ACL2 Error|^HARD ACL2 ERROR|^Error:|floating-point input|Halted'; then
         local_acl2="<refused>"
       else
         local_acl2="$(sed -n '/@@GO@@/,$p' "$tmp/iso.raw" | grep -av '@@GO@@' \
@@ -272,11 +273,11 @@ for file in "${files[@]}"; do
       flush()
       line=$0; sub(/^ACL2 !?>/,"",line)
       seg=line; started=1; err=0
-      if (line ~ /ACL2 Error|Halted|floating-point input/) err=1
+      if (line ~ /ACL2 Error|HARD ACL2 ERROR|Halted|floating-point input/) err=1
       next
     }
     started {
-      if ($0 ~ /ACL2 Error|Halted|floating-point input/) err=1
+      if ($0 ~ /ACL2 Error|HARD ACL2 ERROR|Halted|floating-point input/) err=1
       seg = seg " " $0
     }
     function flush() {

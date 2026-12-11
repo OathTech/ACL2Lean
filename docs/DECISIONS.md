@@ -12,6 +12,21 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-11 [AGENT] Carrying out the first refusal batch
+  (`mdd/refusal-batch`): (a) `Symbol.isNamed` compares the package as well
+  as the name everywhere, not only in the evaluator, so special forms, `T`
+  and event/hint heads are recognised only as ACL2-package symbols; builtins
+  go through `callBuiltinSym`, and the replay lemmas about builtin calls are
+  restated over it. A foreign-package head that the world defines is still
+  called. (b) Checks that were deliberately name-based stay so, written
+  with `.name ==` (`dpOpqKeyOk`, `dumbNegateLit`). (c) `let*` may still
+  rebind a variable (ACL2 allows it); only `let` and lambda refuse a repeat.
+  (d) A ground-zero snapshot defun named as a builtin is still accepted by
+  log parsing (it is ACL2's own definition, kept out of the world); every
+  other builtin-named defun, and any defun named as a special form,
+  hard-fails. (e) Where ACL2 accepts and the reader now refuses: BUG-034
+  (backquote), BUG-035 (package prefixes), BUG-036 (form feed), BUG-037
+  (`::foo`); BUG-017 and BUG-018 are closed.
 - 2026-12-11 [USER] A noisy refusal is preferred to a made-up or placeholder
   meaning anywhere the model, reader or evaluator defines meaning; existing
   tricks of that kind are to be collapsed to refusals. First batch approved:

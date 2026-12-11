@@ -104,11 +104,11 @@ theorem bindArgs_get_tail {g f : Symbol} {fs : List Symbol} {v : SExpr}
 
 /-- `callBuiltin` bridge for LEXORDER (the trusted-core comparison). -/
 theorem callBuiltin_lexorder_gen (a b : SExpr) :
-    callBuiltin "LEXORDER" [a, b] = some (lexorder a b) := rfl
+    callBuiltinSym { name := "LEXORDER" } [a, b] = some (lexorder a b) := rfl
 
 /-- `callBuiltin` bridge for CONS. -/
 theorem callBuiltin_cons_gen (a b : SExpr) :
-    callBuiltin "CONS" [a, b] = some (Logic.cons a b) := rfl
+    callBuiltinSym { name := "CONS" } [a, b] = some (Logic.cons a b) := rfl
 
 /-! ### THE `userFn` MEASURE ROW's generic support (R4 wave 2g)
 

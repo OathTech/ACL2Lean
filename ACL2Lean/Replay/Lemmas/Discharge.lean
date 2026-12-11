@@ -22,19 +22,19 @@ open ACL2
     procedure (`omega` after SExpr case-split — see the carve-out in CLAUDE.md). -/
 
 @[simp] theorem callBuiltin_zp (a : SExpr) :
-    callBuiltin "ZP" [a] = some (Logic.zp a) := by rfl
+    callBuiltinSym { name := "ZP" } [a] = some (Logic.zp a) := by rfl
 @[simp] theorem callBuiltin_lt (a b : SExpr) :
-    callBuiltin "<" [a, b] = some (Logic.lt a b) := by rfl
+    callBuiltinSym { name := "<" } [a, b] = some (Logic.lt a b) := by rfl
 @[simp] theorem callBuiltin_lexorder (a b : SExpr) :
-    callBuiltin "LEXORDER" [a, b] = some (lexorder a b) := by rfl
+    callBuiltinSym { name := "LEXORDER" } [a, b] = some (lexorder a b) := by rfl
 @[simp] theorem callBuiltin_integerp (a : SExpr) :
-    callBuiltin "INTEGERP" [a] = some (Logic.integerp a) := by rfl
+    callBuiltinSym { name := "INTEGERP" } [a] = some (Logic.integerp a) := by rfl
 @[simp] theorem callBuiltin_cons (a b : SExpr) :
-    callBuiltin "CONS" [a, b] = some (SExpr.cons a b) := by rfl
+    callBuiltinSym { name := "CONS" } [a, b] = some (SExpr.cons a b) := by rfl
 @[simp] theorem callBuiltin_implies (a b : SExpr) :
-    callBuiltin "IMPLIES" [a, b] = some (Logic.implies a b) := by rfl
+    callBuiltinSym { name := "IMPLIES" } [a, b] = some (Logic.implies a b) := by rfl
 @[simp] theorem callBuiltin_iff (a b : SExpr) :
-    callBuiltin "IFF" [a, b] = some (Logic.iff a b) := by rfl
+    callBuiltinSym { name := "IFF" } [a, b] = some (Logic.iff a b) := by rfl
 
 /-- Value-characterized convergence of a quoted constant: `(quote v) ⇒ v`. -/
 theorem re_val_quote (w : World) (env : Env) (v : SExpr) :
@@ -152,7 +152,7 @@ theorem re_conv_builtin1_reg (w : World) (env : Env) (s : Symbol) (a : SExpr)
     (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
             s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
     (h_not_def : w.defs.get? s = none)
-    (h_reg : ∀ av : SExpr, callBuiltin s.name [av] = some (g av))
+    (h_reg : ∀ av : SExpr, callBuiltinSym s [av] = some (g av))
     (ha : ∃ N, ∃ av, ∀ f ≥ N, evalOpt f w env a = some av) :
     ∃ N, ∃ v, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol s)) (.cons a .nil)) = some v := by
@@ -166,7 +166,7 @@ theorem re_conv_builtin2_reg (w : World) (env : Env) (s : Symbol) (a b : SExpr)
     (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
             s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
     (h_not_def : w.defs.get? s = none)
-    (h_reg : ∀ av bv : SExpr, callBuiltin s.name [av, bv] = some (g av bv))
+    (h_reg : ∀ av bv : SExpr, callBuiltinSym s [av, bv] = some (g av bv))
     (ha : ∃ N, ∃ av, ∀ f ≥ N, evalOpt f w env a = some av)
     (hb : ∃ N, ∃ bv, ∀ f ≥ N, evalOpt f w env b = some bv) :
     ∃ N, ∃ v, ∀ f ≥ N,

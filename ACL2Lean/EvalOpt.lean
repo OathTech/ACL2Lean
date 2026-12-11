@@ -28,17 +28,46 @@ def bindArgsOver (env : Env) : List Symbol → List SExpr → Env
   | f :: fs, v :: vs => (bindArgsOver env fs vs).insert f v
   | _, _ => env
 
-/-- The formals of a translated lambda: a proper list of symbols, or `none`
-    (a malformed binder is a frontier — never a default). Named so the
+/-- May `s` be BOUND as a variable? Not `T` and not `NIL`: ACL2 rejects a
+    `let` or lambda that binds either ("attempts to bind T, which has the
+    syntax of a constant"; observed 2026-12-11). The reader gives `nil` its
+    own constructor, so a `NIL` binder is already not a symbol; the name is
+    checked as well for terms built directly. -/
+def binderOk (s : Symbol) : Bool :=
+  !(s.isNamed "T") && !(s.isNamed "NIL")
+
+/-- The formals of a translated lambda: a proper list of symbols that may be
+    bound (`binderOk`), none repeated — or `none` (a malformed binder is a
+    frontier — never a default). ACL2 rejects a lambda with a repeated
+    formal ("attempts to bind X, which occurs more than once in the list");
+    until 2026-12-11 such a lambda evaluated here, to its FIRST actual, and
+    a lambda binding `T` changed what `T` evaluates to. Named so the
     interpreter's LAMBDA arm and the replay's scoping certificate speak of
     the SAME symbol list. -/
 def lamFormals? (formalsE : SExpr) : Option (List Symbol) :=
   match formalsE.toList? with
-  | some l => l.mapM (fun fm =>
-      match fm with
-      | .atom (.symbol fs) => some fs
-      | _ => none)
+  | some l =>
+      match l.mapM (fun fm =>
+        match fm with
+        | .atom (.symbol fs) => some fs
+        | _ => none) with
+      | some fs => if fs.all binderOk && decide fs.Nodup then some fs else none
+      | none => none
   | none => none
+
+/-- Are the binders of a surface `let` (`sequential = false`) or `let*`
+    (`sequential = true`) acceptable? Each binding must be a `(var value)`
+    pair whose `var` may be bound (`binderOk`); in a `let` no variable may
+    occur twice (ACL2 rejects it; observed 2026-12-11), while `let*` may
+    rebind (it is nested `let`s). Until 2026-12-11 a `let` with a repeated
+    variable evaluated, to the LAST binding. -/
+def letBindersOk (sequential : Bool) (bList : List SExpr) : Bool :=
+  match bList.mapM (fun b =>
+    match b.toList? with
+    | some [.atom (.symbol var), _] => some var
+    | _ => none) with
+  | some vars => vars.all binderOk && (sequential || decide vars.Nodup)
+  | none => false
 
 /-- Dispatch an ACL2 built-in primitive by normalized name, modeling ACL2's
     LOGICAL (total) semantics. Returns `none` for a primitive we do not yet model
@@ -107,6 +136,26 @@ def callBuiltin (name : String) (args : List SExpr) : Option SExpr :=
   | "HIDE", [a] => some a
   | _, _ => none
 
+/-- `callBuiltin` for a call whose head is the SYMBOL `s`: the builtin of
+    that name if `s` is in the ACL2 package, nothing otherwise (owner ruling
+    2026-12-11). Every builtin is a function of the ACL2 package or one it
+    imports from COMMON-LISP, whose canonical representation has package
+    field `"ACL2"`; `ACL2-PC::CAR` is a different symbol, with no definition
+    in ACL2 (its translate rejects `(acl2-pc::car '(1 2))`; observed
+    2026-12-11). Dispatch was by name alone, so that call evaluated to 1. -/
+def callBuiltinSym (s : Symbol) (args : List SExpr) : Option SExpr :=
+  if s.package = "ACL2" then callBuiltin s.name args else none
+
+/-- On an ACL2-package symbol, `callBuiltinSym` is `callBuiltin` on the name. -/
+theorem callBuiltinSym_of_acl2 {s : Symbol} (h : s.package = "ACL2") (args : List SExpr) :
+    callBuiltinSym s args = callBuiltin s.name args := by
+  simp [callBuiltinSym, h]
+
+/-- On a symbol of any other package, `callBuiltinSym` is nothing. -/
+theorem callBuiltinSym_of_not_acl2 {s : Symbol} (h : s.package ≠ "ACL2") (args : List SExpr) :
+    callBuiltinSym s args = none := by
+  simp [callBuiltinSym, h]
+
 /-- Every name `callBuiltin` dispatches — one entry per match arm above,
     KEPT IN SYNC (enforced by `scripts/check-no-shadow.sh` in `just ci`,
     which scrapes both and diffs). This is the NO-SHADOW exclusion set
@@ -125,6 +174,30 @@ def builtinNames : List String :=
    "EVENP", "ODDP", "EXPT", "STRING-APPEND", "NUMERATOR", "DENOMINATOR",
    "REALPART", "IMAGPART", "COMPLEX-RATIONALP", "COMPLEX", "COERCE",
    "LIST", "FORCE", "DOUBLE-REWRITE", "HIDE"]
+
+/-- The names `evalOptStep` treats as SPECIAL FORMS (as ACL2-package
+    symbols): it never looks them up in the world, so a world definition
+    under one of these names would be dead, and the name would keep the
+    special form's meaning. Log parsing refuses a defun so named. -/
+def specialFormNames : List String := ["QUOTE", "IF", "LET", "LET*", "LAMBDA"]
+
+/-- Why a logged `defun` of `name` must be refused, if it must (owner ruling
+    2026-12-11). ACL2 admits no event redefining what the evaluator already
+    gives a meaning to, so a log holding one is not a record of an ACL2
+    session; and the world built from it would be wrong either way:
+    `evalOptStep` looks a call up in the world first, so a defun named as a
+    builtin would replace the builtin, while one named as a special form
+    would never be called. The one legitimate case is a ground-zero snapshot
+    of a function `callBuiltin` models (`LEN`, `NATP`, …): that is ACL2's own
+    definition of the builtin, and `Development.toWorld` keeps it out of the
+    world. The log parser (`ProofLog.parseEvent`) throws on `some`. -/
+def defunNameRefusal? (name : String) (groundZero : Bool) : Option String :=
+  if specialFormNames.contains name then
+    some "the name is a special form of the evaluator — a log cannot define it"
+  else if !groundZero && builtinNames.contains name then
+    some "the name is an evaluator builtin and the defun is not a ground-zero \
+          snapshot — a log cannot redefine it"
+  else none
 
 /-- One step of the option-returning evaluator, parameterized by the
     recursive evaluator function. Factored out so that monotonicity
@@ -168,16 +241,20 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
         match argsExpr.toList? with
         | some [bindings, body] =>
             match bindings.toList? with
-            | some bList => do
-                -- `let*` is sequential (each value sees prior bindings: eval in `acc`);
-                -- `let` is parallel (every value sees the outer env: eval in `env`).
-                let env' ← bList.foldlM (fun acc b =>
-                  match b.toList? with
-                  | some [.atom (.symbol var), valExpr] => do
-                      let v ← rec w (if s.isNamed "LET*" then acc else env) valExpr
-                      pure (acc.insert var v)
-                  | _ => none) env
-                rec w env' body
+            | some bList =>
+                -- binders that ACL2 rejects (`T`/`NIL`; a repeat in `let`)
+                -- are a frontier, not a binding (`letBindersOk`)
+                if letBindersOk (s.isNamed "LET*") bList then do
+                  -- `let*` is sequential (each value sees prior bindings: eval in `acc`);
+                  -- `let` is parallel (every value sees the outer env: eval in `env`).
+                  let env' ← bList.foldlM (fun acc b =>
+                    match b.toList? with
+                    | some [.atom (.symbol var), valExpr] => do
+                        let v ← rec w (if s.isNamed "LET*" then acc else env) valExpr
+                        pure (acc.insert var v)
+                    | _ => none) env
+                  rec w env' body
+                else none
             | none => none
         | _ => none
       else
@@ -189,7 +266,7 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
                 if formals.length = argVals.length then
                   rec w (bindArgs formals argVals) body
                 else none
-            | none => callBuiltin s.name argVals
+            | none => callBuiltinSym s argVals
         | none => none
   | .cons (.cons (.atom (.symbol lam))
       (.cons formalsE (.cons lamBody .nil))) argsExpr =>
@@ -233,14 +310,16 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
       match argsExpr.toList? with
       | some [bindings, body] =>
           match bindings.toList? with
-          | some bList => do
-              let env' ← bList.foldlM (fun acc b =>
-                match b.toList? with
-                | some [.atom (.symbol var), valExpr] => do
-                    let v ← rec w (if s.isNamed "LET*" then acc else env) valExpr
-                    pure (acc.insert var v)
-                | _ => none) env
-              rec w env' body
+          | some bList =>
+              if letBindersOk (s.isNamed "LET*") bList then do
+                let env' ← bList.foldlM (fun acc b =>
+                  match b.toList? with
+                  | some [.atom (.symbol var), valExpr] => do
+                      let v ← rec w (if s.isNamed "LET*" then acc else env) valExpr
+                      pure (acc.insert var v)
+                  | _ => none) env
+                rec w env' body
+              else none
           | none => none
       | _ => none
     else
@@ -252,7 +331,7 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
               if formals.length = argVals.length then
                 rec w (bindArgs formals argVals) body
               else none
-          | none => callBuiltin s.name argVals
+          | none => callBuiltinSym s argVals
       | none => none := by
   rfl
 
@@ -444,7 +523,7 @@ theorem evalOptStep_mono
                   (fun acc b _ mid hmid =>
                     letFoldStep_mono f g hmono w (if s.isNamed "LET*" then acc else env) acc b mid hmid)
                   hfold
-                simp [hfold', hmono w env' _ v h]
+                simp [hfold', h.1, hmono w env' _ v h.2]
             | none => simp only [hbl] at h; exact h
           | none | some [] | some [_]
           | some (_ :: _ :: _ :: _) => simp only [htl] at h; exact h
@@ -576,7 +655,7 @@ theorem evalOptStep_world_mono
     (f g : World → Env → SExpr → Option SExpr) {w1 w2 : World}
     (hext : ∀ s d, w1.defs.get? s = some d → w2.defs.get? s = some d)
     (hnew : ∀ s, w1.defs.get? s = none →
-      w2.defs.get? s = none ∨ (∀ args, callBuiltin s.name args = none))
+      w2.defs.get? s = none ∨ (∀ args, callBuiltinSym s args = none))
     (hmono : ∀ env t v, f w1 env t = some v → g w2 env t = some v)
     (env : Env) (t : SExpr) (v : SExpr)
     (h : evalOptStep f w1 env t = some v) :
@@ -662,7 +741,7 @@ theorem evalOptStep_world_mono
                     letFoldStep_world_mono f g hmono
                       (if s.isNamed "LET*" then acc else env) acc b mid hmid)
                   hfold
-                simp [hfold', hmono env' _ v h]
+                simp [hfold', h.1, hmono env' _ v h.2]
             | none => simp only [hbl] at h; exact h
           | none | some [] | some [_]
           | some (_ :: _ :: _ :: _) => simp only [htl] at h; exact h
@@ -705,7 +784,7 @@ theorem evalOptStep_world_mono
 theorem evalOpt_world_mono {w1 w2 : World}
     (hext : ∀ s d, w1.defs.get? s = some d → w2.defs.get? s = some d)
     (hnew : ∀ s, w1.defs.get? s = none →
-      w2.defs.get? s = none ∨ (∀ args, callBuiltin s.name args = none)) :
+      w2.defs.get? s = none ∨ (∀ args, callBuiltinSym s args = none)) :
     ∀ (f : Nat) (env : Env) (t : SExpr) (v : SExpr),
       evalOpt f w1 env t = some v → evalOpt f w2 env t = some v := by
   intro f

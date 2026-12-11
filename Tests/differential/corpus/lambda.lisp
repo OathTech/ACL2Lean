@@ -50,15 +50,40 @@
 ;@ match
 (quote (lambda (y) y))
 
-; DUPLICATE bound variable (BUG-018, S2 audit 2026-07-25): ACL2's translate
-; REFUSES both spellings ("improper let expression … binds X, which occurs
-; more than once"); we evaluate — and the two spellings of ACL2's ONE
-; construct even disagree (lambda arm first-formal-wins ⇒ 1; surface LET
-; fold last-binding-wins ⇒ 2).
-;@ known-bug bug:BUG-018 lean 1
+; DUPLICATE bound variable (BUG-018, S2 audit 2026-07-25; FIXED 2026-12-11):
+; ACL2's translate REFUSES both spellings ("improper let expression … binds
+; X, which occurs more than once"). We evaluated both, and they disagreed
+; (lambda arm first-formal-wins ⇒ 1; surface LET fold last-binding-wins ⇒
+; 2); the evaluator now returns nothing for either (`lamFormals?`,
+; `letBindersOk`).
+;@ refuse
 ((lambda (x x) x) '1 '2)
-;@ known-bug bug:BUG-018 lean 2
+;@ refuse
 (let ((x '1) (x '2)) x)
+;@ refuse
+((lambda (x y x) y) '1 '2 '3)
+
+; Binding T or NIL (FIXED 2026-12-11): ACL2 refuses ("attempts to bind T,
+; which has the syntax of a constant"). We bound T, so `(let ((t '5)) t)`
+; was 5; the evaluator now returns nothing.
+;@ refuse
+(let ((t '5)) t)
+;@ refuse
+(let* ((t '5)) t)
+;@ refuse
+((lambda (t) t) '5)
+;@ refuse
+(let ((x '1) (t '5)) x)
+;@ refuse
+(let ((nil '5)) nil)
+;@ refuse
+((lambda (nil) '7) '5)
+; controls: shadowing by NESTING is not a duplicate, and binders that are
+; neither T nor NIL still bind
+;@ match
+((lambda (x) (cons x ((lambda (x) x) '2))) '1)
+;@ match
+(let ((tt '5) (nill '6)) (cons tt nill))
 
 ; lambda carrying a DECLARE form: legal ACL2 (lambda-to-let accepts length
 ; ≥ 3), unmodeled by our exact-3-shape arm — masquerade gap, documented

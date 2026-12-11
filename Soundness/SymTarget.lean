@@ -399,12 +399,18 @@ theorem symFree_subst_not_refutable (base : SymPrims) [BadAtomLeqInterp base]
 
 /-! ## 6. Which value a quoted symbol constant denotes -/
 
-/-- The value the project's reader produces for the package-qualified token
-    `p::n`, `p` and `n` already upcased and non-empty. A transcription of
-    the package-qualified branch of `ACL2Lean/Parser.lean` (the reader is a
-    `partial def`, so it cannot be reasoned about directly); the `#guard`s
-    below compare it with the reader on samples. A bare token `n` reads as
-    `readerSym "ACL2" n`. -/
+/-- The value the project's reader produced, until 2026-12-11, for the
+    package-qualified token `p::n`, `p` and `n` already upcased and
+    non-empty: a transcription of the package-qualified branch of
+    `ACL2Lean/Parser.lean` as it then stood (the reader is a `partial def`,
+    so it cannot be reasoned about directly).
+
+    Since 2026-12-11 the reader accepts only the prefix `acl2::` and refuses
+    every other one (docs/BUGS.md BUG-035), so it produces `readerSym p n`
+    only for `p = "ACL2"`: a bare token `n` and `acl2::n` both read as
+    `readerSym "ACL2" n`. For any other `p`, `readerSym p n` is a value that
+    can be built directly but that the reader no longer yields. The
+    `#guard`s below compare the two on samples. -/
 def readerSym (p n : String) : SExpr :=
   if (p = "COMMON-LISP" ∨ p = "ACL2") ∧ n = "NIL" then .nil
   else if (p = "COMMON-LISP" ∨ p = "ACL2") ∧ n = "T" then SExpr.t
@@ -419,22 +425,12 @@ def readsAs (src : String) (v : SExpr) : Bool :=
 
 #guard readsAs "car" (readerSym "ACL2" "CAR")
 #guard readsAs "acl2::car" (readerSym "ACL2" "CAR")
-#guard readsAs "common-lisp::car" (readerSym "COMMON-LISP" "CAR")
-#guard readsAs "common-lisp::car" (.atom (.symbol { package := "COMMON-LISP", name := "CAR" }))
 #guard readsAs "nil" (readerSym "ACL2" "NIL")
 #guard readsAs "acl2::nil" (readerSym "ACL2" "NIL")
-#guard readsAs "common-lisp::nil" (readerSym "COMMON-LISP" "NIL")
-#guard readsAs "common-lisp::t" (readerSym "COMMON-LISP" "T")
 #guard readsAs "t" (readerSym "ACL2" "T")
-#guard readsAs "keyword::foo" (readerSym "KEYWORD" "FOO")
+#guard readsAs "acl2::t" (readerSym "ACL2" "T")
 #guard readsAs ":foo" (readerSym "KEYWORD" "FOO")
-#guard readsAs "my-pkg::foo" (readerSym "MY-PKG" "FOO")
 #guard readsAs "foo" (readerSym "ACL2" "FOO")
-#guard readsAs "common-lisp::foo" (readerSym "COMMON-LISP" "FOO")
--- the reader upcases package prefixes, so it cannot produce a package of `j`s
-#guard readsAs "j::foo" (readerSym "J" "FOO")
--- and it refuses an empty package
-#guard !readsAs "::foo" (readerSym "" "FOO")
 
 /-- Does the reader reject `src`? -/
 def readFails (src : String) : Bool :=
@@ -442,9 +438,22 @@ def readFails (src : String) : Bool :=
   | .error _ => true
   | .ok _ => false
 
--- an escaped (lower-case) package prefix is rejected, not read
+-- every package prefix other than `acl2::` is rejected, not read; in
+-- particular the reader yields no `COMMON-LISP::` spelling of any name,
+-- imported (`car`) or not (`foo`)
+#guard readFails "common-lisp::car"
+#guard readFails "common-lisp::foo"
+#guard readFails "common-lisp::nil"
+#guard readFails "common-lisp::t"
+#guard readFails "common-lisp:car"
+#guard readFails "keyword::foo"
+#guard readFails "my-pkg::foo"
+#guard readFails "j::foo"
+#guard readFails "::foo"
+-- so is an escaped package prefix
 #guard readFails "|j|::foo"
 #guard readFails "j|j|::foo"
+#guard readFails "|COMMON-LISP|::car"
 
 /-- Upcasing never yields `junkChar`. -/
 theorem toUpper_ne_junk (c : Char) : c.toUpper ≠ junkChar := by

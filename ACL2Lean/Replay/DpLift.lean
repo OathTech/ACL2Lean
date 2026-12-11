@@ -89,11 +89,11 @@ def dpLiftF (vars : List (Symbol × SExpr)) (opq : List (SExpr × SExpr))
         match args with
         | .cons a .nil => do
           let av ← dpLiftF vars opq a
-          callBuiltin fs.name [av]
+          callBuiltinSym fs [av]
         | .cons a (.cons b .nil) => do
           let av ← dpLiftF vars opq a
           let bv ← dpLiftF vars opq b
-          callBuiltin fs.name [av, bv]
+          callBuiltinSym fs [av, bv]
         | _ => none
       else none
     | _ => none
@@ -258,10 +258,12 @@ applications — never special forms or table primitives (matching
 
 /-- An opaque key must be an application whose head NAME is neither a
     special form's nor a table primitive's (NAME-based, any package —
-    matching `collectOpaques`' name-based collection, D-B4 refined). -/
+    matching `collectOpaques`' name-based collection, D-B4 refined). The
+    names are compared directly, not through `Symbol.isNamed`, which since
+    2026-12-11 also compares the package. -/
 def dpOpqKeyOk : SExpr → Bool
   | .cons (.atom (.symbol fs)) _ =>
-    !(fs.isNamed "QUOTE") && !(fs.isNamed "IF") &&
+    !(fs.name == "QUOTE") && !(fs.name == "IF") &&
     !(dpLiftHeads.contains fs.name)
   | _ => false
 
@@ -281,7 +283,7 @@ abbrev notT (x : SExpr) : SExpr :=
 /-- A banned-NAME application is never an opaque key under WF. -/
 theorem dpOpqWF_find_banned (opq : List (SExpr × SExpr))
     (hwf : dpOpqWF opq = true) {fs : Symbol} (args : SExpr)
-    (hban : (fs.isNamed "QUOTE" || fs.isNamed "IF" ||
+    (hban : (fs.name == "QUOTE" || fs.name == "IF" ||
              dpLiftHeads.contains fs.name) = true) :
     opq.find? (fun p => p.1 == .cons (.atom (.symbol fs)) args) = none := by
   cases hfind : opq.find? (fun p => p.1 == .cons (.atom (.symbol fs)) args) with
@@ -325,7 +327,7 @@ theorem dpLiftF_quote {vars : List (Symbol × SExpr)}
 theorem dpLiftF_app_none_of_banned_name {vars : List (Symbol × SExpr)}
     {opq : List (SExpr × SExpr)} (hwf : dpOpqWF opq = true)
     {fs : Symbol} (args : SExpr)
-    (hban : (fs.isNamed "QUOTE" || fs.isNamed "IF" ||
+    (hban : (fs.name == "QUOTE" || fs.name == "IF" ||
              dpLiftHeads.contains fs.name) = true)
     (hnq : (fs == { name := "QUOTE" }) = false)
     (hnif : (fs == { name := "IF" }) = false)

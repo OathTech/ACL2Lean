@@ -52,7 +52,7 @@ theorem lexorder_eq_boolEnc (x y : SExpr) :
 /-- LEXORDER as a `corr_chain2_enc`-shaped comparison: the builtin call
     computes `boolEnc (lexorderB a b)`. -/
 theorem callBuiltin_lexorder_boolEnc (a b : SExpr) :
-    callBuiltin "LEXORDER" [a, b] = some (boolEnc (lexorderB a b)) := by
+    callBuiltinSym { name := "LEXORDER" } [a, b] = some (boolEnc (lexorderB a b)) := by
   show some (lexorder a b) = some (boolEnc (lexorderB a b))
   rw [lexorder_eq_boolEnc]
 
@@ -292,7 +292,7 @@ private def insert_sym : Symbol := { package := "ACL2", name := "INSERT" }
 private def isort_sym : Symbol := { package := "ACL2", name := "ISORT" }
 
 private theorem callBuiltin_lexorder (a b : SExpr) :
-    callBuiltin "LEXORDER" [a, b] = some (lexorder a b) := rfl
+    callBuiltinSym { name := "LEXORDER" } [a, b] = some (lexorder a b) := rfl
 
 /-- `insert`'s body as a total Lean function (shape-exact, D2) —
     GENERATED (1b retirement: the hand def this replaces is reproduced

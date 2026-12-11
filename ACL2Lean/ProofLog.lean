@@ -1,4 +1,5 @@
 import ACL2Lean.ProofLogTypes
+import ACL2Lean.EvalOpt
 
 namespace ACL2
 
@@ -956,6 +957,8 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
           | some other => throw s!"DEFUN {name}: unsupported :SOURCE \
                                   {repr other}"
         let groundZero := src == 0
+        if let some why := defunNameRefusal? name groundZero then
+          throw s!"DEFUN {name}: {why}"
         -- The admission justification: :MEASURE/:WFREL/:MEASURED travel
         -- together (recursive defun) or are all absent (non-recursive); a
         -- PARTIAL set is a malformed emission and hard-fails.
@@ -1184,30 +1187,6 @@ def parse (input : String) : Except String ProofLog := do
   for s in sexprs do
     events := events.push (← parseEvent s)
   pure { events := events.toList }
-
-/-- Pretty-print a proof log summary. -/
-def summary (log : ProofLog) : String :=
-  let steps := log.events.filter fun e => match e with | .step _ => true | _ => false
-  let inductions := log.events.filter fun e => match e with | .induction _ => true | _ => false
-  let qeds := log.events.filter fun e => match e with | .qed => true | _ => false
-  let defthms := log.events.filterMap fun e => match e with | .defthm n _ _ => some n | _ => none
-  let processors := steps.filterMap fun e => match e with
-    | .step s => some s.processor | _ => none
-  let procPairs := processors.foldl (init := ([] : List (String × Nat)))
-    fun acc p =>
-      match acc.find? (fun (k, _) => k == p) with
-      | some _ => acc.map fun (k, n) => if k == p then (k, n + 1) else (k, n)
-      | none => acc ++ [(p, 1)]
-  let lines := #[
-    s!"Proof log: {log.events.length} events",
-    s!"  Theorems: {defthms.length} ({String.intercalate ", " defthms})",
-    s!"  Steps: {steps.length}",
-    s!"  Inductions: {inductions.length}",
-    s!"  QEDs: {qeds.length}",
-    "  By processor:"
-  ]
-  let procLines := procPairs.map fun (p, n) => s!"    {p}: {n}"
-  "\n".intercalate (lines.toList ++ procLines)
 
 /-- Split a proof log into named per-theorem segments.
     Each segment starts with a (:DEFTHM name) event and ends with (:QED).

@@ -39,7 +39,7 @@ mutual
 def substFnCalls (σ : List (Symbol × List Symbol × SExpr)) :
     SExpr → SExpr
   | .cons (.atom (.symbol fs)) args =>
-    if fs.name == "QUOTE" then .cons (.atom (.symbol fs)) args
+    if fs.isNamed "QUOTE" then .cons (.atom (.symbol fs)) args
     else
       let args' := substFnList σ args
       match σ.find? (fun (fn, _, _) => fn == fs) with
@@ -253,6 +253,9 @@ theorem evalOpt_fnfree_agree (names : List Symbol) (w w' : World)
                 have hbels := fnFree_toList?_mem
                   (hels bindings (by simp)) hbl
                 have hbody := hels body (by simp)
+                by_cases hok : letBindersOk (s.isNamed "LET*") bList = true
+                case neg => rw [ite_eq_right hok, ite_eq_right hok]
+                rw [ite_eq_left hok, ite_eq_left hok]
                 refine foldlM_bind_congr _ _ _ _ bList ?_
                   (fun acc => IH acc body hbody) env
                 intro acc b hb
@@ -455,7 +458,7 @@ theorem evalOpt_fnexpand_transport
         -- QUOTE: the guard leaves the whole term; the step ignores rec
         have hid : substFnCalls σ (.cons (.atom (.symbol s)) argsExpr)
             = .cons (.atom (.symbol s)) argsExpr := by
-          rw [substFnCalls, ite_eq_left (show (s.name == "QUOTE") = true from hq)]
+          rw [substFnCalls, ite_eq_left (show (s.isNamed "QUOTE") = true from hq)]
         rw [hid]
         simp only [evalOptStep_cons_symbol, ite_eq_left hq] at h
         exact ⟨1, fun f hf => by
@@ -466,8 +469,7 @@ theorem evalOpt_fnexpand_transport
       case neg =>
       have hqf : s.isNamed "QUOTE" = false := Bool.eq_false_iff.mpr hq
       obtain ⟨hlet, hlam2, hspineWs⟩ := WellScoped_sym_parts hws hqf
-      have hqname : ¬((s.name == "QUOTE") = true) := by
-        simpa [Symbol.isNamed] using hq
+      have hqname : ¬((s.isNamed "QUOTE") = true) := hq
       by_cases hif : s.isNamed "IF" = true
       case pos =>
         -- IF: recompose branchwise; assembled by hand (the step
@@ -560,7 +562,7 @@ theorem evalOpt_fnexpand_transport
                 if formals.length = argVals.length then
                   evalOpt F w' (bindArgs formals argVals) body
                 else none
-              | none => callBuiltin s.name argVals) = some v := h
+              | none => callBuiltinSym s argVals) = some v := h
             have hlenAV : args.length = argVals.length :=
               mapM_some_length (f := fun a => evalOpt F w' env a) hmap
             have hspine' : (substFnList σ argsExpr).toList?
@@ -655,7 +657,7 @@ theorem evalOpt_fnexpand_transport
                 exact this
               | none =>
                 rw [hget] at h
-                replace h : callBuiltin s.name argVals = some v := h
+                replace h : callBuiltinSym s argVals = some v := h
                 refine ⟨Nm + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v
@@ -821,7 +823,7 @@ so a decidable shape condition covers the use. -/
 def simpleArg : SExpr → Bool
   | .atom _ => true
   | .nil => true
-  | .cons (.atom (.symbol q)) (.cons _ .nil) => q.name == "QUOTE"
+  | .cons (.atom (.symbol q)) (.cons _ .nil) => q.isNamed "QUOTE"
   | _ => false
 
 /-- Argument-spine shape check for an alias call. -/
@@ -837,7 +839,7 @@ mutual
     `substFnCalls`). -/
 def aliasArgsSimple (names : List Symbol) : SExpr → Bool
   | .cons (.atom (.symbol fs)) args =>
-    if fs.name == "QUOTE" then true
+    if fs.isNamed "QUOTE" then true
     else if names.contains fs then
       spineAllSimple args
     else aliasArgsSpine names args
@@ -911,7 +913,7 @@ theorem simpleArg_conv (σ : List (Symbol × List Symbol × SExpr))
     | some u => rfl
     | none => cases x.isNamed "T" <;> rfl
   | .cons (.atom (.symbol q)) (.cons u .nil), h => by
-    have hq : (q.name == "QUOTE") = true := by simpa [simpleArg] using h
+    have hq : (q.isNamed "QUOTE") = true := by simpa [simpleArg] using h
     refine ⟨by rw [substFnCalls, ite_eq_left hq], u, fun f hf => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     show evalOptStep (evalOpt g) w env _ = some u
@@ -1084,15 +1086,14 @@ theorem evalOpt_fncontract_transport
         -- the guard leaves the image = t: h is already about t
         rw [show substFnCalls σ (.cons (.atom (.symbol s)) argsExpr)
             = .cons (.atom (.symbol s)) argsExpr from by
-          rw [substFnCalls, ite_eq_left (show (s.name == "QUOTE") = true from hq)]]
+          rw [substFnCalls, ite_eq_left (show (s.isNamed "QUOTE") = true from hq)]]
           at h
         exact ⟨F + 1, fun f hf =>
           evalOpt_ge_fuel (F + 1) f w' env _ v h hf⟩
       case neg =>
       have hqf : s.isNamed "QUOTE" = false := Bool.eq_false_iff.mpr hq
       obtain ⟨hlet, hlam2, hspineWs⟩ := WellScoped_sym_parts hws hqf
-      have hqname : ¬((s.name == "QUOTE") = true) := by
-        simpa [Symbol.isNamed] using hq
+      have hqname : ¬((s.isNamed "QUOTE") = true) := hq
       cases hcont : (σ.map (·.1)).contains s with
       | true =>
         -- ALIAS call: the args are simple; β-contract via the substN
@@ -1357,7 +1358,7 @@ theorem evalOpt_fncontract_transport
                   if formals.length = argVals.length then
                     evalOpt F w' (bindArgs formals argVals) body
                   else none
-                | none => callBuiltin s.name argVals) = some v := h
+                | none => callBuiltinSym s argVals) = some v := h
               match hget : w'.defs.get? s with
               | some (formals, body) =>
                 rw [hget] at h
@@ -1382,7 +1383,7 @@ theorem evalOpt_fncontract_transport
                 exact hfin
               | none =>
                 rw [hget] at h
-                replace h : callBuiltin s.name argVals = some v := h
+                replace h : callBuiltinSym s argVals = some v := h
                 refine ⟨Nm + 1, fun f hf => ?_⟩
                 obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
                 show evalOptStep (evalOpt g) w' env _ = some v

@@ -134,7 +134,7 @@ theorem evalOpt_builtin_1 (f : Nat) (w : World) (env : Env)
     (h_not_def : w.defs.get? s = none)
     (h_arg : evalOpt f w env arg = some av) :
     evalOpt (f + 1) w env (.cons (.atom (.symbol s)) (.cons arg .nil))
-    = callBuiltin s.name [av] := by
+    = callBuiltinSym s [av] := by
   show evalOptStep (evalOpt f) w env _ = _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
@@ -148,7 +148,7 @@ theorem evalOpt_builtin_1 (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin s.name argVals) = _
+    | none => callBuiltinSym s argVals) = _
   simp only [List.mapM, List.mapM.loop, h_arg, List.reverse, List.reverseAux,
              Option.pure_def, h_not_def]
   rfl
@@ -162,7 +162,7 @@ theorem evalOpt_builtin_2 (f : Nat) (w : World) (env : Env)
     (h_arg1 : evalOpt f w env arg1 = some av1)
     (h_arg2 : evalOpt f w env arg2 = some av2) :
     evalOpt (f + 1) w env (.cons (.atom (.symbol s)) (.cons arg1 (.cons arg2 .nil)))
-    = callBuiltin s.name [av1, av2] := by
+    = callBuiltinSym s [av1, av2] := by
   show evalOptStep (evalOpt f) w env _ = _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
@@ -175,7 +175,7 @@ theorem evalOpt_builtin_2 (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin s.name argVals) = _
+    | none => callBuiltinSym s argVals) = _
   simp only [List.mapM, List.mapM.loop, h_arg1, h_arg2, List.reverse, List.reverseAux,
              Option.pure_def, h_not_def]
   rfl
@@ -250,7 +250,7 @@ theorem evalOpt_defn_1 (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin s.name argVals) = _
+    | none => callBuiltinSym s argVals) = _
   simp only [List.mapM, List.mapM.loop, h_arg, List.reverse, List.reverseAux,
              Option.pure_def, h_def]
   rfl
@@ -278,7 +278,7 @@ theorem evalOpt_defn_2 (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin s.name argVals) = _
+    | none => callBuiltinSym s argVals) = _
   simp only [List.mapM, List.mapM.loop, h_arg1, h_arg2, List.reverse, List.reverseAux,
              Option.pure_def, h_def]
   rfl
@@ -308,7 +308,7 @@ theorem evalOpt_defn_3 (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin s.name argVals) = _
+    | none => callBuiltinSym s argVals) = _
   simp only [List.mapM, List.mapM.loop, h_arg1, h_arg2, h_arg3, List.reverse,
              List.reverseAux, Option.pure_def, h_def]
   rfl
@@ -347,13 +347,13 @@ theorem evalOpt_congr_unary_step (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals) = (do
+    | none => callBuiltinSym fn argVals) = (do
     let argVals ← [a'].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals)
+    | none => callBuiltinSym fn argVals)
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, h]
 
 /-- One-step binary left-congruence: `(fn a b)` and `(fn a' b)` agree at `f+1`
@@ -377,13 +377,13 @@ theorem evalOpt_congr_binary_left_step (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals) = (do
+    | none => callBuiltinSym fn argVals) = (do
     let argVals ← [a', b].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals)
+    | none => callBuiltinSym fn argVals)
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, h]
 
 /-- One-step binary right-congruence: `(fn a b)` and `(fn a b')` agree at `f+1`
@@ -407,13 +407,13 @@ theorem evalOpt_congr_binary_right_step (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals) = (do
+    | none => callBuiltinSym fn argVals) = (do
     let argVals ← [a, b'].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals)
+    | none => callBuiltinSym fn argVals)
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, h]
 
 /-- Fuel-existential unary congruence (for chaining with `fuel_chain_eq`). -/
@@ -479,13 +479,13 @@ theorem evalOpt_congr_ternary1_step (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals) = (do
+    | none => callBuiltinSym fn argVals) = (do
     let argVals ← [a', b, c].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals)
+    | none => callBuiltinSym fn argVals)
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, h]
 
 /-- One-step STRICT ternary congruence, arg 2. -/
@@ -508,13 +508,13 @@ theorem evalOpt_congr_ternary2_step (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals) = (do
+    | none => callBuiltinSym fn argVals) = (do
     let argVals ← [a, b', c].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals)
+    | none => callBuiltinSym fn argVals)
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, h]
 
 /-- One-step STRICT ternary congruence, arg 3. -/
@@ -537,13 +537,13 @@ theorem evalOpt_congr_ternary3_step (f : Nat) (w : World) (env : Env)
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals) = (do
+    | none => callBuiltinSym fn argVals) = (do
     let argVals ← [a, b, c'].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
     | some (formals, body) =>
       if formals.length = argVals.length then evalOpt f w (bindArgs formals argVals) body
       else none
-    | none => callBuiltin fn.name argVals)
+    | none => callBuiltinSym fn argVals)
   simp only [List.mapM_cons, List.mapM_nil, bind_assoc, pure_bind, h]
 
 /-- Fuel-existential strict ternary congruence, arg 1 (non-IF arity-3 heads). -/
@@ -918,13 +918,13 @@ theorem evalOpt_freevar_congr (w : World) :
                        | some (formals, body) =>
                          if formals.length = argVals.length then
                            evalOpt n w (bindArgs formals argVals) body else none
-                       | none => callBuiltin s.name argVals)
+                       | none => callBuiltinSym s argVals)
                  = (args.mapM (fun a => evalOpt n w e2 a)).bind
                      (fun argVals => match w.defs.get? s with
                        | some (formals, body) =>
                          if formals.length = argVals.length then
                            evalOpt n w (bindArgs formals argVals) body else none
-                       | none => callBuiltin s.name argVals)
+                       | none => callBuiltinSym s argVals)
               rw [mapM_congr_mem (hkey args htl)]
             | none => rfl
 
@@ -948,7 +948,7 @@ theorem conv_builtin1 (w : World) (env : Env) (s : Symbol) (a : SExpr) (av rv : 
             s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
     (h_not_def : w.defs.get? s = none)
     (ha : ∃ N, ∀ f ≥ N, evalOpt f w env a = some av)
-    (hr : callBuiltin s.name [av] = some rv) :
+    (hr : callBuiltinSym s [av] = some rv) :
     ∃ N, ∀ f ≥ N, evalOpt f w env (.cons (.atom (.symbol s)) (.cons a .nil)) = some rv := by
   obtain ⟨na, ha⟩ := ha
   refine ⟨na + 1, fun f hf => ?_⟩
@@ -963,7 +963,7 @@ theorem conv_builtin2 (w : World) (env : Env) (s : Symbol) (a b : SExpr) (av bv 
     (h_not_def : w.defs.get? s = none)
     (ha : ∃ N, ∀ f ≥ N, evalOpt f w env a = some av)
     (hb : ∃ N, ∀ f ≥ N, evalOpt f w env b = some bv)
-    (hr : callBuiltin s.name [av, bv] = some rv) :
+    (hr : callBuiltinSym s [av, bv] = some rv) :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol s)) (.cons a (.cons b .nil))) = some rv := by
   obtain ⟨na, ha⟩ := ha; obtain ⟨nb, hb⟩ := hb

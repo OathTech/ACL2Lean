@@ -231,7 +231,7 @@ theorem conv_builtin1_ex (w : World) (env : Env) (s : Symbol) (a : SExpr)
     (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
             s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
     (h_no : w.defs.get? s = none)
-    (hg : ∀ v, callBuiltin s.name [v] = some (g v))
+    (hg : ∀ v, callBuiltinSym s [v] = some (g v))
     (ha : ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env a = some v) :
     ∃ N, ∃ v, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol s)) (.cons a .nil)) = some v := by
@@ -245,7 +245,7 @@ theorem conv_builtin2_ex (w : World) (env : Env) (s : Symbol) (a b : SExpr)
     (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
             s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
     (h_no : w.defs.get? s = none)
-    (hg : ∀ u v, callBuiltin s.name [u, v] = some (g u v))
+    (hg : ∀ u v, callBuiltinSym s [u, v] = some (g u v))
     (ha : ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env a = some v)
     (hb : ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env b = some v) :
     ∃ N, ∃ v, ∀ f ≥ N,

@@ -69,18 +69,12 @@
 ;    view-injectivity (the order properties rest on it). The rows below are
 ;    now regression guards. The FULL import table (e.g. 'car's true
 ;    package, symbol-package-name) remains open — the car row stays pinned. ──
-;@ match
-(equal 'common-lisp::nil nil)
-;@ match
-(equal 'common-lisp::t t)
-;@ match
-(if 'common-lisp::nil 'truthy 'falsy)
+;    SINCE 2026-12-11 the reader refuses every package prefix other than
+;    `acl2::` (BUG-035), so the `common-lisp::` rows are reader refusals;
+;    a parse error aborts a batched Lean stream, so they are pinned in
+;    reader-refusals.lisp (isolated). The `acl2::` row stays here.
 ;@ match
 (equal 'acl2::nil nil)
-;@ known-bug bug:BUG-013 lean NIL
-(equal 'car 'common-lisp::car)
-;@ match
-(lexorder 'common-lisp::nil nil)
 
 ; ── BUG-014: the KEYWORD-package duplicate (found 2026-07-12 during the
 ;    lexorder order-proof work). `keyword::foo` IS `:foo` — KEYWORD is the
@@ -92,14 +86,9 @@
 ;    KEYWORD-package tokens to the canonical `.keyword` representation and
 ;    KEYWORD-package Symbols are UNREPRESENTABLE (canonSym). Verified vs
 ;    running ACL2 2026-07-12; the rows below are regression guards. ──
-;@ match
-(equal :foo 'keyword::foo)
-;@ match
-(lexorder :foo 'keyword::foo)
-;@ match
-(lexorder 'keyword::foo :foo)
-;@ match
-(equal :nil 'keyword::nil)
+;    SINCE 2026-12-11 the reader refuses the `keyword::` prefix with every
+;    other prefix that is not `acl2::` (BUG-035); the rows are pinned as
+;    refusals in reader-refusals.lisp (isolated).
 
 ; ── BUG-015 (single-colon package markers) is pinned in boundary.lisp, not
 ;    here: the interim fix fail-CLOSES the Lean parser on `pkg:name`, and a

@@ -99,6 +99,7 @@ mutual
       obtain ⟨n, rfl⟩ : ∃ n, f = n + 1 := ⟨f - 1, by omega⟩
       have hn := hN n (by omega)
       have hname : (toSym fn).name = kname fn := rfl
+      have hpkg : (toSym fn).package = "ACL2" := rfl
       rcases hshape with ⟨hif, hlen⟩ | ⟨hnot, hbuiltin⟩
       · -- the special form IF
         obtain ⟨c, a, b, rfl⟩ : ∃ c a b, args = [c, a, b] := by
@@ -108,9 +109,9 @@ mutual
         have ha := hn a (by simp)
         have hb := hn b (by simp)
         have hq : (toSym fn).isNamed "QUOTE" = false := by
-          simp [Symbol.isNamed, hname, hif]
+          simp [Symbol.isNamed, hname, hpkg, hif]
         have hi : (toSym fn).isNamed "IF" = true := by
-          simp [Symbol.isNamed, hname, hif]
+          simp [Symbol.isNamed, hname, hpkg, hif]
         have hfn : (ourStruct sym).fn fn
             [evalTerm (ourStruct sym) ρ c, evalTerm (ourStruct sym) ρ a,
               evalTerm (ourStruct sym) ρ b] =
@@ -127,11 +128,11 @@ mutual
         simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hnot
         obtain ⟨h1, h2, h3, h4⟩ := hnot
         have hq : (toSym fn).isNamed "QUOTE" = false := by
-          simp [Symbol.isNamed, hname, h2]
+          simp [Symbol.isNamed, hname, hpkg, h2]
         have hi : (toSym fn).isNamed "IF" = false := by
-          simp [Symbol.isNamed, hname, h1]
+          simp [Symbol.isNamed, hname, hpkg, h1]
         have hl : ((toSym fn).isNamed "LET" || (toSym fn).isNamed "LET*") = false := by
-          simp [Symbol.isNamed, hname, h3, h4]
+          simp [Symbol.isNamed, hname, hpkg, h3, h4]
         have hmap := mapM_of_forall (g := evalOpt n World.empty env)
           (h := evalTerm (ourStruct sym) ρ) args hn
         have hsome := hbuiltin (args.map (evalTerm (ourStruct sym) ρ)) (by simp)
@@ -142,7 +143,7 @@ mutual
         have hdefs : World.empty.defs.get? (toSym fn) = none := rfl
         rw [evalTerm_call, hfn]
         simp only [toSExpr, evalOpt, evalOptStep_cons_symbol, hq, hi, hl, toList?_toSExprs]
-        simp [hmap, hdefs, hname, hv]
+        simp [hmap, hdefs, callBuiltinSym_of_acl2 hpkg, hname, hv]
   theorem bridge_terms : ∀ ts : List KTerm, EvaluableAll ts →
       (∀ x ∈ termsVars ts, env.get? (toSym x) = some (ρ x)) →
       ∃ N, ∀ f ≥ N, ∀ t ∈ ts, evalOpt f World.empty env (toSExpr t) =

@@ -51,7 +51,7 @@ theorem convP_builtin2 (w : World) (env : Env) (s : Symbol) (a b : SExpr)
     (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
             s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
     (h_no : w.defs.get? s = none)
-    (hg : ∀ u v, callBuiltin s.name [u, v] = some (g u v))
+    (hg : ∀ u v, callBuiltinSym s [u, v] = some (g u v))
     (hcl : ∀ u v, Pa u → Pb v → P (g u v))
     (ha : ConvToP w env a Pa) (hb : ConvToP w env b Pb) :
     ConvToP w env

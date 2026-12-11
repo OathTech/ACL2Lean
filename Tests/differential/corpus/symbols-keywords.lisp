@@ -52,12 +52,12 @@
 ;@ match
 (equal '|abc| 'ABC)
 
-; package-qualified symbols — these AGREE (control): acl2:: is the default
-; package, common-lisp:: symbols are still symbols
+; package-qualified symbols — this AGREES (control): acl2:: is the default
+; package
 ;@ match
 (equal 'acl2::foo 'foo)
-;@ match
-(symbolp 'common-lisp::car)
+; (`(symbolp 'common-lisp::car)` was here until 2026-12-11; the reader now
+; refuses every prefix but `acl2::` — BUG-035, pinned in reader-refusals.lisp.)
 ;@ match
 (symbolp (quote nil))
 

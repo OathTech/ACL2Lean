@@ -110,7 +110,7 @@ private def junkA : SExpr := .atom (.symbol { name := "JUNK" })
 def duppRec : List SExpr → Bool := chain2Rec (· == ·)
 
 private theorem callBuiltin_equal_bool (a b : SExpr) :
-    callBuiltin "EQUAL" [a, b] = some (boolEnc (a == b)) := by
+    callBuiltinSym { name := "EQUAL" } [a, b] = some (boolEnc (a == b)) := by
   rw [callBuiltin_equal]
   cases h : a == b <;> simp [Logic.equal, h, boolEnc]
 

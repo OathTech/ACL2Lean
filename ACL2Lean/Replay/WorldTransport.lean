@@ -95,18 +95,18 @@ def newKeysCoverCheck (w1 w2 : World) (news : List Symbol) : Bool :=
     `rfl` (see the module header — the P3c reconciliation). -/
 def NoBuiltins : List Symbol → Prop
   | [] => True
-  | s :: rest => (∀ args, callBuiltin s.name args = none) ∧ NoBuiltins rest
+  | s :: rest => (∀ args, callBuiltinSym s args = none) ∧ NoBuiltins rest
 
 /-- `NoBuiltins` introduction, nil (meta-builder anchor). -/
 theorem noBuiltins_nil : NoBuiltins [] := trivial
 
 /-- `NoBuiltins` introduction, cons (meta-builder step). -/
 theorem noBuiltins_cons {s : Symbol} {l : List Symbol}
-    (h : ∀ args, callBuiltin s.name args = none) (t : NoBuiltins l) :
+    (h : ∀ args, callBuiltinSym s args = none) (t : NoBuiltins l) :
     NoBuiltins (s :: l) := ⟨h, t⟩
 
 private theorem noBuiltins_spec {l : List Symbol} (h : NoBuiltins l) :
-    ∀ s ∈ l, ∀ args, callBuiltin s.name args = none := by
+    ∀ s ∈ l, ∀ args, callBuiltinSym s args = none := by
   induction l with
   | nil => intro s hs; cases hs
   | cons a rest ih =>
@@ -133,7 +133,7 @@ theorem hnew_of_cover {w1 w2 : World} {news : List Symbol}
     (hcov : newKeysCoverCheck w1 w2 news = true)
     (hnb : NoBuiltins news) :
     ∀ s, w1.defs.get? s = none →
-      w2.defs.get? s = none ∨ ∀ args, callBuiltin s.name args = none := by
+      w2.defs.get? s = none ∨ ∀ args, callBuiltinSym s args = none := by
   intro s hs
   cases hg : w2.defs.get? s with
   | none => exact .inl rfl

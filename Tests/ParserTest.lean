@@ -5,7 +5,9 @@ open ACL2
 private def parseOne (input : String) : Option SExpr :=
   match Parse.parseSExpr input.toList with
   | .ok (sx, rest) =>
-    if (Parse.skipWS rest).isEmpty then some sx else none
+    match Parse.skipWS rest with
+    | .ok [] => some sx
+    | _ => none
   | .error _ => none
 
 private def parseAll (input : String) : Option (List SExpr) :=
@@ -108,17 +110,16 @@ private def parseFails (input : String) : Bool :=
   , SExpr.ofList [.atom (.number (.int 1)), .atom (.number (.int 2)), .atom (.number (.int 3))]
   ])
 
--- Quasiquote
-#guard parseOne "`x" = some (SExpr.ofList
-  [.atom (.symbol { name := "QUASIQUOTE" }), .atom (.symbol { name := "X" })])
-
--- Unquote
-#guard parseOne ",x" = some (SExpr.ofList
-  [.atom (.symbol { name := "UNQUOTE" }), .atom (.symbol { name := "X" })])
-
--- Unquote-splicing
-#guard parseOne ",@x" = some (SExpr.ofList
-  [.atom (.symbol { name := "UNQUOTE-SPLICING" }), .atom (.symbol { name := "X" })])
+-- Backquote and comma are parse errors (owner ruling 2026-12-11; BUG-034).
+-- They were read as lists headed by the made-up symbols QUASIQUOTE / UNQUOTE
+-- / UNQUOTE-SPLICING.
+#guard parseFails "`x"
+#guard parseFails "`(a b)"
+#guard parseFails ",x"
+#guard parseFails ",@x"
+#guard parseFails "'(a ,b)"
+#guard parseFails "'(a ,@b)"
+#guard parseFails "(a`b)"
 
 -- === Comments ===
 
@@ -204,3 +205,87 @@ private def parseFails (input : String) : Bool :=
 #guard (Parse.parseAllBytes ⟨#[34, 0xE9, 34]⟩).toOption = some [.atom (.string [233])]
 #guard (Parse.parseAllBytes ⟨#[35, 92, 0xE9]⟩).toOption = some [.atom (.char 233)]
 #guard (Parse.parseAllBytes "\"€\"".toUTF8).toOption = some [.atom (.string [226, 130, 172])]
+
+-- === Refusals of 2026-12-11 (owner ruling: refuse, never a made-up meaning) ===
+
+-- Numerals are read strictly. `1_000` is a SYMBOL in ACL2 (it was the number
+-- 1000 here: Lean's `String.toInt?` takes `_` separators); `+5` is the
+-- integer 5 (it was a symbol here).
+#guard parseOne "1_000" = some (.atom (.symbol { name := "1_000" }))
+#guard parseOne "1_0/2" = some (.atom (.symbol { name := "1_0/2" }))
+#guard parseOne "1/2_0" = some (.atom (.symbol { name := "1/2_0" }))
+#guard parseOne "_1" = some (.atom (.symbol { name := "_1" }))
+#guard parseOne "+5" = some (.atom (.number (.int 5)))
+#guard parseOne "-5" = some (.atom (.number (.int (-5))))
+#guard parseOne "+5/2" = some (Logic.mkNumber 5 2)
+#guard parseOne "-5/2" = some (Logic.mkNumber (-5) 2)
+#guard parseOne "+4/2" = some (.atom (.number (.int 2)))
+#guard parseOne "+5." = some (.atom (.number (.int 5)))
+#guard parseOne "5/+2" = some (.atom (.symbol { name := "5/+2" }))
+#guard parseOne "5/-2" = some (.atom (.symbol { name := "5/-2" }))
+#guard parseOne "1/2/3" = some (.atom (.symbol { name := "1/2/3" }))
+#guard parseOne "+" = some (.atom (.symbol { name := "+" }))
+#guard parseOne "-" = some (.atom (.symbol { name := "-" }))
+#guard parseOne "1+" = some (.atom (.symbol { name := "1+" }))
+#guard parseOne "+-5" = some (.atom (.symbol { name := "+-5" }))
+#guard parseOne "#u1_000" = some (.atom (.number (.int 1000)))
+#guard parseFails "#1_0r5"
+
+-- Keyword tokens are checked.
+#guard parseFails ":"
+#guard parseFails "(:)"
+#guard parseFails "::"
+#guard parseFails "::foo"
+#guard parseFails ":a:b"
+#guard parseFails ":a::b"
+#guard parseFails ":a|b|"
+#guard parseFails ":a\\b"
+#guard parseOne ":123" = some (.atom (.keyword "123"))
+#guard parseOne ":." = some (.atom (.keyword "."))
+#guard parseOne ":a-b" = some (.atom (.keyword "A-B"))
+
+-- The only package prefix read is `acl2::`.
+#guard parseOne "acl2::car" = some (.atom (.symbol { name := "CAR" }))
+#guard parseOne "AcL2::foo" = some (.atom (.symbol { name := "FOO" }))
+#guard parseOne "acl2::nil" = some SExpr.nil
+#guard parseOne "acl2::t" = some SExpr.t
+#guard parseOne "acl2::123" = some (.atom (.symbol { name := "123" }))
+#guard parseFails "common-lisp::car"
+#guard parseFails "common-lisp::nil"
+#guard parseFails "common-lisp::t"
+#guard parseFails "common-lisp::foo"
+#guard parseFails "keyword::foo"
+#guard parseFails "acl2-pc::car"
+#guard parseFails "acl2-user::x"
+#guard parseFails "foo::bar"
+#guard parseFails "j::foo"
+#guard parseFails "acl2:car"
+#guard parseFails "common-lisp:car"
+#guard parseFails "keyword:foo"
+#guard parseFails "acl2::"
+#guard parseFails "acl2:::a"
+#guard parseFails "acl2::a::b"
+#guard parseFails "::foo"
+
+-- An unterminated block comment, a token of dots, and a form feed are errors.
+#guard parseAll "(1 2) #| open" = none
+#guard parseAll "(car '(1 2 #| x ))" = none
+#guard parseAll "#| a #| b |# still open" = none
+#guard parseAll "1 #| a #| b |# c |# 2" = some [.atom (.number (.int 1)), .atom (.number (.int 2))]
+#guard parseFails "."
+#guard parseFails "'."
+#guard parseFails ".."
+#guard parseFails "..."
+#guard parseFails "(. a)"
+#guard parseFails "(a .)"
+#guard parseFails "(a . b c)"
+#guard parseFails "(a . . b)"
+#guard parseOne "(a .b)" = some (SExpr.ofList
+  [.atom (.symbol { name := "A" }), .atom (.symbol { name := ".B" })])
+#guard parseAll "(1\x0c2)" = none
+#guard parseAll "\x0c" = none
+#guard parseAll "a\x0cb" = none
+#guard parseAll "1 \x0c 2" = none
+-- inside a string or a comment a form feed is just a character
+#guard parseAll "\"\x0c\"" = some [.atom (.string [12])]
+#guard parseAll "; \x0c\n1" = some [.atom (.number (.int 1))]

@@ -413,7 +413,7 @@ theorem native_nat_refl (n : Nat) : n = n := by
   -- equal-application's value, decode via equal's two-valuedness
   obtain ⟨v, heq, hnv⟩ := hN (N + 2) (by omega)
   have hev : evalOpt (N + 2) World.empty (envOf n) litEqXX
-      = callBuiltin "EQUAL" [enc n, enc n] :=
+      = callBuiltinSym { name := "EQUAL" } [enc n, enc n] :=
     evalOpt_builtin_2 (N + 1) World.empty (envOf n) { name := "EQUAL" }
       _ _ (enc n) (enc n) (by simp [Symbol.isNamed]) hno hvar hvar
   have hveq : v = Logic.equal (enc n) (enc n) :=

@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.." || { echo "FATAL: cannot cd to repo root" >&2; exit 2; }
 SRC=ACL2Lean/EvalOpt.lean
 fail=0
 
-arms=$(awk '/^def callBuiltin/,/^  \| _, _ => none/' "$SRC" \
+arms=$(awk '/^def callBuiltin \(/,/^  \| _, _ => none/' "$SRC" \
   | grep -oE '\|[[:space:]]*"[^"]+"' | sed -E 's/\|[[:space:]]*"//; s/"//' | sort -u)
 
 # Scrape-contract guard (audit F9b: an injected guarded catch-all —
@@ -30,7 +30,7 @@ arms=$(awk '/^def callBuiltin/,/^  \| _, _ => none/' "$SRC" \
 # and the final catch-all must start with a STRING LITERAL name; any
 # other arm head means the positional scrape no longer sees the whole
 # dispatch surface and the gate must fail rather than under-report.
-badarms=$(awk '/^def callBuiltin/,/^  \| _, _ => none/' "$SRC" \
+badarms=$(awk '/^def callBuiltin \(/,/^  \| _, _ => none/' "$SRC" \
   | grep -E '^[[:space:]]*\|' \
   | grep -vE '^[[:space:]]*\|[[:space:]]*"' \
   | grep -vE '^[[:space:]]*\| _, _ => none' || true)

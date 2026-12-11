@@ -359,10 +359,14 @@ pipeline can produce:
    terms. The evaluator already refuses the five (returns `none`), and
    `MEMBER-SYMBOL-NAME` fails on them (`memberSymbolName_diverges`);
 2. in the reader, a `COMMON-LISP::` prefix on an imported name other than
-   `NIL`/`T` (today it yields a second, distinct `CAR`: BUG-013's open row).
-   **Not implemented**: it is a change to `ACL2Lean/Parser.lean` and needs
-   the import list in the core. Until then the guarantee excludes inputs
-   with that spelling. Nothing else the reader produces is relabelled.
+   `NIL`/`T` (it yielded a second, distinct `CAR`: BUG-013's open row).
+   **Implemented 2026-12-11**, more broadly than needed: the reader refuses
+   every package prefix other than `acl2::` (docs/BUGS.md BUG-035), so it
+   needs no import list, and it produces no `COMMON-LISP::` spelling of any
+   name. The refusal is in the reader, a `partial def`: it is checked by
+   `#guard`s on samples (`Soundness/SymTarget.lean`, `Tests/ParserTest.lean`)
+   and the differential corpus, not by a theorem. Values with other package
+   fields can still be built directly; the reader no longer yields them.
 
 **The import list.** The construction is parametric in the list; it needs
 `ImportOK` (no repeated name, `NIL` and `T` imported, `ACL2-PKG-WITNESS` not
@@ -374,8 +378,9 @@ the construction depends on those five. What depends on them is which
 spellings are exceptions: with the Kestrel list as written,
 `COMMON-LISP::COERCE` is a different symbol from `COERCE` and the reader's
 two values for them are both read naturally; with the five added,
-`common-lisp::coerce` joins the spellings the reader must refuse. A reader
-refusal should use ACL2's 978 names.
+`common-lisp::coerce` joins the spellings the reader must refuse. The
+reader's refusal (2026-12-11) does not depend on the list: it refuses the
+`common-lisp::` prefix on every name.
 
 **What this is not.** A soundness result obtained by choosing an
 interpretation. It is not a claim that the
@@ -383,8 +388,10 @@ model implements the symbol/package primitives (it implements none of them),
 nor that `symFull` is ACL2's reading: on the relabelled values it is not, and
 its `PKG-IMPORTS` and `PKG-WITNESS` answer for every string as if it named a
 package with no imports. `readerSym` is a transcription of the reader's
-package-prefix branch (the reader is a `partial def`), compared with the
-reader by `#guard`s on samples, not by a theorem. The bridge theorems
+package-prefix branch as it stood before 2026-12-11 (the reader is a
+`partial def`); the reader now yields `readerSym p n` only for `p = "ACL2"`
+and refuses every other prefix, which `#guard`s check on samples, not a
+theorem. The bridge theorems
 (`Evaluable`, `EvaluableDefs`) still do not cover terms containing quoted
 symbol constants: those are calls of `intern-in-package-of-symbol`.
 
@@ -435,7 +442,10 @@ It does not establish:
 - anything about the replay pipeline, proof logs, or the faithfulness of the
   Kestrel formalisation to ACL2 itself;
 - anything about package-qualified dispatch: `ourStruct` interprets a function
-  symbol by its NAME, ignoring the package, as the evaluator does (BUG-017).
+  symbol by its NAME, ignoring the package. The evaluator did the same until
+  2026-12-11 (BUG-017); it now gives a builtin or special-form meaning only
+  to an ACL2-package symbol. The two agree on the terms the bridge covers,
+  whose function symbols `toSym` places in the ACL2 package.
 
 ## Layout
 

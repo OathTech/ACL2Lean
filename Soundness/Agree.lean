@@ -681,7 +681,7 @@ theorem symbolName_call_none (hSN : w.defs.get? (mkSym "SYMBOL-NAME") = none) (n
         = false := by decide
     simp only [Tm.toSExpr, evalOpt, evalOptStep_cons_symbol, hq, hi, hl, toList?_toSExprs_tm]
     cases (args.map Tm.toSExpr).mapM (evalOpt m w env) <;>
-      simp [hSN, callBuiltin_SYMBOL_NAME]
+      simp [hSN, callBuiltinSym_of_acl2 (s := mkSym "SYMBOL-NAME") rfl, callBuiltin_SYMBOL_NAME]
 
 /-- FINDING. On a cons list argument, `evalOpt` running ACL2's definition of
     `MEMBER-SYMBOL-NAME` returns `none` at every fuel: the agreement

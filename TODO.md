@@ -45,14 +45,16 @@ charter or the archive carry the record.
       Evaluator bridge over worlds holding ACL2's own definitions for 15 of
       16 defined functions. Awaiting: owner review and merge. Open:
       (a) the model still does not IMPLEMENT the symbol/package primitives
-      (BUG-029; BUG-013/014/017) — `symFull` is a reading, and
+      (BUG-029; BUG-013/035) — `symFull` is a reading, and
       `MEMBER-SYMBOL-NAME` is outside the bridge; (b) symbol names are Lean
       `String`s (BUG-033), bridged in `symFull` by a bijection that is
       unspecified on non-ASCII names — follow-up ruled 2026-12-11: make
       symbol, keyword and package names byte lists in the core, then delete
       `Soundness/SymNames.lean`; (c) the reader/evaluator refusal batch
-      (approved 2026-12-11, `docs/DECISIONS.md`), which includes the
-      package-prefix refusal the result relies on; (d) pipeline worlds
+      (approved 2026-12-11, `docs/DECISIONS.md`) is on `mdd/refusal-batch`
+      with the package-prefix refusal the result relies on (BUG-034..037);
+      its two deferred parts remain: an unbound variable should refuse, and
+      surface `LET` should go; (d) pipeline worlds
       beyond the 16 definitions; `noShadow` as a theorem; quoted symbol
       constants are outside `Evaluable`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.

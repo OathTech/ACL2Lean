@@ -47,69 +47,69 @@ theorem Symbol.normalizedName_lowercase (s : Symbol)
 -- callBuiltin for specific builtins — avoids unfolding the whole match.
 -- These use the string directly, not normalizedName.
 @[simp] theorem callBuiltin_equal (a b : SExpr) :
-    callBuiltin "EQUAL" [a, b] = some (Logic.equal a b) := by rfl
+    callBuiltinSym { name := "EQUAL" } [a, b] = some (Logic.equal a b) := by rfl
 @[simp] theorem callBuiltin_not (a : SExpr) :
-    callBuiltin "NOT" [a] = some (Logic.not a) := by rfl
+    callBuiltinSym { name := "NOT" } [a] = some (Logic.not a) := by rfl
 @[simp] theorem callBuiltin_consp (a : SExpr) :
-    callBuiltin "CONSP" [a] = some (Logic.consp a) := by rfl
+    callBuiltinSym { name := "CONSP" } [a] = some (Logic.consp a) := by rfl
 @[simp] theorem callBuiltin_car (a : SExpr) :
-    callBuiltin "CAR" [a] = some (Logic.car a) := by rfl
+    callBuiltinSym { name := "CAR" } [a] = some (Logic.car a) := by rfl
 @[simp] theorem callBuiltin_cdr (a : SExpr) :
-    callBuiltin "CDR" [a] = some (Logic.cdr a) := by rfl
+    callBuiltinSym { name := "CDR" } [a] = some (Logic.cdr a) := by rfl
 @[simp] theorem callBuiltin_plus (a b : SExpr) :
-    callBuiltin "BINARY-+" [a, b] = some (Logic.plus a b) := by rfl
+    callBuiltinSym { name := "BINARY-+" } [a, b] = some (Logic.plus a b) := by rfl
 @[simp] theorem callBuiltin_times (a b : SExpr) :
-    callBuiltin "BINARY-*" [a, b] = some (Logic.times a b) := by rfl
+    callBuiltinSym { name := "BINARY-*" } [a, b] = some (Logic.times a b) := by rfl
 @[simp] theorem callBuiltin_true_listp (a : SExpr) :
-    callBuiltin "TRUE-LISTP" [a] = some (Logic.trueListp a) := by
+    callBuiltinSym { name := "TRUE-LISTP" } [a] = some (Logic.trueListp a) := by
   rfl
 
 @[simp] theorem callBuiltin_acl2_numberp (a : SExpr) :
-    callBuiltin "ACL2-NUMBERP" [a] = some (Logic.acl2Numberp a) := by
+    callBuiltinSym { name := "ACL2-NUMBERP" } [a] = some (Logic.acl2Numberp a) := by
   cases a with
   | atom x => cases x <;> rfl
   | nil => rfl
   | cons _ _ => rfl
 @[simp] theorem callBuiltin_numerator (a : SExpr) :
-    callBuiltin "NUMERATOR" [a] = some (Logic.numerator a) := by rfl
+    callBuiltinSym { name := "NUMERATOR" } [a] = some (Logic.numerator a) := by rfl
 @[simp] theorem callBuiltin_denominator (a : SExpr) :
-    callBuiltin "DENOMINATOR" [a] = some (Logic.denominator a) := by rfl
+    callBuiltinSym { name := "DENOMINATOR" } [a] = some (Logic.denominator a) := by rfl
 @[simp] theorem callBuiltin_unary_minus (a : SExpr) :
-    callBuiltin "UNARY--" [a] = some (Logic.neg a) := by rfl
+    callBuiltinSym { name := "UNARY--" } [a] = some (Logic.neg a) := by rfl
 @[simp] theorem callBuiltin_coerce (a b : SExpr) :
-    callBuiltin "COERCE" [a, b] = some (Logic.coerce a b) := by rfl
+    callBuiltinSym { name := "COERCE" } [a, b] = some (Logic.coerce a b) := by rfl
 @[simp] theorem callBuiltin_realpart (a : SExpr) :
-    callBuiltin "REALPART" [a] = some (Logic.realpart a) := by rfl
+    callBuiltinSym { name := "REALPART" } [a] = some (Logic.realpart a) := by rfl
 @[simp] theorem callBuiltin_imagpart (a : SExpr) :
-    callBuiltin "IMAGPART" [a] = some (Logic.imagpart a) := by rfl
+    callBuiltinSym { name := "IMAGPART" } [a] = some (Logic.imagpart a) := by rfl
 @[simp] theorem callBuiltin_complex_rationalp (a : SExpr) :
-    callBuiltin "COMPLEX-RATIONALP" [a] = some (Logic.complexRationalp a) := by rfl
+    callBuiltinSym { name := "COMPLEX-RATIONALP" } [a] = some (Logic.complexRationalp a) := by rfl
 @[simp] theorem callBuiltin_atom (a : SExpr) :
-    callBuiltin "ATOM" [a] = some (Logic.atom a) := by rfl
+    callBuiltinSym { name := "ATOM" } [a] = some (Logic.atom a) := by rfl
 @[simp] theorem callBuiltin_endp (a : SExpr) :
-    callBuiltin "ENDP" [a] = some (Logic.endp a) := by rfl
+    callBuiltinSym { name := "ENDP" } [a] = some (Logic.endp a) := by rfl
 @[simp] theorem callBuiltin_natp (a : SExpr) :
-    callBuiltin "NATP" [a] = some (Logic.natp a) := by rfl
+    callBuiltinSym { name := "NATP" } [a] = some (Logic.natp a) := by rfl
 @[simp] theorem callBuiltin_posp (a : SExpr) :
-    callBuiltin "POSP" [a] = some (Logic.posp a) := by rfl
+    callBuiltinSym { name := "POSP" } [a] = some (Logic.posp a) := by rfl
 @[simp] theorem callBuiltin_booleanp (a : SExpr) :
-    callBuiltin "BOOLEANP" [a] = some (Logic.booleanp a) := by rfl
+    callBuiltinSym { name := "BOOLEANP" } [a] = some (Logic.booleanp a) := by rfl
 @[simp] theorem callBuiltin_symbolp (a : SExpr) :
-    callBuiltin "SYMBOLP" [a] = some (Logic.symbolp a) := by rfl
+    callBuiltinSym { name := "SYMBOLP" } [a] = some (Logic.symbolp a) := by rfl
 @[simp] theorem callBuiltin_stringp (a : SExpr) :
-    callBuiltin "STRINGP" [a] = some (Logic.stringp a) := by rfl
+    callBuiltinSym { name := "STRINGP" } [a] = some (Logic.stringp a) := by rfl
 @[simp] theorem callBuiltin_rationalp (a : SExpr) :
-    callBuiltin "RATIONALP" [a] = some (Logic.rationalp a) := by
+    callBuiltinSym { name := "RATIONALP" } [a] = some (Logic.rationalp a) := by
   cases a with
   | atom x => cases x <;> rfl
   | nil => rfl
   | cons _ _ => rfl
 @[simp] theorem callBuiltin_nfix (a : SExpr) :
-    callBuiltin "NFIX" [a] = some (Logic.nfix a) := by rfl
+    callBuiltinSym { name := "NFIX" } [a] = some (Logic.nfix a) := by rfl
 @[simp] theorem callBuiltin_len (a : SExpr) :
-    callBuiltin "LEN" [a] = some (Logic.len a) := by rfl
+    callBuiltinSym { name := "LEN" } [a] = some (Logic.len a) := by rfl
 @[simp] theorem callBuiltin_fix (a : SExpr) :
-    callBuiltin "FIX" [a] = some (Logic.fix a) := by rfl
+    callBuiltinSym { name := "FIX" } [a] = some (Logic.fix a) := by rfl
 
 /-! ## D4 — builtin DEFINITION FACTS (external-knowledge design §D4, WP2)
 
@@ -248,21 +248,21 @@ theorem gz_def_iff (a b : SExpr) :
     `Logic.equal`, so the agreement is stated at the `callBuiltin`
     level (there is no distinct `Logic` value fn to relate). -/
 theorem gz_def_eql (a b : SExpr) :
-    callBuiltin "EQL" [a, b] = some (Logic.equal a b) := rfl
+    callBuiltinSym { name := "EQL" } [a, b] = some (Logic.equal a b) := rfl
 
 /-- `(DEFUN FORCE (X) X)` — identity. -/
 theorem gz_def_force (a : SExpr) :
-    callBuiltin "FORCE" [a] = some a := rfl
+    callBuiltinSym { name := "FORCE" } [a] = some a := rfl
 
 /-- `(DEFUN HIDE (X) X)` — identity. -/
 theorem gz_def_hide (a : SExpr) :
-    callBuiltin "HIDE" [a] = some a := rfl
+    callBuiltinSym { name := "HIDE" } [a] = some a := rfl
 
 /-- `(DEFUN IFIX (X) (IF (INTEGERP X) X '0))` — the `IFIX` builtin arm
     is an inline match, so the agreement is stated at the `callBuiltin`
     level. -/
 theorem gz_def_ifix (a : SExpr) :
-    callBuiltin "IFIX" [a]
+    callBuiltinSym { name := "IFIX" } [a]
       = some (cond (Logic.toBool (Logic.integerp a)) a
           (.atom (.number (.int 0)))) := by
   cases a with

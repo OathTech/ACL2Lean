@@ -62,7 +62,8 @@ namespace Symbol
 @[inline] def normalizedName (s : Symbol) : String :=
   s.name.map Char.toLower
 
-/-- Compare a symbol's name against a target string.
+/-- Is `s` the ACL2-package symbol called `name`?
+
     The symbol's name is stored UPPERCASE by the parser (ACL2 readtable
     :upcase; BUG-002). The target `name` must therefore ALSO be uppercase
     (all call sites use uppercase literals — "QUOTE"/"IF"/"CAR"/…). We use
@@ -71,9 +72,18 @@ namespace Symbol
     String.mapAux and blocks kernel reduction in proofs — so a
     case-folding comparator would break the by-decide reduction proofs in
     EvalLemmas/DpLift). This compares against the real stored name; it is
-    NOT a case-insensitive fold. -/
+    NOT a case-insensitive fold.
+
+    The PACKAGE is compared too (owner ruling 2026-12-11). Every name this
+    is asked about (`QUOTE`, `IF`, `LAMBDA`, `T`, event and hint heads) is a
+    symbol of the ACL2 package, or one it imports from COMMON-LISP, whose
+    canonical representation has package field `"ACL2"`. A like-named symbol
+    of another package (`ACL2-PC::IF`) is a different ACL2 object; comparing
+    names alone treated it as the special form. The name is compared FIRST:
+    most questions are answered "no" by it, so the replay's `decide` proofs
+    of those reduce as they did before the package was compared. -/
 @[inline] def isNamed (s : Symbol) (name : String) : Bool :=
-  s.name == name
+  s.name == name && s.package == "ACL2"
 
 end Symbol
 

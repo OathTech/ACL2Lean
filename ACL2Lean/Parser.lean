@@ -66,8 +66,11 @@ private def span (p : Char → Bool) : Stream → (List Char × Stream)
       else
         ([], c :: cs)
 
-partial def skipWS : Stream → Stream
-  | [] => []
+/-- Skip whitespace and comments. An UNTERMINATED `#|` block comment is an
+    ERROR, as in ACL2 (end of file inside the comment; observed 2026-12-11).
+    It was a `panic!` whose default value truncated the input silently. -/
+partial def skipWS : Stream → Except String Stream
+  | [] => .ok []
   | c :: cs =>
       if c = ';' then
         skipWS (dropWhile (fun d => d ≠ '\n') cs)
@@ -76,16 +79,16 @@ partial def skipWS : Stream → Stream
       else if c = '#' then
         match cs with
         | '|' :: rest =>
-            let rec skipBlock : Nat → Stream → Stream
+            let rec skipBlock : Nat → Stream → Except String Stream
               | 0, r => skipWS r
-              | _, [] => panic! "unterminated block comment"
+              | _, [] => .error "unterminated #| block comment"
               | d, '#' :: '|' :: r => skipBlock (d + 1) r
               | d, '|' :: '#' :: r => skipBlock (d - 1) r
               | d, _ :: r => skipBlock d r
             skipBlock 1 rest
-        | _ => c :: cs
+        | _ => .ok (c :: cs)
       else
-        c :: cs
+        .ok (c :: cs)
 
 private def readString : Stream → Except String (List UInt8 × Stream)
   | [] => .error "unterminated string"
@@ -240,6 +243,23 @@ private def readSharpF (cs : Stream) : Except String (SExpr × Stream) :=
       -- Logic.mkNumber reduces gcd + collapses denom 1 → integer
       .ok (Logic.mkNumber num0 den0.natAbs, rest)
 
+/-- `digit+` in base 10, and nothing else. Lean's `String.toNat?` also
+    accepts `_` digit separators, which the Common Lisp reader does not
+    (`1_000` is a SYMBOL in ACL2; observed 2026-12-11), so numerals are read
+    with this instead. -/
+private def decimalNat? (cs : List Char) : Option Nat :=
+  if cs.isEmpty then none
+  else cs.foldlM (fun acc c =>
+    if '0' ≤ c ∧ c ≤ '9' then some (acc * 10 + (c.toNat - '0'.toNat)) else none) 0
+
+/-- `[sign] digit+` in base 10: the Common Lisp decimal-integer token, with
+    either sign (`+5` IS the integer 5 in ACL2; observed 2026-12-11). -/
+private def signedDecimal? (tok : String) : Option Int :=
+  match tok.toList with
+  | '-' :: ds => (decimalNat? ds).map fun n => -(Int.ofNat n)
+  | '+' :: ds => (decimalNat? ds).map Int.ofNat
+  | ds => (decimalNat? ds).map Int.ofNat
+
 /-- `[sign] digit+ '.'` — a trailing-dot DECIMAL INTEGER (CL: the dot forces
     base 10). Returns the integer, or `none` if the (already-upcased) token is
     not this shape. E.g. `1.`→1, `-5.`→-5, `10.`→10; `1.5`/`1`/`.5`→none. -/
@@ -252,11 +272,9 @@ private def trailingDotInteger? (tok : String) : Option Int :=
   match body.reverse with
   | '.' :: revInit =>
     let init := revInit.reverse
-    if !init.isEmpty ∧ init.all (fun c => '0' ≤ c ∧ c ≤ '9') then
-      match (String.ofList init).toNat? with
-      | some n => some (if neg then -(Int.ofNat n) else Int.ofNat n)
-      | none => none
-    else none
+    match decimalNat? init with
+    | some n => some (if neg then -(Int.ofNat n) else Int.ofNat n)
+    | none => none
   | _ => none
 
 /-- Does the (already-upcased) token match Common Lisp FLOAT syntax? ACL2 has no
@@ -305,7 +323,9 @@ private def numericTokenIsFloat (tok : String) : Bool :=
 mutual
   partial def parseList (cs : Stream) (acc : List SExpr := [])
       : Except String (SExpr × Stream) :=
-    let cs := skipWS cs
+    match skipWS cs with
+    | .error e => .error e
+    | .ok cs =>
     match cs with
     | [] => .error "unterminated list"
     | ')' :: rest => .ok (SExpr.ofList acc.reverse, rest)
@@ -321,8 +341,9 @@ mutual
           | .error e => .error e
           | .ok (tl, rest2) =>
               match skipWS rest2 with
-              | ')' :: rest3 => .ok (acc.reverse.foldr SExpr.cons tl, rest3)
-              | _ => .error "malformed dotted list: expected ) after dotted cdr"
+              | .error e => .error e
+              | .ok (')' :: rest3) => .ok (acc.reverse.foldr SExpr.cons tl, rest3)
+              | .ok _ => .error "malformed dotted list: expected ) after dotted cdr"
         else
           match parseSExpr cs with
           | .error e => .error e
@@ -342,7 +363,9 @@ mutual
         .ok (quoted, rest)
 
   partial def parseSExpr (input : Stream) : Except String (SExpr × Stream) :=
-    let cs := skipWS input
+    match skipWS input with
+    | .error e => .error e
+    | .ok cs =>
     match cs with
     | [] => .error "unexpected end of file"
     | '(' :: rest => parseList rest
@@ -350,14 +373,23 @@ mutual
     -- Reader-constructed head symbols use ACL2's uppercase names (`'x` reads as
     -- `(QUOTE x)`; the symbol is QUOTE, not quote).
     | '\'' :: rest => parseQuote "QUOTE" rest
-    | '`' :: rest => parseQuote "QUASIQUOTE" rest
-    | ',' :: '@' :: rest =>
-        match parseSExpr rest with
-        | .error e => .error e
-        | .ok (sx, tail) =>
-            let sym := SExpr.atom (.symbol { name := "UNQUOTE-SPLICING" })
-            .ok (SExpr.ofList [sym, sx], tail)
-    | ',' :: rest => parseQuote "UNQUOTE" rest
+    -- Backquote and comma are REFUSED (owner ruling 2026-12-11). They were
+    -- read as lists headed by the made-up symbols QUASIQUOTE / UNQUOTE /
+    -- UNQUOTE-SPLICING, which no ACL2 object is: ACL2 expands a backquote
+    -- form at read time (`'`(a)` is `(QUOTE (A))`) and rejects a comma
+    -- outside one. Backquote expansion is not modelled (BUG-034).
+    | '`' :: _ =>
+        .error "backquote unsupported — ACL2 expands it at read time, which \
+                the reader does not model (fail-closed, see BUG-034)"
+    | ',' :: _ =>
+        .error "comma unsupported — legal only inside a backquote form, \
+                which the reader does not model (fail-closed, see BUG-034)"
+    -- A form feed is WHITESPACE to ACL2; here it is REFUSED (owner ruling
+    -- 2026-12-11, BUG-036). It terminates a token but was not skipped, so
+    -- the reader looped forever on an empty token.
+    | '\x0c' :: _ =>
+        .error "form feed (Page) character between tokens unsupported \
+                (ACL2 reads it as whitespace; fail-closed, see BUG-036)"
     | '"' :: _ =>
         match readString cs with
         | .error e => .error e
@@ -485,7 +517,7 @@ mutual
           | d :: ds =>
             let bodyStr := String.ofList ds
             let parseIntStr : String → Except String (SExpr × Stream) := fun s =>
-              match s.toInt? with
+              match signedDecimal? s with
               | some n => .ok (SExpr.atom (.number (.int n)), rest')
               | none => .error s!"reader macro #u: {String.ofList stripped} is not a numeral"
             if d = 'x' ∨ d = 'X' then mkInt (readRadixInt 16 (bodyStr.toList ++ [' ']))
@@ -497,7 +529,7 @@ mutual
           -- `r`/`R`, then the digits in base N.
           let (radixDigits, afterRadix) := span (fun c => '0' ≤ c ∧ c ≤ '9') rest
           let radixStr := String.ofList (c :: radixDigits)
-          match radixStr.toNat?, afterRadix with
+          match decimalNat? radixStr.toList, afterRadix with
           | some base, rc :: body =>
               if rc ≠ 'r' ∧ rc ≠ 'R' then
                 .error s!"unrecognized reader macro: #{radixStr}… (expected #Nr radix)"
@@ -537,12 +569,40 @@ mutual
         match asciiToken "keyword" tok with
         | .error e => .error e
         | .ok () =>
+        let body := (tok.drop 1).toString
+        -- The token after the colon is CHECKED (owner ruling 2026-12-11); it
+        -- was taken as the keyword's name whatever it held. ACL2 rejects an
+        -- empty name (`:`) and a further colon (`:a:b`, `:a::b`); it accepts
+        -- `::foo` as `:FOO` (refused here, BUG-037) and `|`/`\` escapes
+        -- inside the token (`:a|b|` is `:|Ab|`; not modelled, BUG-010).
+        if body.isEmpty then
+          .error "keyword with an empty name: a lone `:`"
+        else if body.contains ':' then
+          .error s!"malformed keyword token (more than one colon): {tok} \
+                    (ACL2 reads `::foo` as `:FOO` and rejects the rest; \
+                    fail-closed, see BUG-037)"
+        else if body.contains '|' || body.contains '\\' then
+          .error s!"keyword token with interior '|' or '\\' escape unsupported \
+                    (per-run readtable escaping not implemented; frontier — \
+                    fail-closed, see BUG-010): {tok}"
+        else
         -- Bare keywords obey the same :upcase rule (name upcased); the KEYWORD
         -- package is implicit.
-        let kw := ((tok.drop 1).toString).map Char.toUpper
+        let kw := body.map Char.toUpper
         .ok (SExpr.atom (.keyword kw), rest)
     | _ =>
         let (rawTok, rest) := readAtom cs
+        -- An EMPTY token means the stream did not advance: fail rather than
+        -- loop (every terminator is handled by an arm above, so this is a
+        -- guard, not a reachable case).
+        if rawTok.isEmpty then .error "reader made no progress (empty token)"
+        -- A token of dots only (`.`, `..`, `...`) is not a symbol: ACL2
+        -- rejects it ("dot context error" / "too many dots"; observed
+        -- 2026-12-11). The dotted-pair separator is consumed by `parseList`
+        -- and never reaches here.
+        else if rawTok.all (· = '.') then
+          .error s!"a token of dots only is not a symbol: {rawTok}"
+        else
         match asciiToken "symbol" rawTok with
         | .error e => .error e
         | .ok () =>
@@ -563,51 +623,50 @@ mutual
         if tok = "NIL" then .ok (SExpr.nil, rest)
         else if tok = "T" then .ok (SExpr.t, rest)
         else if rawTok.contains ':' then
-          -- PACKAGE-QUALIFIED token (BUG-013/014/015). In the CL reader an
-          -- unescaped colon is ALWAYS a package marker; leading-colon keywords
-          -- (`:foo`) and `|…|`-escaped tokens were handled by the branches
-          -- above, so a colon-bearing token HERE is a package reference and
-          -- NEVER a number or dotted symbol. Only the double-colon form
-          -- `pkg::name` (INTERNAL-symbol access) is supported. Single-colon
-          -- `pkg:name` is EXTERNAL-symbol access — `keyword:foo` IS `:foo`,
-          -- `common-lisp:car` IS `common-lisp::car`, `acl2:car` is a reader
-          -- ERROR — which needs per-package export tables (the BUG-013
-          -- import-table surface); until then we fail closed (BUG-015 interim:
-          -- over-strict where ACL2 accepts, never a silent wrong value). Any
-          -- other colon shape (`a:::b`, `a::b::c`, `foo::`, `a:b::c`) is
-          -- malformed. Splitting on "::" cleanly separates the two: a valid
-          -- form yields exactly two nonempty parts with no residual colon.
+          -- PACKAGE-QUALIFIED token. In the CL reader an unescaped colon is
+          -- ALWAYS a package marker; leading-colon keywords (`:foo`) and
+          -- `|…|`-escaped tokens were handled by the branches above, so a
+          -- colon-bearing token HERE is a package reference and NEVER a
+          -- number or dotted symbol.
+          --
+          -- The ONLY prefix accepted is `acl2::` (owner ruling 2026-12-11),
+          -- which names the package every unprefixed token is already read
+          -- in: `acl2::foo` IS `foo`. Every other prefix is REFUSED, where
+          -- before the package was carried into the symbol unchecked:
+          --  * a package that does not exist (`foo::bar`) is a reader error
+          --    in ACL2 and was read as a symbol;
+          --  * `common-lisp::car` IS `car` in ACL2 (the ACL2 package imports
+          --    it) and was read as a second, distinct `CAR` — the spelling
+          --    the soundness result (`Soundness/SymTarget.lean`) needs the
+          --    reader never to produce;
+          --  * `keyword::foo` (the keyword `:foo`), `common-lisp::nil`/`t`
+          --    and symbols of other real packages (`acl2-pc::x`) were read
+          --    as ACL2 reads them; they are refused all the same, because
+          --    telling them from the first two cases needs the package and
+          --    import tables the reader does not have (BUG-035).
+          -- Single-colon `pkg:name` is EXTERNAL-symbol access (`keyword:foo`
+          -- IS `:foo`, `acl2:car` is a reader ERROR in ACL2); it is refused
+          -- for every package (BUG-015). Any other colon shape (`a:::b`,
+          -- `a::b::c`, `foo::`, `a:b::c`) is malformed. Splitting on "::"
+          -- separates them: a valid form yields exactly two nonempty parts
+          -- with no residual colon.
           match rawTok.splitOn "::" with
           | [pkg, name] =>
               if pkg.isEmpty || name.isEmpty || pkg.contains ':' || name.contains ':' then
                 .error s!"malformed package-qualified symbol: {rawTok}"
+              else if normalizePackageName pkg != "ACL2" then
+                .error s!"package prefix other than `acl2::` unsupported \
+                          (the reader has no package or import tables; \
+                          fail-closed, see BUG-035): {rawTok}"
               else
-                let p := normalizePackageName pkg
                 let n := normalizeSymbolName name
-                -- BUG-013 (minimal fix): the ACL2 package IMPORTS NIL and T
-                -- from COMMON-LISP, so `common-lisp::nil` / `acl2::nil` ARE
-                -- nil (same for T) — verified vs running ACL2 2026-07-11.
-                -- Map the resolved identities to the canonical values; the
-                -- COMMON-LISP spellings are unrepresentable as Symbols
-                -- (canonSym). Other packages' NIL/T-named symbols are
-                -- genuinely distinct objects and pass through.
-                if (p == "COMMON-LISP" || p == "ACL2") && n == "NIL" then
-                  .ok (SExpr.nil, rest)
-                else if (p == "COMMON-LISP" || p == "ACL2") && n == "T" then
-                  .ok (SExpr.t, rest)
-                -- BUG-014: `keyword::foo` IS the keyword `:foo` (the KEYWORD
-                -- package is the keywords' home package; verified vs running
-                -- ACL2 2026-07-12: `(equal :foo 'keyword::foo)` = T). Map to
-                -- the canonical `.keyword` representation; KEYWORD-package
-                -- Symbols are unrepresentable (canonSym).
-                else if p == "KEYWORD" then
-                  .ok (SExpr.atom (.keyword n), rest)
-                else if hc : canonSym p n then
-                  .ok (SExpr.atom (.symbol { package := p, name := n, canon := hc }), rest)
-                else
-                  -- unreachable (only COMMON-LISP::NIL/T and KEYWORD::* fail
-                  -- canonSym and all are mapped above) — fail closed all the same
-                  .error s!"non-canonical symbol identity: {rawTok}"
+                -- `acl2::nil` / `acl2::t` ARE nil / t (the ACL2 package
+                -- imports them; verified vs running ACL2 2026-07-11): map
+                -- to the canonical values, as for the unprefixed tokens.
+                -- `acl2::123` is the SYMBOL named "123", not a number.
+                if n == "NIL" then .ok (SExpr.nil, rest)
+                else if n == "T" then .ok (SExpr.t, rest)
+                else .ok (SExpr.atom (.symbol { name := n }), rest)
           | _ =>
               -- zero `::` (single-colon `pkg:name`) or more than one (`a::b::c`)
               .error s!"single-colon or malformed package marker unsupported \
@@ -615,14 +674,18 @@ mutual
                         export tables; frontier — fail-closed, see BUG-015): \
                         {rawTok}"
         else
-          match tok.toInt? with
+          -- Numerals are read STRICTLY (`signedDecimal?` / `decimalNat?`):
+          -- `[sign] digit+` and `[sign] digit+ / digit+`, nothing else. A
+          -- token that is not one (`1_000`, `5/+2`, `1/2/3`) is a symbol, as
+          -- in ACL2.
+          match signedDecimal? tok with
           | some n => .ok (SExpr.atom (.number (.int n)), rest)
           | none =>
             if tok.contains '/' then
               let parts := tok.splitOn "/"
               match parts with
               | [numStr, denStr] =>
-                  match numStr.toInt?, denStr.toNat? with
+                  match signedDecimal? numStr, decimalNat? denStr.toList with
                   -- Route through `Logic.mkNumber` so the literal is normalized
                   -- exactly as ACL2's reader does: gcd-reduce, and collapse a
                   -- denominator-1 rational to the integer (so `4/2` reads as the
@@ -658,7 +721,9 @@ end
 partial def parseStream (input : Stream) : Except String (List SExpr) :=
   let rec loop : Stream → List SExpr → Except String (List SExpr)
     | cs, acc =>
-      let cs := skipWS cs
+      match skipWS cs with
+      | .error e => .error e
+      | .ok cs =>
       match cs with
       | [] => .ok acc.reverse
       | ')' :: _ => .error "extra )"
@@ -679,7 +744,7 @@ def parseAllBytes (bs : ByteArray) : Except String (List SExpr) :=
 
 private def parseOne (input : String) : Except String SExpr := do
   let (sx, rest) ← parseSExpr (sourceStream input)
-  let rest := skipWS rest
+  let rest ← skipWS rest
   if rest.isEmpty then
     pure sx
   else
@@ -745,36 +810,18 @@ private def parsedWithOutputWrappedDefthmLooksRight : Bool :=
       | _ => false
   | .error _ => false
 
-private def parsedMakeEventEncapsulateLooksRight : Bool :=
+/-- A `make-event` whose form is built with backquote is REFUSED by the
+    reader (owner ruling 2026-12-11; BUG-034). Until then this guard pinned
+    that the backquoted skeleton was read as a made-up `(QUASIQUOTE …)` list
+    and its nested `defthm`s recovered from it. -/
+private def backquotedMakeEventIsRefused : Bool :=
   match parseOne "(MAKE-EVENT `(ENCAPSULATE NIL
                                  (LOCAL
                                   (DEFTHM CHECK-IT!-WORKS
                                     (EQUAL X X)
-                                    :RULE-CLASSES NIL))
-                                 (DEFTHM BADGE-PRIM-TYPE
-                                   (EQUAL X X)
-                                   :HINTS ((\"Goal\"
-                                            :IN-THEORY (DISABLE CHECK-IT! HONS-GET))))))" with
-  | .ok sx =>
-      match Event.classify sx with
-      | .error _ => false
-      | .ok ev =>
-      match Event.flattenList [ev] with
-      | [ .defthm { name := "CHECK-IT!-WORKS", .. } checkInfo
-        , .defthm { name := "BADGE-PRIM-TYPE", .. } badgeInfo
-        ] =>
-          checkInfo.ruleClasses = [] &&
-            match badgeInfo.hintGoals with
-            | [hint] =>
-                hint.goal = "Goal" &&
-                hint.inTheory? =
-                  some (.disable
-                    [ .atom (.symbol { name := "CHECK-IT!" })
-                    , .atom (.symbol { name := "HONS-GET" })
-                    ])
-            | _ => false
-      | _ => false
-  | .error _ => false
+                                    :RULE-CLASSES NIL))))" with
+  | .ok _ => false
+  | .error _ => true
 
 private def parsedProofBuilderInstructionsLookRight : Bool :=
   match parseOne "(DEFTHM APPLY$-PRIM-META-FN-CORRECT
@@ -819,7 +866,7 @@ private def parsedProofBuilderInstructionsLookRight : Bool :=
 #guard parsedDefthmMetadataLooksRight
 #guard parsedTopLevelInTheoryLooksRight
 #guard parsedWithOutputWrappedDefthmLooksRight
-#guard parsedMakeEventEncapsulateLooksRight
+#guard backquotedMakeEventIsRefused
 #guard parsedProofBuilderInstructionsLookRight
 
 end Parse

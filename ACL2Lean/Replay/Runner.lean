@@ -491,7 +491,7 @@ def tryBuildPairTransport (bookKey src : String) (dw w : World)
     return some pairName
   catch _ => return none
 where
-  /-- `NoBuiltins news`, each conjunct `∀ args, callBuiltin s.name args
+  /-- `NoBuiltins news`, each conjunct `∀ args, callBuiltinSym s args
       = none` closed by `rfl` — kernel whnf reduces the 55-arm match on
       a CONCRETE name with the args abstract; no equation lemma is
       involved. A name that fails the defeq check (a builtin — already
@@ -503,14 +503,13 @@ where
       let listSExprTy := mkApp (mkConst ``List [.zero]) (mkConst ``ACL2.SExpr)
       let head ← Meta.withLocalDeclD `args listSExprTy fun argsFV => do
         let noneE := mkApp (mkConst ``Option.none [.zero]) (mkConst ``ACL2.SExpr)
-        let lhs := mkApp2 (mkConst ``ACL2.callBuiltin)
-          (mkApp (mkConst ``ACL2.Symbol.name) sE) argsFV
+        let lhs := mkApp2 (mkConst ``ACL2.callBuiltinSym) sE argsFV
         let ty ← Meta.mkEq lhs noneE
         let pf ← Meta.mkEqRefl noneE
         -- force the defeq check NOW (fail-closed here, not at addDecl)
         unless ← Meta.isDefEq (← Meta.inferType pf) ty do
-          throwError "mkNoBuiltinsProof: callBuiltin does not reduce to \
-            none on {s.name} (builtin shadow?)"
+          throwError "mkNoBuiltinsProof: callBuiltinSym does not reduce \
+            to none on {s.name} (builtin shadow?)"
         Meta.mkLambdaFVars #[argsFV] (← Meta.mkExpectedTypeHint pf ty)
       Meta.mkAppM ``ACL2.Replay.noBuiltins_cons
         #[head, ← mkNoBuiltinsProof rest]

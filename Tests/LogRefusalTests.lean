@@ -1,0 +1,91 @@
+/-
+  LOG-PARSE refusals of 2026-12-11 (owner ruling: refuse, never a made-up
+  meaning): a proof log cannot define a function under a name the evaluator
+  already gives a meaning to.
+
+  `evalOptStep` looks a call up in the world FIRST, so a logged defun named
+  as a builtin would replace the builtin, and one named as a special form
+  would never be called while the name kept the special form's meaning. ACL2
+  admits no such event, so no captured log has one; each test below takes
+  the REAL `simple.proof-log` and renames ONE of its defuns, and asserts the
+  parse fails at that defun with the expected message. A tamper that parses
+  FAILS the build.
+
+  The one builtin-named defun a real log does hold is a GROUND-ZERO snapshot
+  (ACL2's own definition of `NOT`, `LEN`, …); it still parses, and
+  `Development.toWorld` keeps it out of the world.
+-/
+import ACL2Lean.ProofLog
+import ACL2Lean.ClauseTree
+
+open ACL2
+
+namespace ACL2.Tests.LogRefusals
+
+private def simpleLog : String := include_str "../acl2_samples/simple.proof-log"
+
+/-- Does `log` fail to parse, with `needle` in the error? -/
+private def parseFailsWith (log needle : String) : Bool :=
+  match ProofLog.parse log with
+  | .error e => (e.splitOn needle).length > 1
+  | .ok _ => false
+
+/-- `simpleLog` with its one occurrence of `old` replaced by `new`; `none`
+    if `old` does not occur exactly once (so a test cannot pass by tampering
+    nothing). -/
+private def tamper (old new : String) : Option String :=
+  match simpleLog.splitOn old with
+  | [pre, post] => some (pre ++ new ++ post)
+  | _ => none
+
+private def tamperFailsWith (old new needle : String) : Bool :=
+  match tamper old new with
+  | some log => parseFailsWith log needle
+  | none => false
+
+-- the untampered log parses, ground-zero snapshots of builtins included
+#guard (ProofLog.parse simpleLog).toOption.isSome
+#guard (simpleLog.splitOn "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)").length = 2
+
+-- an ADMITTED defun renamed to a builtin
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS" "(:DEFUN CAR :FORMALS"
+  "DEFUN CAR: the name is an evaluator builtin"
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS" "(:DEFUN BINARY-+ :FORMALS"
+  "DEFUN BINARY-+: the name is an evaluator builtin"
+#guard tamperFailsWith "(:DEFUN MY-APP :FORMALS" "(:DEFUN LEN :FORMALS"
+  "DEFUN LEN: the name is an evaluator builtin"
+-- … and to a special form
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS" "(:DEFUN IF :FORMALS"
+  "DEFUN IF: the name is a special form"
+#guard tamperFailsWith "(:DEFUN MY-APP :FORMALS" "(:DEFUN QUOTE :FORMALS"
+  "DEFUN QUOTE: the name is a special form"
+#guard tamperFailsWith "(:DEFUN MY-APP :FORMALS" "(:DEFUN LAMBDA :FORMALS"
+  "DEFUN LAMBDA: the name is a special form"
+#guard tamperFailsWith "(:DEFUN MY-APP :FORMALS" "(:DEFUN LET* :FORMALS"
+  "DEFUN LET*: the name is a special form"
+-- a ground-zero snapshot of a builtin, with its provenance changed to an
+-- admitted event
+#guard tamperFailsWith
+  "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)"
+  "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :ADMITTED)"
+  "DEFUN NOT: the name is an evaluator builtin"
+#guard tamperFailsWith
+  "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)"
+  "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :INCLUDE-BOOK)"
+  "DEFUN NOT: the name is an evaluator builtin"
+-- a ground-zero snapshot renamed to a special form: no provenance excuses it
+#guard tamperFailsWith
+  "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)"
+  "(:DEFUN IF :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)"
+  "DEFUN IF: the name is a special form"
+-- control: renaming to a name that is neither still parses
+#guard (tamper "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)"
+    "(:DEFUN NOT-RENAMED :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)").any
+  fun log => (ProofLog.parse log).toOption.isSome
+
+-- no builtin-named ground-zero snapshot reaches the world
+#guard match (ProofLog.parse simpleLog).bind ClauseTree.buildDevelopment with
+  | .ok dev => builtinNames.all fun n => (dev.toWorld.defs.get? { name := n }).isNone
+  | .error _ => false
+
+end ACL2.Tests.LogRefusals

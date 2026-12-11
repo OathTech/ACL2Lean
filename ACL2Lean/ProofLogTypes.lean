@@ -726,4 +726,32 @@ structure ProofLog where
   events : List ProofEvent
   deriving Repr
 
+namespace ProofLog
+
+/-- Pretty-print a proof log summary. -/
+def summary (log : ProofLog) : String :=
+  let steps := log.events.filter fun e => match e with | .step _ => true | _ => false
+  let inductions := log.events.filter fun e => match e with | .induction _ => true | _ => false
+  let qeds := log.events.filter fun e => match e with | .qed => true | _ => false
+  let defthms := log.events.filterMap fun e => match e with | .defthm n _ _ => some n | _ => none
+  let processors := steps.filterMap fun e => match e with
+    | .step s => some s.processor | _ => none
+  let procPairs := processors.foldl (init := ([] : List (String × Nat)))
+    fun acc p =>
+      match acc.find? (fun (k, _) => k == p) with
+      | some _ => acc.map fun (k, n) => if k == p then (k, n + 1) else (k, n)
+      | none => acc ++ [(p, 1)]
+  let lines := #[
+    s!"Proof log: {log.events.length} events",
+    s!"  Theorems: {defthms.length} ({String.intercalate ", " defthms})",
+    s!"  Steps: {steps.length}",
+    s!"  Inductions: {inductions.length}",
+    s!"  QEDs: {qeds.length}",
+    "  By processor:"
+  ]
+  let procLines := procPairs.map fun (p, n) => s!"    {p}: {n}"
+  "\n".intercalate (lines.toList ++ procLines)
+
+end ProofLog
+
 end ACL2

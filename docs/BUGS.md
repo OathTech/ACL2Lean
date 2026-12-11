@@ -215,6 +215,10 @@ site.
 ## BUG-010 — mixed/partial escaping within a symbol token not implemented
 Status: open
 Pinned-by: differential
+(2026-12-11: the refusal now covers BARE KEYWORD tokens as well. `:a|b|`
+read as the keyword named `A|B|` and `:\a` as the one named `\A`, where
+ACL2 reads `:|Ab|` and `:|a|`; both are refused and pinned in
+reader-refusals.lisp.)
 ACL2's reader applies readtable-case :upcase to the UNESCAPED runs of a token
 and keeps `|…|`/`\`-escaped runs VERBATIM, WITHIN a single token — so `a|B|c`
 reads as the symbol named `ABC`, `foo\Bar` as `FOOBAR`, `|ABC|xyz` as `ABCXYZ`.
@@ -232,6 +236,12 @@ refusal is faithful-at-the-frontier (never a wrong value). Pinned as
 ## BUG-013 — package-IMPORT symbol identity not modeled (nil/t/car duplicates)
 Status: open
 Pinned-by: differential
+(2026-12-11: the open row is now a REFUSAL, not a wrong value. The reader
+refuses every package prefix other than `acl2::` (BUG-035), so
+`(equal 'car 'common-lisp::car)` no longer reads a second `CAR`; it is
+pinned `known-bug bug:BUG-013 lean <refused>` in reader-refusals.lisp. The
+`common-lisp::nil`/`t` rows, which the minimal fix made agree with ACL2, are
+refused too and pinned under BUG-035. Still open: ACL2 accepts the spelling.)
 (MINIMAL fix landed 2026-07-11; the full import table remains — hence open.)
 ACL2's ACL2 package IMPORTS ~977 symbols from COMMON-LISP
 (`*common-lisp-symbols-from-main-lisp-package*`): `COMMON-LISP::NIL` IS
@@ -261,8 +271,10 @@ the lexorder note's representation section.
 
 ## BUG-014 — KEYWORD-package symbols duplicate keywords
 Status: fixed
-Pinned-by: none (fixed 2026-07-12 — regression guards `match` in
-complex-and-packages.lisp)
+Pinned-by: none (fixed 2026-07-12; since 2026-12-11 the reader refuses the
+`keyword::` prefix with every other prefix that is not `acl2::`, and the
+former regression guards are `known-bug bug:BUG-035 lean <refused>` rows in
+reader-refusals.lisp)
 `keyword::foo` IS `:foo` in ACL2 — KEYWORD is the keywords' HOME package
 (not an import; verified vs running ACL2 2026-07-12: `(equal :foo
 'keyword::foo)` = T, `(symbol-package-name 'keyword::foo)` = "KEYWORD").
@@ -604,8 +616,18 @@ recorded in `(:RULES …)` without locality provenance — rule-provenance
 is the same invariant one layer up.
 
 ## BUG-018 — duplicate `let`/lambda bindings: ACL2 refuses, we bind (inconsistently)
-Status: open
-Pinned-by: differential
+Status: fixed
+Pinned-by: none (fixed 2026-12-11 — corpus entries reclassified to `refuse`
+in lambda.lisp; unit guards in `Tests/EvalOptTest.lean`)
+**Fixed** 2026-12-11 (owner ruling of that date, `docs/DECISIONS.md`): the
+evaluator returns nothing for a lambda with a repeated formal
+(`lamFormals?`) and for a surface `let` with a repeated variable
+(`letBindersOk`); `let*` may still rebind, as in ACL2, where it is nested
+`let`s. The same two checks refuse a binder named `T` or `NIL`, which ACL2
+also rejects ("attempts to bind T, which has the syntax of a constant") and
+which was accepted here: `(let ((t '5)) t)` evaluated to 5. Not covered: a
+defun's own formals (`bindArgs`), and the other names ACL2 will not bind
+(`*c*` constants, `&rest` lambda keywords, keywords are already refused).
 Real ACL2's translate REJECTS a duplicate bound variable — `(let ((x '1)
 (x '2)) x)` and its translated form `((lambda (x x) x) '1 '2)` both give
 "improper let expression because it attempts to bind X, which occurs more
@@ -620,11 +642,23 @@ direction: refuse duplicate bound variables in both arms (`none`), matching
 translate — a well-formedness check, not a semantics choice.
 
 ## BUG-017 — builtin dispatch keys on symbol NAME only, dropping the package
-Status: open
-Pinned-by: none (packages are only partially modeled — BUG-013/015 interim
-fail-closed handling refuses the multi-package forms that would express a
-divergence, so no differential form currently reaches the dispatch with a
-same-name/foreign-package symbol)
+Status: fixed
+Pinned-by: none (fixed 2026-12-11 — unit guards in `Tests/EvalOptTest.lean`
+on terms built directly; the reader can no longer produce a foreign-package
+symbol, BUG-035, so the differential pin `(acl2-pc::car '(1 2))` in
+reader-refusals.lisp is refused at the reader)
+**Fixed** 2026-12-11 (owner ruling of that date, `docs/DECISIONS.md`). The
+divergence was live, not latent: the reader accepted any `pkg::` prefix, so
+`(acl2-pc::car '(1 2))` evaluated to 1 where ACL2's translate rejects the
+call. Now `Symbol.isNamed` compares the package as well as the name, so the
+special forms (`QUOTE`, `IF`, `LET`, `LET*`, `LAMBDA`) and the constant `T`
+are recognised only as ACL2-package symbols, and builtins are dispatched
+through `callBuiltinSym`, which returns nothing for a symbol of another
+package. Every builtin and special form is an ACL2-package symbol or one
+the ACL2 package imports from COMMON-LISP, and both have package field
+`"ACL2"` in the model. A foreign-package head with a WORLD definition is
+still called (that is ACL2's behaviour for a user function of that name).
+The original entry follows.
 `evalOpt` resolves an application head world-first, then falls to
 `callBuiltin s.name` (EvalOpt.lean) — the builtin table is keyed by the
 symbol's NAME with the package DROPPED. In real ACL2, `MYPKG::CONSP` (a
@@ -882,3 +916,84 @@ In `Soundness/` (2026-12-11) the mismatch is bridged, not fixed: the
 exhibited interpretation `symFull` reads a name as an ACL2 string through a
 bijection that is exact on ASCII and unspecified on names with non-ASCII
 characters (`Soundness/SymNames.lean`). The model itself is unchanged.
+
+## BUG-034 — backquote is refused; ACL2 expands it at read time
+Status: open
+Pinned-by: differential
+ACL2's reader expands a backquote form when it reads it: `` `(a b) `` is
+`(A B)`, `` `(a ,(car '(1 2))) `` is `(A 1)`, and a quoted backquote is the
+expansion's source, so `` (car '`(a)) `` is `QUOTE`. A comma outside a
+backquote is a reader error ("Illegal comma"). Observed in `acl2/saved_acl2`,
+2026-12-11. Until that date our reader read `` `x ``, `,x` and `,@x` as the
+lists `(QUASIQUOTE X)`, `(UNQUOTE X)` and `(UNQUOTE-SPLICING X)`, headed by
+symbols that are not what ACL2 reads: `` (car '`(a)) `` was `QUASIQUOTE`,
+`'(a ,b)` was a value where ACL2 has none, and a backquoted term did not
+evaluate (`<stuck>`). By the owner's ruling of 2026-12-11
+(`docs/DECISIONS.md`) both characters are now parse errors (`parseSExpr`,
+`ACL2Lean/Parser.lean`): over-strict where ACL2 accepts a backquote form,
+never a made-up value. Pinned `known-bug bug:BUG-034 lean <refused>` (the
+backquote rows) and `refuse` (the bare-comma rows) in reader-refusals.lisp.
+No proof log and no book in `acl2_samples/` has either character outside a
+comment or a string. Left behind: `Event.classify`'s `dequasiquote`
+(`ACL2Lean/Syntax.lean`), which recovered events from a backquoted
+`make-event` skeleton, now only sees those three symbols if a term spells
+them out. Faithful fix: implement ACL2's backquote expansion in the reader.
+Reproduce: `` printf "(car '\`(a))\n" | ACL2_CUSTOMIZATION=NONE acl2/saved_acl2 --no-sysinit ``.
+
+## BUG-035 — every package prefix other than `acl2::` is refused
+Status: open
+Pinned-by: differential
+ACL2 reads `pkg::name` for any package that exists: `acl2-pc::car` and
+`acl2-user::x` are symbols of those packages, `keyword::foo` is `:FOO`,
+`common-lisp::nil` is `NIL`, and `common-lisp::car` is `CAR` (the ACL2
+package imports it). A package that does not exist is a reader error
+(`'foo::bar`: "Package FOO does not exist"). Observed in `acl2/saved_acl2`,
+2026-12-11. Until that date our reader carried ANY prefix into the symbol
+unchecked: it read `foo::bar` as a symbol (ACL2 has none), and
+`common-lisp::car` as a second `CAR` distinct from `car` (BUG-013's open
+row; the spelling the soundness result of `Soundness/SymTarget.lean` needs
+the reader never to produce). By the owner's ruling of 2026-12-11
+(`docs/DECISIONS.md`) the reader now accepts the one prefix `acl2::`, which
+names the package a bare token is already read in, and refuses every other
+(`ACL2Lean/Parser.lean`, the package-qualified branch of `parseSExpr`). It
+has no package table and no import table, so it cannot tell the prefixes
+ACL2 rejects from those it accepts; it is over-strict on the latter, never
+a wrong value. That includes spellings it used to read as ACL2 does
+(`keyword::foo`, `common-lisp::nil`, `common-lisp::t`, `acl2-pc::x`).
+Pinned `known-bug bug:BUG-035 lean <refused>` in reader-refusals.lisp; the
+non-existent-package rows there are `refuse`. Single-colon `pkg:name` stays
+BUG-015. No proof log and no book in `acl2_samples/` has a package prefix.
+Values of other packages can still be BUILT (`Symbol.package` is a free
+field); the evaluator gives them no builtin or special-form meaning
+(BUG-017). Faithful fix: the package and import tables (BUG-013's surface).
+
+## BUG-036 — a form feed between tokens is refused; ACL2 reads it as whitespace
+Status: open
+Pinned-by: differential
+The form feed (Page, code 12) is whitespace to ACL2's reader: `(car^L'(7 8))`
+is 7 and `'(1^L2)` is `(1 2)` (observed in `acl2/saved_acl2`, 2026-12-11).
+Our reader ends a token at a form feed (BUG-020) but `skipWS` did not skip
+it, so the next token was empty and the stream never advanced: the reader
+LOOPED FOREVER on any form feed outside a string or comment. By the owner's
+ruling of 2026-12-11 (`docs/DECISIONS.md`) it is now a parse error
+(`parseSExpr`, `ACL2Lean/Parser.lean`), with a second guard that any empty
+token is an error. Over-strict where ACL2 accepts. Pinned
+`known-bug bug:BUG-036 lean <refused>` in reader-refusals.lisp. Agreeing
+with ACL2 instead would be one more whitespace character in `skipWS`.
+
+## BUG-037 — `::foo` is refused; the reference image reads it as `:FOO`
+Status: open
+Pinned-by: differential
+The ACL2 image built here (host SBCL 2.6.0.debian) reads a token with two
+leading colons as the keyword: `(equal '::foo :foo)` is `T` (observed
+2026-12-11). It rejects the other malformed keyword tokens: a lone `:`
+("illegal terminating character after a colon") and a further colon as in
+`:a:b` or `:a::b` ("too many colons"). Until 2026-12-11 our reader took
+whatever followed the first colon as the keyword's name, so `:` was the
+keyword named "", `:a:b` the one named `A:B`, and `::foo` the one named
+`:FOO`, which is not `:FOO`. By the owner's ruling of 2026-12-11
+(`docs/DECISIONS.md`) the bare-keyword branch of `parseSExpr` now refuses an
+empty name and any further colon. The `::foo` case is the one where ACL2
+has a value; like BUG-032 it follows the host Lisp's reader, not ACL2
+source. Pinned `known-bug bug:BUG-037 lean <refused>` in
+reader-refusals.lisp; the rows ACL2 rejects are `refuse` there.

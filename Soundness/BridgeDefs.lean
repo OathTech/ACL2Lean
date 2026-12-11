@@ -80,6 +80,7 @@ mutual
       obtain ⟨hall, hshape⟩ := hev
       obtain ⟨N, hN⟩ := bridge_defs_terms args hall (by simpa [termVars] using henv)
       have hname : (toSym fn).name = kname fn := rfl
+      have hpkg : (toSym fn).package = "ACL2" := rfl
       rcases hshape with ⟨hif, hlen⟩ | ⟨hnot, hbuiltin⟩ | hdef
       · -- the special form IF
         refine ⟨N + 1, fun f hf => ?_⟩
@@ -92,9 +93,9 @@ mutual
         have ha := hn a (by simp)
         have hb := hn b (by simp)
         have hq : (toSym fn).isNamed "QUOTE" = false := by
-          simp [Symbol.isNamed, hname, hif]
+          simp [Symbol.isNamed, hname, hpkg, hif]
         have hi : (toSym fn).isNamed "IF" = true := by
-          simp [Symbol.isNamed, hname, hif]
+          simp [Symbol.isNamed, hname, hpkg, hif]
         have hfn : (ourStruct sym).fn fn
             [evalTerm (ourStruct sym) ρ c, evalTerm (ourStruct sym) ρ a,
               evalTerm (ourStruct sym) ρ b] =

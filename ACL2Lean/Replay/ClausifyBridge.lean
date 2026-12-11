@@ -180,8 +180,7 @@ abbrev conspAppCB (x : SExpr) : SExpr :=
 private theorem dpLiftF_prim1 {vars : List (Symbol × SExpr)}
     {opq : List (SExpr × SExpr)} (hwf : dpOpqWF opq = true)
     (n : String) (x : SExpr)
-    (hban : ((({ name := n } : Symbol)).isNamed "QUOTE" ||
-             (({ name := n } : Symbol)).isNamed "IF" ||
+    (hban : (n == "QUOTE" || n == "IF" ||
              dpLiftHeads.contains n) = true)
     (hnq : ((({ name := n } : Symbol)) == { name := "QUOTE" }) = false)
     (hnif : ((({ name := n } : Symbol)) == { name := "IF" }) = false)
@@ -302,8 +301,7 @@ abbrev cdrAppCB (x : SExpr) : SExpr :=
 theorem dpLiftF_prim2 {vars : List (Symbol × SExpr)}
     {opq : List (SExpr × SExpr)} (hwf : dpOpqWF opq = true)
     (n : String) (x y : SExpr)
-    (hban : ((({ name := n } : Symbol)).isNamed "QUOTE" ||
-             (({ name := n } : Symbol)).isNamed "IF" ||
+    (hban : (n == "QUOTE" || n == "IF" ||
              dpLiftHeads.contains n) = true)
     (hnq : ((({ name := n } : Symbol)) == { name := "QUOTE" }) = false)
     (hnif : ((({ name := n } : Symbol)) == { name := "IF" }) = false)
@@ -495,7 +493,7 @@ theorem lifts_leaf_pos {vars : List (Symbol × SExpr)}
 theorem dumbNegateLit_eq (t : SExpr) :
     dumbNegateLit t = notT t ∨
     ∃ ns x, t = .cons (.atom (.symbol ns)) (.cons x .nil) ∧
-      ns.isNamed "NOT" = true ∧ dumbNegateLit t = x := by
+      ns.name = "NOT" ∧ dumbNegateLit t = x := by
   rcases t with _ | a | ⟨hd, tl⟩
   · exact Or.inl rfl
   · exact Or.inl rfl
@@ -507,7 +505,7 @@ theorem dumbNegateLit_eq (t : SExpr) :
         · exact Or.inl rfl
         · rcases tl2 with _ | _ | _
           · by_cases hname : ns.name = "NOT"
-            · exact Or.inr ⟨ns, x, rfl, by simp [Symbol.isNamed, hname],
+            · exact Or.inr ⟨ns, x, rfl, hname,
                 by simp [dumbNegateLit, hname]⟩
             · exact Or.inl (by simp [dumbNegateLit, hname])
           · exact Or.inl rfl
@@ -539,11 +537,11 @@ theorem lifts_leaf_neg {vars : List (Symbol × SExpr)}
       exact Option.isSome_iff_exists.mpr ⟨xv, hxv⟩
     · -- wrong-package not: the lift premise is refutable
       exfalso
-      have hnn : ns.name = "NOT" := by simpa [Symbol.isNamed] using hname
+      have hnn : ns.name = "NOT" := hname
       have hnone : dpLiftF vars opq
           (.cons (.atom (.symbol ns)) (x.cons SExpr.nil)) = none :=
         dpLiftF_app_none_of_banned_name hwf (x.cons SExpr.nil)
-          (by simp [Symbol.isNamed, hnn, dpLiftHeads])
+          (by simp [hnn, dpLiftHeads])
           (symbol_beq_false_of_name_ne (by simp [hnn]))
           (symbol_beq_false_of_name_ne (by simp [hnn]))
           (by
@@ -564,7 +562,7 @@ theorem dpLiftF_ifname_none {vars : List (Symbol × SExpr)}
     (hfull : ifS ≠ ({ name := "IF" } : Symbol)) :
     dpLiftF vars opq (.cons (.atom (.symbol ifS)) args) = none :=
   dpLiftF_app_none_of_banned_name hwf args
-    (by simp [Symbol.isNamed, hnn])
+    (by simp [hnn])
     (symbol_beq_false_of_name_ne (by simp [hnn]))
     (symbol_beq_false_of_ne hfull)
     (by simp [hnn, dpLiftHeads])
@@ -709,11 +707,11 @@ theorem sound_neg_leaf (w : World) (env : Env)
       -- the not-application's nil convergence
       exact conv_not_nil_of_evtrue (hns "NOT" (by simp [dpLiftHeads])) hdis
     · exfalso
-      have hnn : ns.name = "NOT" := by simpa [Symbol.isNamed] using hname
+      have hnn : ns.name = "NOT" := hname
       have hnone : dpLiftF vars opq
           (.cons (.atom (.symbol ns)) (x.cons SExpr.nil)) = none :=
         dpLiftF_app_none_of_banned_name hwf (x.cons SExpr.nil)
-          (by simp [Symbol.isNamed, hnn, dpLiftHeads])
+          (by simp [hnn, dpLiftHeads])
           (symbol_beq_false_of_name_ne (by simp [hnn]))
           (symbol_beq_false_of_name_ne (by simp [hnn]))
           (by
@@ -754,11 +752,11 @@ theorem neg_leaf_false_sound (w : World) (env : Env)
         (hns "NOT" (by simp [dpLiftHeads])) hnil
       exact evtrue_of_conv_ne_nil ht (by simp [SExpr.t])
     · exfalso
-      have hnn : ns.name = "NOT" := by simpa [Symbol.isNamed] using hname
+      have hnn : ns.name = "NOT" := hname
       have hnone : dpLiftF vars opq
           (.cons (.atom (.symbol ns)) (x.cons SExpr.nil)) = none :=
         dpLiftF_app_none_of_banned_name hwf (x.cons SExpr.nil)
-          (by simp [Symbol.isNamed, hnn, dpLiftHeads])
+          (by simp [hnn, dpLiftHeads])
           (symbol_beq_false_of_name_ne (by simp [hnn]))
           (symbol_beq_false_of_name_ne (by simp [hnn]))
           (by
