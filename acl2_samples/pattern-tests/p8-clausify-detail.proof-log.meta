@@ -1,7 +1,0 @@
-acl2-commit: 2eb34cfbbf0d8932a7ad05cb4302dcdc08b196ad
-image-mtime: 1796957383
-captured-at: 2026-12-11T02:49:48Z
-source-path: acl2_samples/pattern-tests/p8-clausify-detail.lisp
-source-sha256: 7b0935f8bd78ed30188636a03987348b7a07a1862652ac070519949771fa4f15
-log-sha256: 454dafd75791eaadb72e38ca1663d0c4d380310cb9c9d90bcaf4207112d0b787
-source-provenance: captured
