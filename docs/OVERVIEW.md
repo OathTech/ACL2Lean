@@ -270,7 +270,7 @@ the coverage claim from nothing:
 
 | you need | why |
 | --- | --- |
-| the `acl2/` submodule, checked out at its pinned commit (currently `e8d78e513d6867d04002f0df644da1723cc96e89`) | without it three of the static checks cannot run (`check-acl2-tags`, `check-log-provenance`, `test-provenance-gates` — all three fail CLOSED, correctly) and the `sorting/*` logs' source identity cannot be checked |
+| the `acl2/` submodule, checked out at its pinned commit (currently `2eb34cfbbf0d8932a7ad05cb4302dcdc08b196ad`) | without it three of the static checks cannot run (`check-acl2-tags`, `check-log-provenance`, `test-provenance-gates` — all three fail CLOSED, correctly) and the `sorting/*` logs' source identity cannot be checked |
 | every `.proof-log` and its `.proof-log.meta` sidecar — **GITIGNORED** (91 of them at the 2026-08-19 audit) | a fresh clone has the claim without the corpus. Regenerate with `just recapture-all` against a fork image built from the pinned submodule commit, or copy them from a working tree. `check-proof-logs` fails loudly first, which is the right behaviour |
 | `.lake/packages` (mathlib/batteries/aesop/…) | network, or a pre-populated cache (`lake exe cache get`) |
 | a long cold build — budget for it | the sweep's critical path is the two heaviest coverage modules, both single-threaded: `Tests.Coverage.BSsortsEquivalent` **~8 min** (476,930 ms) and `Tests.Coverage.BSqsort` **~7 min** (422,680 ms), measured from the 2026-08-19 claim-gate log. Total wall-clock has not been re-measured since the 2026-08-18 perf arc; see the [archive note](archive/2026-08-19_overview-historical-notes.md) for the pre-arc figures |

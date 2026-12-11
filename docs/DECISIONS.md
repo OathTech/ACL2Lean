@@ -27,6 +27,18 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
   hard-fails. (e) Where ACL2 accepts and the reader now refuses: BUG-034
   (backquote), BUG-035 (package prefixes), BUG-036 (form feed), BUG-037
   (`::foo`); BUG-017 and BUG-018 are closed.
+- 2026-12-11 [USER] Move the ACL2 fork to the 8.7 release now (merge of tag
+  `8.7` into `acl2-lean-output`, not a rebase, so earlier pins stay
+  reachable). A further merge with ACL2 master follows the soundness merge:
+  only a post-October-2026 ACL2 has the 973-name import list the Kestrel
+  model uses. The target commit is to be the one Kestrel's model was
+  written against, if they can say.
+- 2026-12-11 [AGENT] The fork keeps `*acl2-release-p*` at `nil` after the
+  8.7 merge: the image is a modified snapshot, and the provenance gate reads
+  the commit hash that only a non-release banner prints. For owner review.
+- 2026-12-11 [AGENT] The 973-versus-978 import-list difference is a version
+  gap on this project's side, not a defect in the Kestrel model; the earlier
+  record of it as five names missing from their list was wrong.
 - 2026-12-11 [USER] A noisy refusal is preferred to a made-up or placeholder
   meaning anywhere the model, reader or evaluator defines meaning; existing
   tricks of that kind are to be collapsed to refusals. First batch approved:

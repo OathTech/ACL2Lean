@@ -372,15 +372,18 @@ pipeline can produce:
 `ImportOK` (no repeated name, `NIL` and `T` imported, `ACL2-PKG-WITNESS` not
 imported) and, for `SymLayer`, that `LIST` and `STRING` are imported
 (`SymImports.lean`, checked by kernel evaluation of the Kestrel list, so the
-proof follows a corrected list). The Kestrel list has 973 names; ACL2's has
-978 (`ABS`, `CODE-CHAR`, `COERCE`, `EXPT`, `SIGNUM` are missing). Nothing in
-the construction depends on those five. What depends on them is which
-spellings are exceptions: with the Kestrel list as written,
-`COMMON-LISP::COERCE` is a different symbol from `COERCE` and the reader's
-two values for them are both read naturally; with the five added,
-`common-lisp::coerce` joins the spellings the reader must refuse. The
-reader's refusal (2026-12-11) does not depend on the list: it refuses the
-`common-lisp::` prefix on every name.
+proof follows a corrected list). The Kestrel list has 973 names and matches
+ACL2 master after 2026-10-19; the ACL2 this project's image is built from
+(the 8.7 release plus instrumentation) still imports 978, the extra five
+being `ABS`, `CODE-CHAR`, `COERCE`, `EXPT` and `SIGNUM`. So the result is
+about the later logic, in which those five are `ACL2`-package symbols with
+their own definitions, while the image, proof logs and differential tests
+treat them as `COMMON-LISP` symbols. Nothing in the construction depends on
+the five, and the model cannot observe the difference: the evaluator
+refuses the package primitives and the reader accepts no `COMMON-LISP::`
+spelling. Not checked: that the later definitions of the five compute the
+values the builtins were tested against. The gap closes when the fork is
+merged with a post-October-2026 ACL2 (`TODO.md`).
 
 **What this is not.** A soundness result obtained by choosing an
 interpretation. It is not a claim that the

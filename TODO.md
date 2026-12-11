@@ -59,6 +59,15 @@ charter or the archive carry the record.
       constants are outside `Evaluable`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.
       Details: `Soundness/README.md`.
+- [ ] **ACL2 fork: merge with master (after the soundness merge).** The
+      fork is at the 8.7 release (`mdd/acl2-8.7`, nothing moved). Kestrel's
+      model follows master after 2026-10-19, where `ABS`, `CODE-CHAR`,
+      `COERCE`, `EXPT`, `SIGNUM` are no longer imported from `COMMON-LISP`.
+      Trial merge with `edc3acd`: conflicts in `defuns.lisp`, `induct.lisp`,
+      `other-events.lisp`, `rewrite.lisp` (five regions); upstream also
+      changed prover behaviour, so logs and the golden may move. Stop and
+      report if a book then needs new driver capability. Needs the owner
+      for: target commit, any golden re-pin, pushing the fork.
 - [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and
       Mathlib at v4.35.0; deprecation renames applied; DP-leaf axiom scan is
       an allowlist with a real `native_decide` tamper fixture. Open:
