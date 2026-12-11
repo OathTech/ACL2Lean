@@ -1,4 +1,4 @@
-This is SBCL 2.2.9.debian, an implementation of ANSI Common Lisp.
+This is SBCL 2.6.0.debian, an implementation of ANSI Common Lisp.
 More information about SBCL is available at <http://www.sbcl.org/>.
 
 SBCL is free software, provided as is, with absolutely no warranty.
@@ -7,9 +7,9 @@ BSD-style licenses.  See the CREDITS and COPYING files in the
 distribution for more information.
 
  ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- + ACL2 Version 8.6+ (a development snapshot based on ACL2 Version 8.6) +
- +   built August 15, 2026  02:21:05.                                   +
- +   (Git commit hash: e8d78e513d6867d04002f0df644da1723cc96e89)        +
+ + ACL2 Version 8.7+ (a development snapshot based on ACL2 Version 8.7) +
+ +   built December 11, 2026  02:49:43.                                 +
+ +   (Git commit hash: 2eb34cfbbf0d8932a7ad05cb4302dcdc08b196ad)        +
  + Copyright (C) 2026, Regents of the University of Texas.              +
  + ACL2 comes with ABSOLUTELY NO WARRANTY.  This is free software and   +
  + you are welcome to redistribute it under certain conditions.  For    +
@@ -17,7 +17,9 @@ distribution for more information.
  ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 Project-dir-alist:
-((:SYSTEM . "/home/dev/projects/ACL2Lean/acl2/books/")).
+((:SYSTEM
+      .
+      "/home/mike/projects/ACL2Lean/.claude/worktrees/complex/acl2/books/")).
 Type :help for help.
 Type (quit) to quit completely out of ACL2.
 
