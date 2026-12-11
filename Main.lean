@@ -71,6 +71,30 @@ private def evalFormStream (w : ACL2.World) (input : ByteArray) : IO Unit := do
         | none => putValueLine "<stuck>"
         | some res => putValueLine s!"{repr res}"
 
+/-- Evaluate the ONE expression in `exprStr` against `w` and print its
+    value. The text must hold exactly one form (`Parse.parseOne`): until
+    2026-12-11 everything after the first form was ignored, so
+    `eval "(car '(1 2)) junk ("` printed 1. A parse error, trailing input and
+    a term with no value each fail the command (exit status 1); the first
+    and last used to print to stderr and exit 0. -/
+private def evalOneForm (w : ACL2.World) (exprStr : String) : IO Unit := do
+  match ACL2.Parse.parseOne exprStr with
+  | .error e => throw (IO.userError s!"Parse error: {e}")
+  | .ok sexpr =>
+      let fuel := 100000
+      match ACL2.evalOpt fuel w {} sexpr with
+      | none => throw (IO.userError s!"Eval: no value at fuel {fuel} (a refused or \
+                                      unmodelled term, or one needing more fuel)")
+      | some res => putValueLine s!"{repr res}"
+
+/-- The world a book's events build, or a failed command: `World.replay`
+    refuses a `defun` that redefines an evaluator builtin or special form,
+    or whose formals ACL2 rejects. -/
+private def loadWorld (evs : List ACL2.Event) : IO ACL2.World :=
+  match ACL2.World.replay evs with
+  | .ok w => pure w
+  | .error e => throw (IO.userError s!"Load error: {e}")
+
 def main (args : List String) : IO Unit := do
   match args with
   | ["report"] => do
@@ -82,14 +106,7 @@ def main (args : List String) : IO Unit := do
       let input ← readStdinBytes
       evalFormStream ACL2.World.empty input
   | ["eval", exprStr] => do
-      match ACL2.Parse.parseSExpr (ACL2.Parse.sourceStream exprStr) with
-      | .error e => IO.eprintln s!"Parse error: {e}"
-      | .ok (sexpr, _) =>
-          let w := ACL2.World.empty
-          let fuel := 100000
-          match ACL2.evalOpt fuel w {} sexpr with
-          | none => IO.eprintln "Eval: fuel exhaustion (try a larger fuel)"
-          | some res => putValueLine s!"{repr res}"
+      evalOneForm ACL2.World.empty exprStr
   | ["eval-in", path] => do
       -- Stream mode against the world loaded from `path`: forms from stdin →
       -- one value per form. Peer to `acl2 < (book then forms)`.
@@ -97,22 +114,16 @@ def main (args : List String) : IO Unit := do
       match events with
       | .error e => throw (IO.userError s!"Load error: {e}")
       | .ok evs =>
-          let w := ACL2.World.replay evs
+          let w ← loadWorld evs
           let input ← readStdinBytes
           evalFormStream w input
   | ["eval-in", path, exprStr] => do
       let events ← ACL2.loadEventsFromFile path
       match events with
-      | .error e => IO.eprintln s!"Load error: {e}"
+      | .error e => throw (IO.userError s!"Load error: {e}")
       | .ok evs =>
-          let w := ACL2.World.replay evs
-          match ACL2.Parse.parseSExpr (ACL2.Parse.sourceStream exprStr) with
-          | .error e => IO.eprintln s!"Parse error: {e}"
-          | .ok (sexpr, _) =>
-              let fuel := 100000
-              match ACL2.evalOpt fuel w {} sexpr with
-              | none => IO.eprintln "Eval: fuel exhaustion (try a larger fuel)"
-              | some res => putValueLine s!"{repr res}"
+          let w ← loadWorld evs
+          evalOneForm w exprStr
   | ["gen-world", path] => do
       let events ← ACL2.loadEventsFromFile path
       match events with

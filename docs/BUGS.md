@@ -625,9 +625,11 @@ evaluator returns nothing for a lambda with a repeated formal
 (`letBindersOk`); `let*` may still rebind, as in ACL2, where it is nested
 `let`s. The same two checks refuse a binder named `T` or `NIL`, which ACL2
 also rejects ("attempts to bind T, which has the syntax of a constant") and
-which was accepted here: `(let ((t '5)) t)` evaluated to 5. Not covered: a
-defun's own formals (`bindArgs`), and the other names ACL2 will not bind
-(`*c*` constants, `&rest` lambda keywords, keywords are already refused).
+which was accepted here: `(let ((t '5)) t)` evaluated to 5. Extended the
+same day (second batch): `binderOk` also refuses a name with the syntax of a
+constant (`*c*`) or of a lambda keyword (`&rest`), and a defun's formals are
+checked where a world is built (`formalsRefusal?`, in log parsing and
+`World.step`). Still not covered: the Common Lisp specials (BUG-038).
 Real ACL2's translate REJECTS a duplicate bound variable — `(let ((x '1)
 (x '2)) x)` and its translated form `((lambda (x x) x) '1 '2)` both give
 "improper let expression because it attempts to bind X, which occurs more
@@ -934,10 +936,13 @@ evaluate (`<stuck>`). By the owner's ruling of 2026-12-11
 never a made-up value. Pinned `known-bug bug:BUG-034 lean <refused>` (the
 backquote rows) and `refuse` (the bare-comma rows) in reader-refusals.lisp.
 No proof log and no book in `acl2_samples/` has either character outside a
-comment or a string. Left behind: `Event.classify`'s `dequasiquote`
-(`ACL2Lean/Syntax.lean`), which recovered events from a backquoted
-`make-event` skeleton, now only sees those three symbols if a term spells
-them out. Faithful fix: implement ACL2's backquote expansion in the reader.
+comment or a string. `dequasiquote` (`ACL2Lean/Syntax.lean`), which
+recovered events from a backquoted `make-event` skeleton, was removed the
+same day: the reader no longer produces those three symbols, and ACL2
+rejects a form that spells them out (`(make-event (quasiquote (defun zz (x)
+x)))`: "QUASIQUOTE … has neither a function nor macro definition"), where
+the peeling defined `ZZ`. Faithful fix: implement ACL2's backquote expansion
+in the reader.
 Reproduce: `` printf "(car '\`(a))\n" | ACL2_CUSTOMIZATION=NONE acl2/saved_acl2 --no-sysinit ``.
 
 ## BUG-035 — every package prefix other than `acl2::` is refused
@@ -997,3 +1002,80 @@ empty name and any further colon. The `::foo` case is the one where ACL2
 has a value; like BUG-032 it follows the host Lisp's reader, not ACL2
 source. Pinned `known-bug bug:BUG-037 lean <refused>` in
 reader-refusals.lisp; the rows ACL2 rejects are `refuse` there.
+
+## BUG-038 — binding a Common Lisp special or constant (`PI`, `+`, …) is accepted
+Status: open
+Pinned-by: differential
+ACL2 will not bind a symbol of its list `*common-lisp-specials-and-constants*`
+(axioms.lisp): `(let ((pi '1)) pi)`, `((lambda (pi) pi) '1)` and
+`(defun f (pi) pi)` are rejected ("attempts to bind PI, which belongs to the
+list *common-lisp-specials-and-constants* of symbols from the main Lisp
+package"; observed in `acl2/saved_acl2`, 2026-12-11). The list holds
+names of the main Lisp package, among them `PI`, `+`, `-`, `/`, `*`,
+`MOST-POSITIVE-FIXNUM`, `REPLACE`, `FILL`, `CHARACTER`, `=`, `BREAK`,
+`PRIN1`; `legal-variable-or-constant-namep` (basis-a.lisp) also rejects any
+main-Lisp-package symbol the ACL2 package does not import. Our `binderOk`
+(`ACL2Lean/EvalOpt.lean`) refuses `T`, `NIL`, names with the syntax of a
+constant (`*c*`) and lambda keywords (`&rest`), which are tests on the name
+alone; it has no package-import table (BUG-013) to say which symbols belong
+to the main Lisp package, so it binds these: both forms above evaluate to 1.
+Over-permissive, where ACL2 has no value. Pinned
+`known-bug bug:BUG-038 lean 1` in lambda.lisp. Faithful fix: the import
+table, then the list. (A name list keyed on the name alone would be a
+partial fix: it would also refuse `ACL2-PC::PI`, which ACL2 allows.)
+
+## BUG-039 — a `.lisp` book may redefine its own function; ACL2 rejects it
+Status: open
+Pinned-by: none (a book's events are not forms of the differential stream,
+which evaluates expressions against a world already built; a book that
+fails to load has no value stream to compare)
+ACL2 rejects a second `defun` of a name whose formals or body differ from
+the first ("The name MY-LEN is in use as a function … the proposed body …
+differs from the existing body"; observed 2026-12-11), and accepts an
+identical one as redundant. `World.step` (`ACL2Lean/EvalOpt.lean`, the
+`eval-in` path) inserts each defun over any earlier one, so the last
+definition wins and earlier callers silently change meaning. Since
+2026-12-11 it refuses a defun named as an evaluator builtin or special form
+and one whose formals ACL2 rejects (`World.defunRefusal?`); this case is
+not refused, because the same code flattens `local`, `encapsulate` and
+`mutual-recursion`, and a book may legitimately define a name locally and
+again non-locally. The log path is not affected: its worlds come from
+ACL2's own record of admitted events (`Development.toWorld`). Faithful fix:
+model `local` scope, then refuse a differing redefinition.
+
+## BUG-040 — `make-event` in a `.lisp` book: a literal event is installed, anything else is skipped
+Status: open
+Pinned-by: none (as BUG-039: book events are not forms of the differential
+stream; unit guards in `Tests/SyntaxTest.lean` pin the `quasiquote` case)
+ACL2 EVALUATES the argument of `make-event` and installs the event the
+value denotes. `(make-event (defun zz (x) x))` is rejected: the argument is
+evaluated as a term, which defines `ZZ` as a side effect of a failed event
+("The form ZZ is not an embedded event form"; observed 2026-12-11).
+`Event.generatedEvents` (`ACL2Lean/Syntax.lean`) does not evaluate: if the
+argument (after peeling `value` / `value-triple` wrappers) classifies as an
+event it is installed, so that book defines `ZZ` and `(zz '5)` is 5 under
+`eval-in`; any other `make-event` (`(make-event '(defun zz (x) x))`, which
+ACL2 accepts) is skipped without a word by `World.step`. Until 2026-12-11
+it also peeled spelled-out `quasiquote` / `unquote` lists (removed with
+BUG-034's refusal). The log path is not affected (`gen-world` refuses an
+unexpanded `make-event`; replay reads the events ACL2 recorded). Direction
+under the 2026-12-11 ruling: `World.step` should refuse every `make-event`.
+
+## BUG-041 — a `.lisp` defun whose body is a lone string, or several forms, gets a made-up body
+Status: open
+Pinned-by: none (as BUG-039: book events are not forms of the differential
+stream)
+In ACL2 the LAST form of a defun is its body, whatever it is:
+`(defun f () "doc")` defines a function returning the string, so `(f)` is
+`"doc"`; and forms before the body must be a documentation string or
+`declare` forms, so `(defun h (x) (car x) (cdr x))` is rejected ("An
+expression has occurred where we expect a form whose car is DECLARE").
+Observed in `acl2/saved_acl2`, 2026-12-11. `Event.parseDefunBody`
+(`ACL2Lean/Syntax.lean`) peels every leading string as documentation, so
+the first function's body is the empty list and `(f)` is `NIL` under
+`eval-in`; and it turns several remaining forms into the LIST of them,
+`((CAR X) (CDR X))`, which is installed as the body (the call then has no
+value). Found 2026-12-11, not fixed. The log path is not affected: it reads
+the `:BODY` ACL2 recorded. Direction: the last form is the body; anything
+before it that is neither a string nor a `declare` is a classify error.
+

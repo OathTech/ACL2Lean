@@ -16,22 +16,33 @@ import ACL2Lean.Parser
 
 open ACL2
 
-private def parseE (s : String) : SExpr :=
-  ((ACL2.Parse.parseSExpr s.toList).toOption.map Prod.fst).getD .nil
+/-- The value of the ONE form in `s` (empty world, empty environment), or
+    `none` if `s` does not parse as exactly one form. Every guard compares
+    against `some …`, so a test whose text fails to parse FAILS: until
+    2026-12-11 the helper turned a parse error into the term `NIL`, which
+    evaluates to `NIL`, and ignored anything after the first form. -/
+private def evs (s : String) : Option (Option SExpr) :=
+  (ACL2.Parse.parseOne s).toOption.map (evalOpt 100 World.empty {})
 private def intV (n : Int) : SExpr := .atom (.number (.int n))
 
+-- the helper itself: text that is not exactly one form has no reading
+#guard evs "(quote 1" = none
+#guard evs "(quote 1) (quote 2)" = none
+#guard evs "(quote 1) junk" = none
+#guard evs "" = none
+#guard evs "(quote 1) ; a comment is not a second form" = some (some (intV 1))
+
 -- `let*` is sequential: y = (just-bound) x = 1.
-#guard evalOpt 100 World.empty {} (parseE "(let* ((x (quote 1)) (y x)) y)") = some (intV 1)
+#guard evs "(let* ((x (quote 1)) (y x)) y)" = some (some (intV 1))
 -- `let` is parallel: y sees the OUTER x (unbound here) ⇒ nil — NOT 1.
-#guard evalOpt 100 World.empty {} (parseE "(let ((x (quote 1)) (y x)) y)") = some .nil
+#guard evs "(let ((x (quote 1)) (y x)) y)" = some (some .nil)
 -- They must differ (the regression guard, stated directly).
-#guard (evalOpt 100 World.empty {} (parseE "(let ((x (quote 1)) (y x)) y)")
-      ≠ evalOpt 100 World.empty {} (parseE "(let* ((x (quote 1)) (y x)) y)"))
+#guard evs "(let ((x (quote 1)) (y x)) y)" ≠ evs "(let* ((x (quote 1)) (y x)) y)"
 
 -- With an outer binding both are well-defined and still differ:
 -- parallel `let` ⇒ inner y = outer x = 10; sequential `let*` ⇒ inner y = inner x = 1.
-#guard evalOpt 100 World.empty {} (parseE "(let ((x (quote 10))) (let ((x (quote 1)) (y x)) y))") = some (intV 10)
-#guard evalOpt 100 World.empty {} (parseE "(let ((x (quote 10))) (let* ((x (quote 1)) (y x)) y))") = some (intV 1)
+#guard evs "(let ((x (quote 10))) (let ((x (quote 1)) (y x)) y))" = some (some (intV 10))
+#guard evs "(let ((x (quote 10))) (let* ((x (quote 1)) (y x)) y))" = some (some (intV 1))
 
 /-! ## Refusals of 2026-12-11 (owner ruling: refuse, never a made-up meaning)
 
@@ -99,15 +110,15 @@ private def pcWorld : World :=
 -- binds a variable twice (BUG-018). Here `(let ((t 5)) t)` was 5, the
 -- repeated lambda formal took its FIRST actual and the repeated `let`
 -- variable its LAST.
-#guard ev (parseE "(let ((t (quote 5))) t)") = none
-#guard ev (parseE "(let* ((t (quote 5))) t)") = none
-#guard ev (parseE "((lambda (t) t) (quote 5))") = none
-#guard ev (parseE "(let ((x (quote 1)) (t (quote 5))) x)") = none
-#guard ev (parseE "(let ((nil (quote 5))) (quote 7))") = none
-#guard ev (parseE "((lambda (nil) (quote 7)) (quote 5))") = none
-#guard ev (parseE "(let ((x (quote 1)) (x (quote 2))) x)") = none
-#guard ev (parseE "((lambda (x x) x) (quote 1) (quote 2))") = none
-#guard ev (parseE "((lambda (x y x) y) (quote 1) (quote 2) (quote 3))") = none
+#guard evs "(let ((t (quote 5))) t)" = some none
+#guard evs "(let* ((t (quote 5))) t)" = some none
+#guard evs "((lambda (t) t) (quote 5))" = some none
+#guard evs "(let ((x (quote 1)) (t (quote 5))) x)" = some none
+#guard evs "(let ((nil (quote 5))) (quote 7))" = some none
+#guard evs "((lambda (nil) (quote 7)) (quote 5))" = some none
+#guard evs "(let ((x (quote 1)) (x (quote 2))) x)" = some none
+#guard evs "((lambda (x x) x) (quote 1) (quote 2))" = some none
+#guard evs "((lambda (x y x) y) (quote 1) (quote 2) (quote 3))" = some none
 -- a binder that is the SYMBOL named NIL (not producible by the reader)
 #guard ev (SExpr.ofList [sy "LET", SExpr.ofList [SExpr.ofList [sy "NIL", q (intV 5)]],
         q (intV 7)]) = none
@@ -119,11 +130,77 @@ private def pcWorld : World :=
 #guard lamFormals? (SExpr.ofList [sy "X", sy "NIL"]) = none
 -- controls: `let*` may rebind (it is nested `let`s); nesting is not a
 -- repeat; `ACL2-PC::T` and names merely containing T/NIL may be bound
-#guard ev (parseE "(let* ((x (quote 1)) (x (quote 2))) x)") = some (intV 2)
-#guard ev (parseE "(let ((x (quote 1))) (let ((x (quote 2))) x))") = some (intV 2)
-#guard ev (parseE "((lambda (x) ((lambda (x) x) (quote 2))) (quote 1))") = some (intV 2)
-#guard ev (parseE "(let ((tt (quote 5)) (nill (quote 6))) (cons tt nill))")
-      = some (.cons (intV 5) (intV 6))
+#guard evs "(let* ((x (quote 1)) (x (quote 2))) x)" = some (some (intV 2))
+#guard evs "(let ((x (quote 1))) (let ((x (quote 2))) x))" = some (some (intV 2))
+#guard evs "((lambda (x) ((lambda (x) x) (quote 2))) (quote 1))" = some (some (intV 2))
+#guard evs "(let ((tt (quote 5)) (nill (quote 6))) (cons tt nill))"
+      = some (some (.cons (intV 5) (intV 6)))
 #guard ev (SExpr.ofList
         [SExpr.ofList [sy "LAMBDA", SExpr.ofList [pc "T"], pc "T"], q (intV 5)])
       = some (intV 5)
+
+/-! ## Refusals of 2026-12-11, second batch -/
+
+-- BINDERS with the syntax of a CONSTANT (`*…*`) or of a LAMBDA KEYWORD
+-- (`&…`). ACL2 rejects each in `let`, `let*` and lambda ("attempts to bind
+-- *C*, which has the syntax of a constant"; "attempts to bind &REST, which
+-- is a lambda keyword"); every one of these evaluated to 1.
+#guard evs "(let ((*c* (quote 1))) *c*)" = some none
+#guard evs "(let* ((*c* (quote 1))) *c*)" = some none
+#guard evs "((lambda (*c*) *c*) (quote 1))" = some none
+#guard evs "(let ((* (quote 1))) *)" = some none
+#guard evs "(let ((** (quote 1))) **)" = some none
+#guard evs "(let ((*a*b* (quote 1))) *a*b*)" = some none
+#guard evs "(let ((x (quote 2)) (*c* (quote 1))) x)" = some none
+#guard evs "(let ((&rest (quote 1))) &rest)" = some none
+#guard evs "(let* ((&rest (quote 1))) &rest)" = some none
+#guard evs "((lambda (&rest) &rest) (quote 1))" = some none
+#guard evs "((lambda (x &optional) x) (quote 1) (quote 2))" = some none
+#guard evs "(let ((& (quote 1))) &)" = some none
+#guard evs "(let ((&foo (quote 1))) &foo)" = some none
+-- the tests are on the NAME, whatever the package (ACL2's
+-- `legal-variable-or-constant-namep`); built directly, the reader has no
+-- other package
+#guard ev (SExpr.ofList
+        [SExpr.ofList [sy "LAMBDA", SExpr.ofList [pc "*C*"], q (intV 7)], q (intV 5)]) = none
+#guard ev (SExpr.ofList
+        [SExpr.ofList [sy "LAMBDA", SExpr.ofList [pc "&REST"], q (intV 7)], q (intV 5)]) = none
+-- controls, each 1 in ACL2 too: a `*` at one end only, `&` not first
+#guard evs "(let ((*x (quote 1))) *x)" = some (some (intV 1))
+#guard evs "(let ((x* (quote 1))) x*)" = some (some (intV 1))
+#guard evs "(let ((a*b (quote 1))) a*b)" = some (some (intV 1))
+#guard evs "((lambda (a&b) a&b) (quote 1))" = some (some (intV 1))
+#guard evs "(let ((x& (quote 1))) x&)" = some (some (intV 1))
+#guard constantNameSyntax "*C*" && constantNameSyntax "*" && constantNameSyntax "**"
+#guard !constantNameSyntax "" && !constantNameSyntax "*X" && !constantNameSyntax "X*"
+        && !constantNameSyntax "X"
+#guard lambdaKeywordSyntax "&REST" && lambdaKeywordSyntax "&" && !lambdaKeywordSyntax ""
+        && !lambdaKeywordSyntax "X&" && !lambdaKeywordSyntax "REST"
+#guard binderOk { name := "X" } && !binderOk { name := "T" } && !binderOk { name := "NIL" }
+        && !binderOk { name := "*C*" } && !binderOk { name := "&REST" }
+-- the two tests reduce in the kernel on a literal name (the replay proves
+-- `lamFormals? … = some …` by `decide`)
+example : lamFormals? (SExpr.ofList [sy "X", sy "LONGER-NAME"])
+    = some [{ name := "X" }, { name := "LONGER-NAME" }] := by decide
+example : lamFormals? (SExpr.ofList [sy "X", sy "*C*"]) = none := by decide
+-- BUG-038 (open): ACL2 also rejects binders from its list of Common Lisp
+-- specials and constants (`PI`, `+`, …); the model cannot tell them apart
+#guard evs "(let ((pi (quote 1))) pi)" = some (some (intV 1))
+
+-- ARITY. A world function called with the wrong number of arguments has no
+-- value (ACL2: "MY-ID takes 1 argument but in the call (MY-ID) it is given
+-- no arguments"); `bindArgs` is never reached with lists of unequal length.
+private def idWorld : World :=
+  { defs := (({} : DefMap).insert { name := "MY-ID" } ([{ name := "X" }], sy "X")).insert
+      { name := "MY-K" } ([{ name := "X" }, { name := "Y" }], sy "Y") }
+#guard evIn idWorld (SExpr.ofList [sy "MY-ID", q (intV 1)]) = some (intV 1)
+#guard evIn idWorld (SExpr.ofList [sy "MY-ID"]) = none
+#guard evIn idWorld (SExpr.ofList [sy "MY-ID", q (intV 1), q (intV 2)]) = none
+#guard evIn idWorld (SExpr.ofList [sy "MY-K", q (intV 1)]) = none
+#guard evIn idWorld (SExpr.ofList [sy "MY-K", q (intV 1), q (intV 2)]) = some (intV 2)
+#guard evIn idWorld (SExpr.ofList [sy "MY-K", q (intV 1), q (intV 2), q (intV 3)]) = none
+-- a lambda likewise, and a builtin
+#guard evs "((lambda (x y) x) (quote 1))" = some none
+#guard evs "((lambda (x) x) (quote 1) (quote 2))" = some none
+#guard evs "(car (quote (1 2)) (quote 7))" = some none
+#guard evs "(cons (quote 1))" = some none

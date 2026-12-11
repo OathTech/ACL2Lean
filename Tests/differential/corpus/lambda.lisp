@@ -85,6 +85,64 @@
 ;@ match
 (let ((tt '5) (nill '6)) (cons tt nill))
 
+; Binding a name with the syntax of a CONSTANT (`*…*`, including `*` and
+; `**`) or of a LAMBDA KEYWORD (`&…`) (FIXED 2026-12-11, second batch): ACL2
+; refuses ("attempts to bind *C*, which has the syntax of a constant";
+; "attempts to bind &REST, which is a lambda keyword"). We bound them: each
+; of these was 1. The evaluator now returns nothing (`binderOk`).
+;@ refuse
+(let ((*c* '1)) *c*)
+;@ refuse
+(let* ((*c* '1)) *c*)
+;@ refuse
+((lambda (*c*) *c*) '1)
+;@ refuse
+(let ((* '1)) *)
+;@ refuse
+(let ((** '1)) **)
+;@ refuse
+(let ((x '2) (*a*b* '1)) x)
+;@ refuse
+(let ((&rest '1)) &rest)
+;@ refuse
+(let* ((&rest '1)) &rest)
+;@ refuse
+((lambda (&rest) &rest) '1)
+;@ refuse
+((lambda (x &optional) x) '1 '2)
+;@ refuse
+(let ((& '1)) &)
+;@ refuse
+(let ((&foo '1)) &foo)
+; controls: a `*` at one end only, or an `&` that is not first, is an
+; ordinary variable name in ACL2 too
+;@ match
+(let ((*x '1)) *x)
+;@ match
+(let ((x* '1)) x*)
+;@ match
+(let ((a*b '1) (a&b '2) (x& '3)) (cons a*b (cons a&b x&)))
+;@ match
+((lambda (*x x*) (cons *x x*)) '1 '2)
+; BUG-038 (open): ACL2 also refuses a binder from its list of Common Lisp
+; specials and constants ("attempts to bind PI, which belongs to the list
+; *common-lisp-specials-and-constants* of symbols from the main Lisp
+; package"). The model has no import table to say which symbols those are,
+; so it binds them.
+;@ known-bug bug:BUG-038 lean 1
+(let ((pi '1)) pi)
+;@ known-bug bug:BUG-038 lean 1
+((lambda (pi) pi) '1)
+;@ known-bug bug:BUG-038 lean 1
+(let ((most-positive-fixnum '1)) most-positive-fixnum)
+
+; ARITY of a lambda application (pinned 2026-12-11): the wrong number of
+; actuals is refused by both, never a partial binding
+;@ refuse
+((lambda (x y) x) '1)
+;@ refuse
+((lambda (x) x) '1 '2)
+
 ; lambda carrying a DECLARE form: legal ACL2 (lambda-to-let accepts length
 ; ≥ 3), unmodeled by our exact-3-shape arm — masquerade gap, documented
 ;@ unsupported

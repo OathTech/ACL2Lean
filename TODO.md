@@ -54,7 +54,13 @@ charter or the archive carry the record.
       (approved 2026-12-11, `docs/DECISIONS.md`) is on `mdd/refusal-batch`
       with the package-prefix refusal the result relies on (BUG-034..037);
       its two deferred parts remain: an unbound variable should refuse, and
-      surface `LET` should go; (d) pipeline worlds
+      surface `LET` should go. A second batch is on `mdd/refusal-batch-2`
+      (defun names and formals refused where a world is built, `*c*`/`&rest`
+      binders, strict clause-id numerals, world-transport failures thrown,
+      one-form `eval`). NOT done there, needs the owner: an environment
+      binding for `T` still overrides the constant, and stopping that makes
+      `Soundness.bridge` false as stated (a Kestrel variable may be named
+      `T`). Left open: BUG-038..041; (d) pipeline worlds
       beyond the 16 definitions; `noShadow` as a theorem; quoted symbol
       constants are outside `Evaluable`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.

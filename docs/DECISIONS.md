@@ -12,6 +12,29 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-11 [AGENT] Carrying out the second refusal batch
+  (`mdd/refusal-batch-2`): (a) a defun's formals and name are checked where
+  a world is BUILT (log parsing and `World.step`, through
+  `formalsRefusal?` / `World.defunRefusal?`), not in the evaluator's call
+  path: a check there would add a hypothesis to every replay lemma about a
+  function call. A `World` value built by hand is not checked.
+  (b) `World.step` / `replay` / `extend` return `Except` and live in
+  `ACL2Lean/EvalOpt.lean`, beside the names and binders they must respect.
+  (c) `bindArgs` is unchanged: the evaluator already refuses an arity
+  mismatch before calling it, and no caller reaches it with lists of
+  unequal length; the item is closed by pins, not by a change of type.
+  (d) The constant (`*c*`) and lambda-keyword (`&rest`) binder tests are on
+  the symbol's name in every package, as in ACL2; the Common Lisp specials
+  ACL2 also refuses are left as BUG-038. (e) World transport:
+  `buildPairTransport` throws on every failure, since the callers have
+  already checked world inclusion and nothing else is a legitimate cause;
+  `tryTransportDepConst` keeps a reported fallback for a conditional or
+  missing dep constant and throws on anything else. (f) NOT done: making
+  `T` un-overridable by the environment. `Soundness.bridge` states that a
+  variable named `T` takes the environment's value, so the change makes
+  that theorem false; raised with the owner. (g) Found and left open:
+  BUG-039 (a book redefining its own function), BUG-040 (`make-event`),
+  BUG-041 (a `.lisp` defun body that is a lone string or several forms).
 - 2026-12-11 [AGENT] Carrying out the first refusal batch
   (`mdd/refusal-batch`): (a) `Symbol.isNamed` compares the package as well
   as the name everywhere, not only in the evaluator, so special forms, `T`

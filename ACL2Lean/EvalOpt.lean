@@ -16,10 +16,24 @@ import ACL2Lean.Lexorder
 
 namespace ACL2
 
-/-- Bind function formals to argument values, producing a new environment. -/
+/-- Bind function formals to argument values, producing a new environment.
+
+    DEFINED FOR LISTS OF EQUAL LENGTH. An `Env` cannot say "no", so on a
+    length mismatch the recursion simply stops (the shorter list's bindings,
+    the rest dropped); that value means nothing and nothing may rest on it.
+    The refusal is where a call is given its meaning: `evalOptStep` reaches
+    `bindArgs` (and `bindArgsOver`) only under `formals.length =
+    argVals.length`, and returns `none` otherwise, as ACL2 rejects a call
+    with the wrong number of arguments ("MY-LEN takes 1 argument but in the
+    call (MY-LEN) it is given no arguments"; observed 2026-12-11). Audit of
+    2026-12-11: every lemma stated over `bindArgs formals vals` with lists
+    that are not literals of equal length carries the length equation as a
+    hypothesis or under an `if`, and the driver builds its `bindArgs`
+    environments from formals/values lists it has matched by arity. Pinned:
+    `Tests/EvalOptTest.lean` and `Tests/differential/corpus/arity.lisp`. -/
 def bindArgs : List Symbol → List SExpr → Env
   | f :: fs, v :: vs => (bindArgs fs vs).insert f v
-  | _, _ => {}  -- ⚠ silent default on formals/args length mismatch (no hard-fail); see callBuiltin note
+  | _, _ => {}
 
 /-- Bind formals to values OVER an existing environment (lambda application:
     lexical extension; see the LAMBDA arm's comment). Same shape as
@@ -28,13 +42,39 @@ def bindArgsOver (env : Env) : List Symbol → List SExpr → Env
   | f :: fs, v :: vs => (bindArgsOver env fs vs).insert f v
   | _, _ => env
 
-/-- May `s` be BOUND as a variable? Not `T` and not `NIL`: ACL2 rejects a
-    `let` or lambda that binds either ("attempts to bind T, which has the
-    syntax of a constant"; observed 2026-12-11). The reader gives `nil` its
-    own constructor, so a `NIL` binder is already not a symbol; the name is
-    checked as well for terms built directly. -/
+/-- Does `name` have the syntax of an ACL2 CONSTANT: non-empty, first and
+    last character `*` (`*c*`, `**`, and `*` itself)? This is the test in
+    ACL2's `legal-variable-or-constant-namep` (basis-a.lisp), which applies
+    it to the symbol's NAME in every package. Written over `String.toList`
+    so that it reduces in the kernel on a literal name. -/
+def constantNameSyntax (name : String) : Bool :=
+  match name.toList with
+  | [] => false
+  | c :: cs => c == '*' && (c :: cs).getLast? == some '*'
+
+/-- Is `name` a LAMBDA KEYWORD by ACL2's test: does it start with `&`
+    (`&rest`, `&optional`, and equally `&` and `&foo`)? Also from
+    `legal-variable-or-constant-namep`, also on the name in every package. -/
+def lambdaKeywordSyntax (name : String) : Bool :=
+  name.toList.head? == some '&'
+
+/-- May `s` be BOUND as a variable (by a lambda, a `let`, or as a function's
+    formal)? Not if it is `T` or `NIL`, has the syntax of a constant
+    (`constantNameSyntax`), or is a lambda keyword (`lambdaKeywordSyntax`):
+    ACL2 rejects each ("attempts to bind T, which has the syntax of a
+    constant"; "attempts to bind &REST, which is a lambda keyword"; observed
+    2026-12-11), in `let`, lambda and `defun` alike. The reader gives `nil`
+    its own constructor, so a `NIL` binder is already not a symbol; the name
+    is checked as well for terms built directly. Until 2026-12-11 only `T`
+    and `NIL` were refused, so `(let ((*c* '1)) *c*)` evaluated to 1.
+
+    NOT covered (BUG-038): ACL2 also rejects the names in
+    `*common-lisp-specials-and-constants*` (`PI`, `+`, `-`, `/`, …), which
+    are symbols of the main Lisp package; the model has no package-import
+    table to say which those are. -/
 def binderOk (s : Symbol) : Bool :=
   !(s.isNamed "T") && !(s.isNamed "NIL")
+    && !constantNameSyntax s.name && !lambdaKeywordSyntax s.name
 
 /-- The formals of a translated lambda: a proper list of symbols that may be
     bound (`binderOk`), none repeated — or `none` (a malformed binder is a
@@ -181,23 +221,98 @@ def builtinNames : List String :=
     special form's meaning. Log parsing refuses a defun so named. -/
 def specialFormNames : List String := ["QUOTE", "IF", "LET", "LET*", "LAMBDA"]
 
-/-- Why a logged `defun` of `name` must be refused, if it must (owner ruling
-    2026-12-11). ACL2 admits no event redefining what the evaluator already
-    gives a meaning to, so a log holding one is not a record of an ACL2
+/-- Why a `defun` of the ACL2-package symbol `name` must be refused, if it
+    must (owner ruling 2026-12-11). ACL2 admits no event redefining what the
+    evaluator already gives a meaning to ("The name CAR is in use as a
+    function"), so a log or book holding one is not a record of an ACL2
     session; and the world built from it would be wrong either way:
     `evalOptStep` looks a call up in the world first, so a defun named as a
     builtin would replace the builtin, while one named as a special form
     would never be called. The one legitimate case is a ground-zero snapshot
     of a function `callBuiltin` models (`LEN`, `NATP`, …): that is ACL2's own
     definition of the builtin, and `Development.toWorld` keeps it out of the
-    world. The log parser (`ProofLog.parseEvent`) throws on `some`. -/
+    world. Both ways of building a world consult this: the log parser
+    (`ProofLog.parseEvent`) and `World.step` (the `.lisp` path), each of
+    which fails on `some`. -/
 def defunNameRefusal? (name : String) (groundZero : Bool) : Option String :=
   if specialFormNames.contains name then
-    some "the name is a special form of the evaluator — a log cannot define it"
+    some "the name is a special form of the evaluator: it cannot be defined"
   else if !groundZero && builtinNames.contains name then
     some "the name is an evaluator builtin and the defun is not a ground-zero \
-          snapshot — a log cannot redefine it"
+          snapshot: it cannot be redefined"
   else none
+
+/-- Why a function with these FORMALS must be refused, if it must. ACL2
+    rejects a `defun` whose argument list is not "a true list of distinct,
+    legal variable names" (observed 2026-12-11 for `(t)`, `(nil)`, `(x x)`,
+    `(*c*)` and `(&rest)`). The evaluator's call path binds a world
+    definition's formals positionally (`bindArgs`) with no check of its
+    own, so a world holding such a definition would give it a meaning: with
+    `(x x)` the first actual wins, and a formal `T` changes what `T`
+    evaluates to in the body. So the definition is kept out of the world:
+    both ways of building one (`ProofLog.parseEvent`, `World.step`) fail on
+    `some`. A world value built by hand is not checked. -/
+def formalsRefusal? (formals : List Symbol) : Option String :=
+  match formals.find? (fun s => !binderOk s) with
+  | some s =>
+      some s!"the formal {s.name} is not a legal variable name (it is T or NIL, \
+              has the syntax of a constant, or is a lambda keyword)"
+  | none =>
+      if decide formals.Nodup then none
+      else some s!"a formal occurs more than once in {formals.map (·.name)}"
+
+namespace World
+
+/-- Why `(defun name formals …)` must not be installed, if it must not: the
+    name (`defunNameRefusal?`, for an ACL2-package name; a like-named symbol
+    of another package is an ordinary function name, BUG-017) or the formals
+    (`formalsRefusal?`). A `.lisp` book has no ground-zero snapshots. -/
+def defunRefusal? (name : Symbol) (formals : List Symbol) : Option String :=
+  match (if name.package = "ACL2" then defunNameRefusal? name.name false else none) with
+  | some why => some why
+  | none => formalsRefusal? formals
+
+/-- Install an event, ignoring proof obligations. FAILS on a `defun` that
+    `defunRefusal?` refuses (owner ruling 2026-12-11): until then a book's
+    `(defun car (x) '42)` replaced the builtin for every later form, a
+    `(defun if …)` was installed and never called, and formals ACL2 rejects
+    (`(t)`, `(x x)`, `(*c*)`, `(&rest)`) were bound. -/
+partial def step (w : World) (event : Event) : Except String World :=
+  match event with
+  | .inPackage name => pure { w with package := { w.package with current := name } }
+  | .includeBook _ _ => pure w
+  | .defun name formals _ _ body =>
+      match defunRefusal? name formals with
+      | some why => throw s!"defun {name.name}: {why}"
+      | none => pure { w with defs := w.defs.insert name (formals, body) }
+  | .defthm name info => pure { w with theorems := w.theorems.insert name info }
+  | .defmacro name formals _ _ body =>
+      pure { w with macros := w.macros.insert name (formals, body) }
+  | .local e => step w e
+  | .inTheory expr => pure { w with theories := w.theories ++ [TheoryExpr.ofSExpr expr] }
+  | .mutualRecursion evs => evs.foldlM step w
+  | .encapsulate evs => evs.foldlM step w
+  | .makeEvent body =>
+      match Event.generatedEvents body with
+      | [] => pure w
+      | generated => generated.foldlM step w
+  | .defrec name fields => pure { w with recs := w.recs.insert name fields }
+  | .defconst name value => pure { w with consts := w.consts.insert name value }
+  | .defstobj name fields => pure { w with stobjs := w.stobjs.insert name fields }
+  | .table name args => pure { w with tables := w.tables.insert name args }
+  | .skip _ => pure w
+
+/-- Replay a script of events starting from an empty world; fails at the
+    first event `step` refuses. -/
+def replay (events : List Event) : Except String World :=
+  events.foldlM step empty
+
+/-- Replay events extending an existing world; fails at the first event
+    `step` refuses. -/
+def extend (w : World) (events : List Event) : Except String World :=
+  events.foldlM step w
+
+end World
 
 /-- One step of the option-returning evaluator, parameterized by the
     recursive evaluator function. Factored out so that monotonicity

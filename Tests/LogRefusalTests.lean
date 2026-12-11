@@ -83,6 +83,34 @@ private def tamperFailsWith (old new needle : String) : Bool :=
     "(:DEFUN NOT-RENAMED :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)").any
   fun log => (ProofLog.parse log).toOption.isSome
 
+-- FORMALS (second batch, 2026-12-11). ACL2 rejects a defun whose argument
+-- list is not "a true list of distinct, legal variable names", so no
+-- captured log has one; a log holding one was parsed, and the evaluator's
+-- call path would bind such formals (`(X X)`: the first actual wins).
+#guard tamperFailsWith "(:DEFUN MY-APP :FORMALS (X Y)" "(:DEFUN MY-APP :FORMALS (X X)"
+  "DEFUN MY-APP: a formal occurs more than once"
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS (X)" "(:DEFUN MY-LEN :FORMALS (T)"
+  "DEFUN MY-LEN: the formal T is not a legal variable name"
+#guard tamperFailsWith "(:DEFUN MY-APP :FORMALS (X Y)" "(:DEFUN MY-APP :FORMALS (X T)"
+  "DEFUN MY-APP: the formal T is not a legal variable name"
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS (X)" "(:DEFUN MY-LEN :FORMALS (*C*)"
+  "DEFUN MY-LEN: the formal *C* is not a legal variable name"
+#guard tamperFailsWith "(:DEFUN MY-APP :FORMALS (X Y)" "(:DEFUN MY-APP :FORMALS (X &REST)"
+  "DEFUN MY-APP: the formal &REST is not a legal variable name"
+-- a NIL formal is not a symbol to the reader: refused before, and still
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS (X)" "(:DEFUN MY-LEN :FORMALS (NIL)"
+  "DEFUN MY-LEN: non-symbol formal"
+-- control: other formal names still parse
+#guard (tamper "(:DEFUN MY-APP :FORMALS (X Y)" "(:DEFUN MY-APP :FORMALS (X* *Y)").any
+  fun log => (ProofLog.parse log).toOption.isSome
+-- every defun of the untampered log, ground-zero snapshots included, has
+-- formals `formalsRefusal?` accepts (the check refuses no real event here)
+#guard match (ProofLog.parse simpleLog).bind ClauseTree.buildDevelopment with
+  | .ok dev =>
+      dev.toWorld.defs.entries.all (fun kv => (formalsRefusal? kv.2.1).isNone)
+      && dev.groundZeroSnapshotDefs.all (fun d => (formalsRefusal? d.2.1).isNone)
+  | .error _ => false
+
 -- no builtin-named ground-zero snapshot reaches the world
 #guard match (ProofLog.parse simpleLog).bind ClauseTree.buildDevelopment with
   | .ok dev => builtinNames.all fun n => (dev.toWorld.defs.get? { name := n }).isNone

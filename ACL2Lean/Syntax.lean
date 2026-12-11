@@ -635,38 +635,18 @@ partial def parseDefunBody (doc : Option String) (decls : List SExpr) (rest : Li
       (doc, decls.reverse, body)
 
 /--
-Best-effort recovery of a quasiquoted event skeleton.
-
-This does not execute ACL2; it only peels away quasiquote syntax so that static
-`make-event` expansions can still expose nested `defthm` / `defconst` forms.
--/
-private partial def dequasiquote (depth : Nat) : SExpr → SExpr
-  | expr@(.cons (.atom (.symbol sym)) (.cons inner .nil)) =>
-      if sym.isNamed "QUASIQUOTE" then
-        if depth = 0 then
-          dequasiquote (depth + 1) inner
-        else
-          SExpr.ofList [SExpr.atom (.symbol sym), dequasiquote (depth + 1) inner]
-      else if sym.isNamed "UNQUOTE" || sym.isNamed "UNQUOTE-SPLICING" then
-        if depth = 1 then
-          inner
-        else
-          SExpr.ofList [SExpr.atom (.symbol sym), dequasiquote (depth - 1) inner]
-      else
-        match expr with
-        | .cons car cdr => .cons (dequasiquote depth car) (dequasiquote depth cdr)
-        | _ => expr
-  | .cons car cdr => .cons (dequasiquote depth car) (dequasiquote depth cdr)
-  | expr => expr
-
-/--
 Peel lightweight wrappers that ACL2 commonly uses around generated events.
 
 This stays syntactic: it does not attempt to evaluate arbitrary `let`/`cond`
 terms produced inside `make-event`.
+
+It no longer peels quasiquote syntax (`dequasiquote`, removed 2026-12-11).
+The reader refuses backquote and comma (BUG-034), so the only lists headed
+`QUASIQUOTE` / `UNQUOTE` / `UNQUOTE-SPLICING` it could meet were ones a book
+spelled out with those symbols; ACL2 has no such functions and rejects
+`(make-event (quasiquote (defun f (x) x)))`, where the peeling defined `F`.
 -/
 private partial def unwrapGeneratedEventExpr (expr : SExpr) : SExpr :=
-  let expr := dequasiquote 0 expr
   match expr.toList? with
   | some (.atom (.symbol sym) :: rest) =>
       if sym.isNamed "VALUE" || sym.isNamed "VALUE-TRIPLE" then
@@ -887,29 +867,9 @@ instance : Inhabited World :=
 
 namespace World
 
-/-- Install an event, currently ignoring proof obligations. -/
-partial def step (w : World) (event : Event) : World :=
-  match event with
-  | .inPackage name => { w with package := { w.package with current := name } }
-  | .includeBook _ _ => w
-  | .defun name formals _ _ body => { w with defs := w.defs.insert name (formals, body) }
-  | .defthm name info => { w with theorems := w.theorems.insert name info }
-  | .defmacro name formals _ _ body => { w with macros := w.macros.insert name (formals, body) }
-  | .local e => step w e
-  | .inTheory expr => { w with theories := w.theories ++ [TheoryExpr.ofSExpr expr] }
-  | .mutualRecursion evs => evs.foldl step w
-  | .encapsulate evs => evs.foldl step w
-  | .makeEvent body =>
-      match Event.generatedEvents body with
-      | [] => w
-      | generated => generated.foldl step w
-  | .defrec name fields => { w with recs := w.recs.insert name fields }
-  | .defconst name value => { w with consts := w.consts.insert name value }
-  | .defstobj name fields => { w with stobjs := w.stobjs.insert name fields }
-  | .table name args => { w with tables := w.tables.insert name args }
-  | .skip _ => w
-
-/-- Replay a script of events. -/
+/-- The world with no definitions. (Installing events into a world,
+    `World.step` / `replay` / `extend`, is in `ACL2Lean/EvalOpt.lean`, beside
+    the evaluator whose names and binders a definition must respect.) -/
 def empty : World := { package := {}, defs := {}, macros := {} }
 
 /-- A world that is just its function map (all other fields default/empty). `evalOpt`
@@ -917,14 +877,6 @@ def empty : World := { package := {}, defs := {}, macros := {} }
     target when projecting a `World` from a reconstructed `Development` (the reflected form
     a generated world def takes). -/
 def ofDefs (defs : DefMap) : World := { defs }
-
-/-- Replay a script of events starting from an empty world. -/
-def replay (events : List Event) : World :=
-  events.foldl step empty
-
-/-- Replay events extending an existing world. -/
-def extend (w : World) (events : List Event) : World :=
-  events.foldl step w
 
 end World
 

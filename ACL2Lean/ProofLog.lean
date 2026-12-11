@@ -926,6 +926,11 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
         let formals ← formalsList.mapM fun
           | .atom (.symbol s) => pure s
           | other => throw s!"DEFUN {name}: non-symbol formal: {repr other}"
+        -- formals ACL2 rejects (`T`/`NIL`, a `*…*` constant name, a `&…`
+        -- lambda keyword, a repeat) would be bound by the evaluator's call
+        -- path: no ACL2 session admits them, so the log is refused
+        if let some why := formalsRefusal? formals then
+          throw s!"DEFUN {name}: {why}"
         let body ← (lookupKeyword "BODY" fields).elim
           (throw s!"DEFUN {name}: missing :BODY") pure
         -- PROVENANCE (audit 2026-07-26 F1): every world-entering :DEFUN

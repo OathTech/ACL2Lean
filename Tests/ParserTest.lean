@@ -2,21 +2,23 @@ import ACL2Lean.Parser
 
 open ACL2
 
+/-- The one form `input` holds, read as the reader reads source text
+    (`Parse.sourceStream`: its UTF-8 bytes); `none` on any error, trailing
+    input included. Until 2026-12-11 this and `parseFails` fed the reader
+    `input.toList`, Lean characters and not bytes, which is not what any
+    file or command line gives it. -/
 private def parseOne (input : String) : Option SExpr :=
-  match Parse.parseSExpr input.toList with
-  | .ok (sx, rest) =>
-    match Parse.skipWS rest with
-    | .ok [] => some sx
-    | _ => none
-  | .error _ => none
+  (Parse.parseOne input).toOption
 
 private def parseAll (input : String) : Option (List SExpr) :=
   match Parse.parseAll input with
   | .ok sxs => some sxs
   | .error _ => none
 
+/-- Is reading the FIRST form of `input` an error? (Trailing input is not
+    looked at: these tests are about the form itself.) -/
 private def parseFails (input : String) : Bool :=
-  match Parse.parseSExpr input.toList with
+  match Parse.parseSExpr (Parse.sourceStream input) with
   | .error _ => true
   | .ok _ => false
 
@@ -184,10 +186,14 @@ private def parseFails (input : String) : Bool :=
 #guard parseAll "\"a\\éb\"" = some [.atom (.string [97, 195, 169, 98])]
 -- a multi-byte character after `#\` is a character-name error, as in ACL2
 #guard parseAll "#\\é" = none
--- a code point above 255 handed to the reader directly is refused, never
--- truncated (it was `#\¬`, code 172, before the fix)
-#guard parseOne "\"€\"" = none
-#guard parseOne "#\\€" = none
+-- a code point above 255 handed to the reader DIRECTLY (a stream that did
+-- not come from `Parse.sourceStream`; these two guards are the only ones
+-- that build one) is refused, never truncated (it was `#\¬`, code 172,
+-- before the fix)
+#guard (Parse.parseSExpr "\"€\"".toList).toOption.isNone
+#guard (Parse.parseSExpr "#\\€".toList).toOption.isNone
+-- the same text through the source path is its bytes
+#guard parseOne "\"€\"" = some (.atom (.string [226, 130, 172]))
 -- non-ASCII in symbol and keyword tokens is refused, escaped or not
 #guard parseAll "é" = none
 #guard parseAll "|é|" = none
@@ -289,3 +295,16 @@ private def parseFails (input : String) : Bool :=
 -- inside a string or a comment a form feed is just a character
 #guard parseAll "\"\x0c\"" = some [.atom (.string [12])]
 #guard parseAll "; \x0c\n1" = some [.atom (.number (.int 1))]
+
+-- === `Parse.parseOne`: exactly one form (2026-12-11) ===
+-- The single-expression commands read their argument with it; anything
+-- after the form but whitespace and comments is an error (it was ignored).
+#guard parseOne "(car x)" = some (SExpr.ofList [.atom (.symbol { name := "CAR" }),
+  .atom (.symbol { name := "X" })])
+#guard parseOne "(car x) junk" = none
+#guard parseOne "(car x) (cdr x)" = none
+#guard parseOne "(car x) )" = none
+#guard parseOne "1 2" = none
+#guard parseOne "" = none
+#guard parseOne "  ; nothing but a comment\n" = none
+#guard parseOne "  1 ; trailing comment\n  #| and a block |#  " = some (.atom (.number (.int 1)))
