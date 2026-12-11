@@ -239,10 +239,10 @@ classes, and `symFull` is in all three (`symPkg_satisfiable`):
 
 - `SymLayer sym` (4 facts): the terms the Kestrel axioms use for the symbols
   `T`, `NIL`, `LIST`, `STRING` denote the model's values for them.
-- `BadAtomLeqInterp sym` (1 equation): `(BAD-ATOM<= x y) = T`. An
-  interpretation chosen here, not part of the model; only
-  `booleanp-bad-atom<=` uses it. The three `BAD-ATOM<=` order axioms hold for
-  every `sym` because the universe has no bad atoms. (Until 2026-12-11 the
+- `BadAtomLeqInterp sym` (1 fact): `(BAD-ATOM<= x y)` is `T` or `NIL`. This
+  is the content of `booleanp-bad-atom<=`, the only axiom that uses it, and
+  not part of the model. The three `BAD-ATOM<=` order axioms hold for every
+  `sym` because the universe has no bad atoms. `symFull` reads it as `T`. (Until 2026-12-11 the
   class was `ComplexBadAtomInterp` and also fixed `COMPLEX`, which is now the
   evaluator's builtin.)
 - `SymPkgAxioms sym` (20 fields): the Kestrel axioms about `SYMBOL-NAME`,

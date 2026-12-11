@@ -12,6 +12,26 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-11 [USER] A noisy refusal is preferred to a made-up or placeholder
+  meaning anywhere the model, reader or evaluator defines meaning; existing
+  tricks of that kind are to be collapsed to refusals. First batch approved:
+  strict numerals; backquote/comma are parse errors; keyword tokens checked;
+  only `acl2::name` package prefixes accepted; unterminated block comment,
+  lone dot and form feed fail closed; the evaluator refuses builtin and
+  special-form names in other packages; a logged defun named as a builtin or
+  special form hard-fails; binding `T` and duplicate binders are refused.
+  Deferred: refusing unbound variables, removing surface `LET`.
+- 2026-12-11 [USER] Symbol, keyword and package names become byte lists, as
+  a follow-up to the soundness merge; the name/byte-string bijection in
+  `Soundness/SymNames.lean` stands until then.
+- 2026-12-11 [USER] The reader keeps refusing `0/0` (BUG-032 stays a
+  recorded divergence).
+- 2026-12-11 [AGENT] The soundness result assumes of `BAD-ATOM<=` only that
+  it returns `T` or `NIL` (what `booleanp-bad-atom<=` says), replacing the
+  fixed reading "always `T`"; `symFull` still witnesses it with `T`.
+- 2026-12-11 [USER] The symbol/package primitives stay refused by the
+  evaluator (BUG-029); implementing them is left open for when a book needs
+  them.
 - 2026-12-11 [AGENT] Integrating the complex, byte-string and symbol-layer
   branches (`mdd/model-integrated`): the strings branch's BUG-030 (non-ASCII
   symbol names) is renumbered BUG-033, the complex branch keeping BUG-030,

@@ -871,19 +871,22 @@ theorem ax_BadAtomLeqTotal (sym : SymPrims) :
   intro ρ; simp only [axiomBadAtomLeqTotal, ksimp, badAtom_nil]
   simp
 
-/-- A concrete interpretation of the one axiomatised primitive the model
-    lacks outside the symbol/package layer, chosen in this work (it is NOT
-    part of the project's model): `(BAD-ATOM<= x y) := T`. `BAD-ATOM<=` is
-    only constrained on bad atoms, of which the universe has none
-    (`badAtom_nil`). `COMPLEX` used to be here too; it is now the model's own
-    `Logic.complex` (docs/BUGS.md BUG-009, fixed). -/
+/-- What the soundness result asks of an interpretation of `BAD-ATOM<=`,
+    the one axiomatised primitive the model lacks outside the symbol/package
+    layer: that it returns a boolean. This is exactly the content of
+    `BOOLEANP-BAD-ATOM<=`; the other three `BAD-ATOM<=` axioms constrain it
+    only on bad atoms, of which the universe has none (`badAtom_nil`), and so
+    hold for every interpretation. It is NOT part of the project's model:
+    the evaluator refuses `BAD-ATOM<=`. -/
 class BadAtomLeqInterp (sym : SymPrims) : Prop where
-  badAtomLeq : ∀ a b, sym (acl2Sym "BAD-ATOM<=") [a, b] = SExpr.t
+  badAtomLeq : ∀ a b, sym (acl2Sym "BAD-ATOM<=") [a, b] = SExpr.t ∨
+    sym (acl2Sym "BAD-ATOM<=") [a, b] = SExpr.nil
 
 theorem ax_BooleanpBadAtomLeq (sym : SymPrims) [SymLayer sym] [BadAtomLeqInterp sym] :
     TermValid (ourStruct sym) axiomBooleanpBadAtomLeq := by
-  intro ρ; simp only [axiomBooleanpBadAtomLeq, ksimp, BadAtomLeqInterp.badAtomLeq]
-  simp
+  intro ρ; simp only [axiomBooleanpBadAtomLeq, ksimp]
+  rcases BadAtomLeqInterp.badAtomLeq (sym := sym) (ρ (acl2Sym "X")) (ρ (acl2Sym "Y")) with h | h <;>
+    simp [h]
 
 /-! ## The complex-number axioms, of the model's own `COMPLEX` -/
 

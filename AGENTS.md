@@ -21,8 +21,9 @@ is recorded in `docs/DECISIONS.md`; add new decisions there, not here.
   from it.
 - `docs/plans/2026-06-10_generality-design.md`: architecture reference (only its
   invariants bind; see below).
-- `Soundness/`: the core model proved a model of a stated fragment of the
-  Kestrel ACL2 logic; `Soundness/README.md` says what is and is not covered.
+- `Soundness/`: the core model proved a model of the Kestrel ACL2 logic,
+  under a stated reading of six functions it does not implement;
+  `Soundness/README.md` says what is and is not covered.
 - `docs/BUGS.md`: the single index of fidelity bugs. `TODO.md`: the live backlog.
 - A doc with a date in its name is a record of that date, not current state.
 - Read live counts off the artifacts (`Tests/driver-coverage.golden`,

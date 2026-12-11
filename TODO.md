@@ -48,13 +48,14 @@ charter or the archive carry the record.
       (BUG-029; BUG-013/014/017) — `symFull` is a reading, and
       `MEMBER-SYMBOL-NAME` is outside the bridge; (b) symbol names are Lean
       `String`s (BUG-033), bridged in `symFull` by a bijection that is
-      unspecified on non-ASCII names; (c) reader refusals the result calls
-      for and that are NOT implemented, pending the owner: a `COMMON-LISP::`
-      prefix on an imported name (with ACL2's 978-name list, not Kestrel's
-      973); (d) the reader's `0/0` (BUG-032, needs an owner ruling);
-      (e) whether the junk reading of `BAD-ATOM<=` should count as an
-      exclusion; (f) pipeline worlds beyond the 16 definitions; `noShadow`
-      as a theorem; quoted symbol constants are outside `Evaluable`.
+      unspecified on non-ASCII names — follow-up ruled 2026-12-11: make
+      symbol, keyword and package names byte lists in the core, then delete
+      `Soundness/SymNames.lean`; (c) the reader/evaluator refusal batch
+      (approved 2026-12-11, `docs/DECISIONS.md`), which includes the
+      package-prefix refusal the result relies on; (d) pipeline worlds
+      beyond the 16 definitions; `noShadow` as a theorem; quoted symbol
+      constants are outside `Evaluable`. Settled: `0/0` stays refused
+      (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.
       Details: `Soundness/README.md`.
 - [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and
       Mathlib at v4.35.0; deprecation renames applied; DP-leaf axiom scan is
