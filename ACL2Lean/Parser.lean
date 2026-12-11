@@ -246,8 +246,9 @@ private def readSharpF (cs : Stream) : Except String (SExpr × Stream) :=
 /-- `digit+` in base 10, and nothing else. Lean's `String.toNat?` also
     accepts `_` digit separators, which the Common Lisp reader does not
     (`1_000` is a SYMBOL in ACL2; observed 2026-12-11), so numerals are read
-    with this instead. -/
-private def decimalNat? (cs : List Char) : Option Nat :=
+    with this instead. Public: clause-id parsing (`ClauseId.parse`) reads its
+    numerals with it too. -/
+def decimalNat? (cs : List Char) : Option Nat :=
   if cs.isEmpty then none
   else cs.foldlM (fun acc c =>
     if '0' ≤ c ∧ c ≤ '9' then some (acc * 10 + (c.toNat - '0'.toNat)) else none) 0
@@ -742,7 +743,12 @@ def parseAll (str : String) : Except String (List SExpr) :=
 def parseAllBytes (bs : ByteArray) : Except String (List SExpr) :=
   parseStream (byteStream bs)
 
-private def parseOne (input : String) : Except String SExpr := do
+/-- Parse source text holding EXACTLY ONE s-expression (read as its UTF-8
+    bytes, like every other entry point). Anything after it other than
+    whitespace and comments is an error: the single-expression commands
+    (`acl2lean eval "<expr>"`) and the test helpers read their input with
+    this, so `(car x) junk` is refused rather than read as `(car x)`. -/
+def parseOne (input : String) : Except String SExpr := do
   let (sx, rest) ← parseSExpr (sourceStream input)
   let rest ← skipWS rest
   if rest.isEmpty then

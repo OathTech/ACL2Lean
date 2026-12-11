@@ -28,7 +28,13 @@
   - a processor splitting into N      → children = parent with case-lst ++ [k]
     (k counts DOWN from N to 1; so "Subgoal 1" is the LAST split), primes 0
   - `settled-down-clause` / initial   → id unchanged
+
+  NUMERALS are read with the reader's strict `Parse.decimalNat?` (`digit+`
+  and nothing else). Lean's `String.toNat?`, used here until 2026-12-11,
+  also takes `_` separators, so `Subgoal 1_0` parsed as case 10: a phrase
+  ACL2 never prints was given the meaning of one it does.
 -/
+import ACL2Lean.Parser
 
 namespace ACL2
 
@@ -49,6 +55,9 @@ structure ClauseId where
 
 namespace ClauseId
 
+/-- A clause-id numeral: `digit+`, nothing else (`Parse.decimalNat?`). -/
+private def numeral? (s : String) : Option Nat := Parse.decimalNat? s.toList
+
 /-- Parse the trailing primes phrase: "" → 0, "'"→1, "''"→2, "'''"→3,
     "'" ++ decimal ++ "'" → that decimal. Hard-fails on anything else. -/
 private def parsePrimes (s : String) : Except String Nat :=
@@ -59,7 +68,7 @@ private def parsePrimes (s : String) : Except String Nat :=
   else
     let cs := s.toList
     if cs.head? == some '\'' && cs.getLast? == some '\'' && cs.length > 2 then
-      match (String.ofList ((cs.drop 1).dropLast)).toNat? with
+      match Parse.decimalNat? ((cs.drop 1).dropLast) with
       | some n => .ok n
       | none => .error s!"ClauseId: bad primes phrase {repr s}"
     else .error s!"ClauseId: bad primes phrase {repr s}"
@@ -76,10 +85,10 @@ private def splitPeriodsPrimes (s : String) : String × String :=
 /-- Parse a periods list element: `Dk` → `.dis k`, otherwise a positive nat. -/
 private def parseCaseElt (tok : String) : Except String CaseElt :=
   if tok.startsWith "D" then
-    match (tok.drop 1).toNat? with
+    match Parse.decimalNat? (tok.toList.drop 1) with
     | some k => .ok (.dis k)
     | none => .error s!"ClauseId: bad disjunctive case token {repr tok}"
-  else match tok.toNat? with
+  else match numeral? tok with
     | some n => .ok (.num n)
     | none => .error s!"ClauseId: bad case token {repr tok}"
 
@@ -92,7 +101,7 @@ private def parseCaseList (s : String) : Except String (List CaseElt) :=
 private def parsePoolList (s : String) : Except String (List Nat) :=
   if s.isEmpty then .ok []
   else (s.splitOn ".").mapM fun tok =>
-    match tok.toNat? with
+    match numeral? tok with
     | some n => .ok n
     | none => .error s!"ClauseId: bad pool token {repr tok}"
 
@@ -105,7 +114,7 @@ def parse (s0 : String) : Except String ClauseId := do
       let cs := s0.toList
       match cs.findIdx? (· == ']') with
       | some i =>
-        match (String.ofList ((cs.take i).drop 1)).toNat? with
+        match Parse.decimalNat? ((cs.take i).drop 1) with
         | some k => pure (k, String.ofList (cs.drop (i + 1)))
         | none => .error s!"ClauseId: bad forcing-round in {repr s0}"
       | none => .error s!"ClauseId: unterminated [ in {repr s0}"
@@ -156,44 +165,59 @@ end ClauseId
 section Tests
 open ClauseId
 
-private def p! (s : String) : ClauseId :=
-  match parse s with | .ok id => id | .error _ => default
+/-- The parse of `s`, or `none`. Every guard below compares against `some`,
+    so a phrase that fails to parse fails its guard (until 2026-12-11 this
+    helper returned the default clause-id on a parse error, which is what
+    `Goal` parses to). -/
+private def p! (s : String) : Option ClauseId := (parse s).toOption
 
 -- Root / simplification rounds
-#guard p! "Goal" == ({} : ClauseId)
-#guard p! "Goal'" == { primes := 1 }
-#guard p! "Goal''" == { primes := 2 }
+#guard p! "Goal" == some ({} : ClauseId)
+#guard p! "Goal'" == some { primes := 1 }
+#guard p! "Goal''" == some { primes := 2 }
 
 -- Case splits with no pool (forced/preprocess subgoals)
-#guard p! "Subgoal 1" == { caseLst := [.num 1] }
-#guard p! "Subgoal 2'" == { caseLst := [.num 2], primes := 1 }
-#guard p! "Subgoal 3" == { caseLst := [.num 3] }
+#guard p! "Subgoal 1" == some { caseLst := [.num 1] }
+#guard p! "Subgoal 2'" == some { caseLst := [.num 2], primes := 1 }
+#guard p! "Subgoal 3" == some { caseLst := [.num 3] }
 
 -- Induction (pool) goals and their case splits
-#guard p! "Subgoal *1/2" == { poolLst := [1], caseLst := [.num 2] }
-#guard p! "Subgoal *1/1'" == { poolLst := [1], caseLst := [.num 1], primes := 1 }
-#guard p! "Subgoal *1/1''" == { poolLst := [1], caseLst := [.num 1], primes := 2 }
-#guard p! "Subgoal *1/1'''" == { poolLst := [1], caseLst := [.num 1], primes := 3 }
+#guard p! "Subgoal *1/2" == some { poolLst := [1], caseLst := [.num 2] }
+#guard p! "Subgoal *1/1'" == some { poolLst := [1], caseLst := [.num 1], primes := 1 }
+#guard p! "Subgoal *1/1''" == some { poolLst := [1], caseLst := [.num 1], primes := 2 }
+#guard p! "Subgoal *1/1'''" == some { poolLst := [1], caseLst := [.num 1], primes := 3 }
 -- the ≥4 primes form "'4'"
-#guard p! "Subgoal *1/1'4'" == { poolLst := [1], caseLst := [.num 1], primes := 4 }
+#guard p! "Subgoal *1/1'4'" == some { poolLst := [1], caseLst := [.num 1], primes := 4 }
 -- the GOAL-branch twin of the contraction (audit F-D — the crash class
 -- the p3 books found): ACL2's printer emits `Goal'4'` for four primes
 -- (bare `''''` is NEVER printed — the parser rightly rejects it)
-#guard p! "Goal'4'" == { primes := 4 }
+#guard p! "Goal'4'" == some { primes := 4 }
 
 -- Nested (sub-)induction: pool-lst with two elements
-#guard p! "Subgoal *1.1/1" == { poolLst := [1, 1], caseLst := [.num 1] }
-#guard p! "Subgoal *1.1/3" == { poolLst := [1, 1], caseLst := [.num 3] }
+#guard p! "Subgoal *1.1/1" == some { poolLst := [1, 1], caseLst := [.num 1] }
+#guard p! "Subgoal *1.1/3" == some { poolLst := [1, 1], caseLst := [.num 3] }
 
 -- Classifiers
-#guard isRoot (p! "Goal") == true
-#guard isRoot (p! "Goal'") == false
-#guard isPoolRoot (p! "Subgoal *1/2") == false   -- has a case-lst
+#guard (p! "Goal").map isRoot == some true
+#guard (p! "Goal'").map isRoot == some false
+#guard (p! "Subgoal *1/2").map isPoolRoot == some false   -- has a case-lst
 #guard isPoolRoot {  poolLst := [1] : ClauseId } == true
 
 -- Forcing-round prefix (constructed; not in current logs but part of the grammar)
-#guard p! "[1]Subgoal *1/2" == { forcingRound := 1, poolLst := [1], caseLst := [.num 2] }
-#guard p! "[1]Goal" == { forcingRound := 1 }
+#guard p! "[1]Subgoal *1/2" == some { forcingRound := 1, poolLst := [1], caseLst := [.num 2] }
+#guard p! "[1]Goal" == some { forcingRound := 1 }
+
+-- Numerals are `digit+` only: no `_` separator, no sign, no empty numeral
+-- (each of the first four parsed until 2026-12-11, as 10, 11/10, 10 and D12)
+#guard (parse "Subgoal 1_0").toOption.isNone
+#guard (parse "Subgoal *1_1/2'1_0'").toOption.isNone
+#guard (parse "[1_0]Goal").toOption.isNone
+#guard (parse "Subgoal D1_2").toOption.isNone
+#guard (parse "Subgoal +1").toOption.isNone
+#guard (parse "Subgoal 1.").toOption.isNone
+#guard (parse "Subgoal *1/2'_'").toOption.isNone
+#guard p! "Subgoal D2" == some { caseLst := [.dis 2] }
+#guard p! "Subgoal 10.2" == some { caseLst := [.num 10, .num 2] }
 
 -- Malformed input hard-fails (no silent skip)
 #guard (parse "Lemma 3").toOption.isNone
