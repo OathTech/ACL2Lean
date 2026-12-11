@@ -439,16 +439,27 @@ per-pair decidable side conditions + finite per-new-name `callBuiltin`
 facts) carries the SAME statement to the consumer's world by a single
 kernel-checked lemma application.
 
-Fail-closed at every layer, falling back to today's re-replay (never a
-hard fail where today succeeds): a missing/foreign-named dep constant,
-a CONDITIONAL dep constant (hypotheses are contravariant — they do not
-transport), a statement mismatch (the dep constant's type must be
-EXACTLY `∀ env, EvTrue w_dep env ⟦Φ⟧` for the formula the consumer
-computed from the SAME log), a new consumer name shadowing a builtin,
-or a failing side-condition check. The transported constant's type is
-byte-identical to what the unconditional re-replay route would have
-produced, so consumers (`thmAt`/the totality prover) see no
-difference. -/
+Two kinds of "no transport" (separated 2026-12-11; until then every one
+of them, a failed kernel proof included, was a silent `none`/`false`, and
+one such hidden failure made books replay 3-5x slower with nothing to
+show for it):
+
+* EXPECTED, falling back to today's re-replay, each REPORTED on a line of
+  its own: a dep world not included in the consumer's (checked by the
+  callers), a dep constant that is not in the environment (the focused
+  CLI imports no dep modules), and a dep constant whose statement is not
+  EXACTLY `∀ env, EvTrue w_dep env ⟦Φ⟧` for the formula the consumer
+  computed from the SAME log (a CONDITIONAL dep constant: hypotheses are
+  contravariant, they do not transport).
+* UNEXPECTED, a HARD FAILURE: once the worlds are known to be included,
+  nothing legitimate stops the pair constant being built or a matching
+  statement being carried, so a new consumer name that is a builtin, a
+  side-condition check that is false, or a proof the kernel rejects is a
+  defect in the transport and is thrown, naming the pair.
+
+The transported constant's type is byte-identical to what the
+unconditional re-replay route would have produced, so consumers
+(`thmAt`/the totality prover) see no difference. -/
 
 /-- The one shared name sanitizer of the registry constants. -/
 private def xSan (s : String) : String :=
@@ -460,22 +471,31 @@ private def xSan (s : String) : String :=
     constants, never per-theorem re-derivations), the `hnew` residue
     closed name-by-name by `rfl` on the concrete non-builtin new names
     (the P3c reconciliation — see `WorldTransport.lean`'s header).
-    `none` = transport unavailable for this pair (fail-closed). -/
-def tryBuildPairTransport (bookKey src : String) (dw w : World)
-    (dwExpr wExpr : Expr) : TermElabM (Option Name) := do
+
+    PRECONDITION: the dep world is included in the consumer's
+    (`worldIncludes dw w`; both callers check it and report a world that
+    is not). Under it every way this can fail is a defect, so each THROWS
+    (see the section header): this used to return `none` for all of them,
+    behind a `catch _`, and the caller silently re-replayed. -/
+def buildPairTransport (bookKey src : String) (dw w : World)
+    (dwExpr wExpr : Expr) : TermElabM Name := do
   let pairName := Name.mkStr2 "CrossBookTransport" (xSan s!"pair_{bookKey}_{src}")
-  if (← Lean.getEnv).contains pairName then return some pairName
+  if (← Lean.getEnv).contains pairName then return pairName
   let news := w.defs.entries.filterMap fun kv =>
     if dw.defs.contains kv.1 then none else some kv.1
   -- a new name whose NAME STRING is a builtin would shadow `callBuiltin`
   -- dispatch — `hnew` is then genuinely unprovable (design §D2's audit-F6
-  -- caveat); refuse the pair
-  if news.any (fun s => builtinNames.contains s.name) then return none
-  -- meta-level pre-check on the VALUES (compiled, cheap) before spending
-  -- kernel time; a false check refuses the pair
-  unless ACL2.Replay.worldExtendsCheck dw w
-      && ACL2.Replay.newKeysCoverCheck dw w news do
-    return none
+  -- caveat). No world built from a log has one: `Development.toWorld`
+  -- keeps ground-zero snapshots of builtins out, and log parsing refuses
+  -- every other builtin-named defun (`defunNameRefusal?`).
+  if let some s := news.find? (fun s => builtinNames.contains s.name) then
+    throwError "world transport {src} → {bookKey}: the consumer's world       defines {s.name}, an evaluator builtin (no world built from a log       does); the pair constant cannot be built"
+  -- meta-level check on the VALUES (compiled, cheap) before spending
+  -- kernel time
+  unless ACL2.Replay.worldExtendsCheck dw w do
+    throwError "world transport {src} → {bookKey}: the dep world is not       included in the consumer's (the caller must check `worldIncludes`       first)"
+  unless ACL2.Replay.newKeysCoverCheck dw w news do
+    throwError "world transport {src} → {bookKey}: the consumer-only names       do not cover the consumer's world (internal: `news` is computed as       exactly those names)"
   try
     let boolTrue := mkConst ``Bool.true
     let newsE ← Meta.mkListLit (mkConst ``ACL2.Symbol) (news.map reflectSymbol)
@@ -485,11 +505,17 @@ def tryBuildPairTransport (bookKey src : String) (dw w : World)
       (← Meta.mkAppM ``ACL2.Replay.newKeysCoverCheck #[dwExpr, wExpr, newsE]) boolTrue)
     let hnb ← mkNoBuiltinsProof news
     let value ← Meta.mkAppM ``ACL2.Replay.evtrue_transport #[hinc, hcov, hnb]
-    Lean.addDecl <| .thmDecl
+    -- SYNCHRONOUS kernel check: an asynchronous `addDecl` returns before
+    -- the kernel has looked, and a rejection then surfaces as a bare
+    -- kernel error on the enclosing command, past this `catch`
+    withOptions (Elab.async.set · false) <| Lean.addDecl <| .thmDecl
       { name := pairName, levelParams := [],
         type := ← Meta.inferType value, value }
-    return some pairName
-  catch _ => return none
+    return pairName
+  catch e =>
+    -- the compiled checks above passed, so the kernel-side proof of the
+    -- same facts failing is a defect: say so, with the cause
+    throwError "world transport {src} → {bookKey}: building the pair       constant {pairName} failed although both side conditions hold on       the world values: {e.toMessageData}"
 where
   /-- `NoBuiltins news`, each conjunct `∀ args, callBuiltinSym s args
       = none` closed by `rfl` — kernel whnf reduces the 55-arm match on
@@ -516,35 +542,48 @@ where
 
 /-- Transport ONE unconditional dep constant (type
     `∀ env, EvTrue w_dep env ⟦Φ⟧`, checked EXACTLY — statement-matched,
-    fail-closed) to the consumer's world under `tgtName`. Returns
-    `false` (caller falls back to re-replay) on any mismatch. -/
+    fail-closed) to the consumer's world under `tgtName`.
+
+    `false` (the caller falls back to re-replay) for the EXPECTED causes
+    only: the dep constant is not in the environment (silent: the caller
+    is simply running without the dep's module), the target name is taken,
+    or the dep constant's statement is not the unconditional one for this
+    formula (a conditional constant); the last two print a line. Anything
+    else, a kernel rejection of the transported constant included, THROWS
+    (it was `catch _ => return false`). -/
 def tryTransportDepConst (pairName : Name) (dwExpr wExpr : Expr)
     (depDecl : Name) (formula : SExpr) (tgtName : Name) :
     TermElabM Bool := do
   let env ← Lean.getEnv
   let some ci := env.find? depDecl | return false
-  if env.contains tgtName then return false
+  if env.contains tgtName then
+    IO.println s!"    [transport {depDecl} → {tgtName}: not transported —       the target constant already exists; re-replaying]"
+    return false
+  let φE := reflectSExpr formula
+  let envTy := mkConst ``ACL2.Env
+  let mkStmt (wE : Expr) : TermElabM Expr :=
+    Meta.withLocalDeclD `env envTy fun envFV =>
+      Meta.mkForallFVars #[envFV]
+        (mkAppN (mkConst ``ACL2.Replay.EvTrue) #[wE, envFV, φE])
+  let expectedDep ← mkStmt dwExpr
+  unless ci.type == expectedDep do
+    -- syntactic mismatch: allow a defeq match (same statement, different
+    -- print) but nothing weaker — `isDefEq` here can only equate types,
+    -- never change what is proved
+    unless ← Meta.isDefEq ci.type expectedDep do
+      IO.println s!"    [transport {depDecl} → {tgtName}: not transported —         the dep constant's statement is not the unconditional         `∀ env, EvTrue w_dep env ⟦Φ⟧` for this formula (a conditional         constant does not transport); re-replaying]"
+      return false
   try
-    let φE := reflectSExpr formula
-    let envTy := mkConst ``ACL2.Env
-    let mkStmt (wE : Expr) : TermElabM Expr :=
-      Meta.withLocalDeclD `env envTy fun envFV =>
-        Meta.mkForallFVars #[envFV]
-          (mkAppN (mkConst ``ACL2.Replay.EvTrue) #[wE, envFV, φE])
-    let expectedDep ← mkStmt dwExpr
-    unless ci.type == expectedDep do
-      -- syntactic mismatch: allow a defeq match (same statement, different
-      -- print) but nothing weaker — `isDefEq` here can only equate types,
-      -- never change what is proved
-      unless ← Meta.isDefEq ci.type expectedDep do return false
     let value ← Meta.withLocalDeclD `env envTy fun envFV =>
       Meta.mkLambdaFVars #[envFV]
         (mkAppN (mkConst pairName) #[envFV, φE, mkApp (mkConst depDecl) envFV])
-    Lean.addDecl <| .thmDecl
+    -- synchronous, for the reason given in `buildPairTransport`
+    withOptions (Elab.async.set · false) <| Lean.addDecl <| .thmDecl
       { name := tgtName, levelParams := [],
         type := ← mkStmt wExpr, value }
     return true
-  catch _ => return false
+  catch e =>
+    throwError "transport {depDecl} → {tgtName}: the dep statement matches       but carrying it through {pairName} failed: {e.toMessageData}"
 
 /-- Transport-first recorded-admission reuse (phase 2 item 1c — the
     profile's QSORT-3x finding): when the dep book's OWN admission
@@ -559,13 +598,14 @@ def tryTransportDepAdmission (bookKey src : String) (dw w : World)
     TermElabM Bool := do
   let depDecl := Name.mkStr2 "ReplayedTermination" (xSan s!"term_{src}_{fn}")
   unless (← Lean.getEnv).contains depDecl do return false
-  unless worldIncludes dw w do return false
+  unless worldIncludes dw w do
+    IO.println s!"    [transport {depDecl} → {tgtName}: not transported — \
+      the world of {src} is not included in {bookKey}'s; re-replaying]"
+    return false
   let dwE ← worldConstant dw
-  match ← tryBuildPairTransport bookKey src dw w dwE wExpr with
-  | some pn =>
-    tryTransportDepConst pn dwE wExpr depDecl
-      (disjoinTerm ((tcp.root.map (·.inputClause)).getD [])) tgtName
-  | none => return false
+  let pn ← buildPairTransport bookKey src dw w dwE wExpr
+  tryTransportDepConst pn dwE wExpr depDecl
+    (disjoinTerm ((tcp.root.map (·.inputClause)).getD [])) tgtName
 
 /-- Rune names cited ANYWHERE under a theorem's tree — the clause-level
     `WaterfallStep.runes` that `citedRuneNames` reads PLUS the rewriter
@@ -738,7 +778,7 @@ def crossBookRegistry (bookKey : String) (w : World) (wExpr : Expr)
     let (pair?, dwExpr?) ←
       if anyDep then do
         let dwE ← worldConstant dw
-        pure (← tryBuildPairTransport bookKey src dw w dwE wExpr, some dwE)
+        pure (some (← buildPairTransport bookKey src dw w dwE wExpr), some dwE)
       else pure (none, none)
     -- RECORDED ADMISSIONS of the dep book, at the CONSUMER's world. An
     -- :INCLUDE-BOOK'd defun carries no admission proof in the consumer's
