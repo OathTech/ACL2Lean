@@ -41,13 +41,21 @@ if [ "${ALLOW_RED_CI:-0}" = "1" ]; then
 fi
 command -v gh >/dev/null 2>&1 \
   || { echo "check-push-ready: gh CLI not found — cannot verify the remote CI conclusion (fail-closed; install gh or use ALLOW_RED_CI=1 for a CI-fix push)" >&2; exit 1; }
-conclusion=$(gh run list --repo septract/ACL2Lean --branch main --limit 1 \
+# The repo is read off `origin`, so a moved remote cannot leave this
+# asking a different repository about its CI.
+origin_url=$(git remote get-url origin) \
+  || { echo "check-push-ready: no 'origin' remote — cannot tell which repo's CI to check (fail-closed)" >&2; exit 1; }
+repo=$(printf '%s\n' "$origin_url" | sed -nE 's#^(git@github\.com:|https://github\.com/)([^/]+/[^/]+)$#\2#p')
+repo=${repo%.git}
+[ -n "$repo" ] \
+  || { echo "check-push-ready: origin '$origin_url' is not a GitHub URL this script can read (fail-closed)" >&2; exit 1; }
+conclusion=$(gh run list --repo "$repo" --branch main --limit 1 \
                --json conclusion --jq '.[0].conclusion' 2>/dev/null) \
   || { echo "check-push-ready: gh query failed — cannot verify the remote CI conclusion (fail-closed)" >&2; exit 1; }
 if [ "$conclusion" = "success" ]; then
-  echo "check-push-ready: remote CI on main is GREEN — safe to push."
+  echo "check-push-ready: remote CI on main of $repo is GREEN — safe to push."
 else
-  echo "check-push-ready: remote CI on main concluded '${conclusion:-<none>}' — NOT green." >&2
+  echo "check-push-ready: remote CI on main of $repo concluded '${conclusion:-<none>}' — NOT green." >&2
   echo "  Fix CI before pushing anything else onto it (see the 2026-07-26 audit F0)." >&2
   echo "  Pushing the CI FIX itself: ALLOW_RED_CI=1 scripts/check-push-ready.sh" >&2
   exit 1
