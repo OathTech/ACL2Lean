@@ -752,7 +752,7 @@ is text-based. Symbol, keyword and package NAMES are still Lean
 ## BUG-029 — `SYMBOL-NAME` (and the other symbol/package primitives) are not builtins
 Status: open
 Pinned-by: none (found by proof, 2026-12-10: `memberSymbolName_diverges` in
-`soundness/Soundness/Agree.lean`; not yet pinned in the differential corpus)
+`Soundness/Agree.lean`; not yet pinned in the differential corpus)
 `SYMBOL-NAME` is an ACL2 primitive: it has no defun, so it can only be
 evaluated by a builtin. `callBuiltin` (`ACL2Lean/EvalOpt.lean`) has no entry
 for it, nor for `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`,
@@ -765,7 +765,7 @@ non-cons (`memberSymbolName_atom`). The failure is closed (no wrong value
 is produced), so this is a coverage divergence, not a wrong-answer one.
 Consequence for the Kestrel soundness result: `MEMBER-SYMBOL-NAME` is the
 one defined function whose agreement with `evalOpt` is not established
-(`soundness/README.md`). Adding the primitives is a trusted-core change and
+(`Soundness/README.md`). Adding the primitives is a trusted-core change and
 depends on the symbol/package model (BUG-013, BUG-014, BUG-017), since
 their values must respect package imports.
 
@@ -878,3 +878,7 @@ affected. It becomes load-bearing when BUG-029 is fixed: a faithful
 (`symbol-name-intern-in-package-of-symbol`), which needs names to be
 exactly the ACL2 strings — the byte representation, or a carried invariant.
 That is a change to symbol identity (BUG-013/017); fold it into that work.
+In `Soundness/` (2026-12-11) the mismatch is bridged, not fixed: the
+exhibited interpretation `symFull` reads a name as an ACL2 string through a
+bijection that is exact on ASCII and unspecified on names with non-ASCII
+characters (`Soundness/SymNames.lean`). The model itself is unchanged.

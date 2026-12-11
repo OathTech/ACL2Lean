@@ -9,7 +9,7 @@ returns `none` on them, docs/BUGS.md BUG-029). This file does NOT add them to
 the model. It exhibits ONE way of reading them over the model's unchanged
 value universe `SExpr` under which the Kestrel symbol/package axioms hold
 (`Soundness/SymAxioms.lean`), so that the hypothesis `SymPkgAxioms sym` of
-`soundness_core` is known to be satisfiable.
+`soundness_full` is known to be satisfiable.
 
 Everything here is parametric in the list `imp` of names the `ACL2` package
 imports from `COMMON-LISP`, under the four facts of `ImportOK`.

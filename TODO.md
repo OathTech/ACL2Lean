@@ -35,17 +35,26 @@ charter or the archive carry the record.
 
 ## In flight
 
-- [ ] **Kestrel soundness (`Soundness/`, 2026-12-10).** Partial result, zero
-      `sorry`: no Kestrel term axiom is refuted any more (complex numbers,
-      BUG-009, and string values, BUG-028, are both modelled); sound for the
-      Kestrel logic minus the 20 symbol/package axioms, and for the full
-      logic conditional on those 20; evaluator bridge over worlds holding
-      ACL2's own definitions for 15 of 16 defined functions. Open: the
-      symbol/package model (BUG-013/014/017, BUG-029); symbol names as ACL2
-      strings (BUG-033); the reader's `0/0` (BUG-032, needs an owner
-      ruling); whether the junk interpretation of `BAD-ATOM<=` should count
-      as an exclusion;
-      pipeline worlds beyond the 16 definitions; `noShadow` as a theorem.
+- [ ] **Kestrel soundness and the model changes behind it (`Soundness/`,
+      branch `mdd/model-integrated`, 2026-12-11).** Result, zero `sorry`:
+      sound for the FULL Kestrel logic (33 formula axioms, 87 term axioms,
+      11 rules; `soundness_symFull`) in the model with an exhibited reading
+      `symFull` of the symbol/package primitives and `BAD-ATOM<=`; no axiom
+      refuted or assumed. Behind it: complex rationals (BUG-009 fixed),
+      byte strings (BUG-028 fixed), and the reading itself (no core change).
+      Evaluator bridge over worlds holding ACL2's own definitions for 15 of
+      16 defined functions. Awaiting: owner review and merge. Open:
+      (a) the model still does not IMPLEMENT the symbol/package primitives
+      (BUG-029; BUG-013/014/017) — `symFull` is a reading, and
+      `MEMBER-SYMBOL-NAME` is outside the bridge; (b) symbol names are Lean
+      `String`s (BUG-033), bridged in `symFull` by a bijection that is
+      unspecified on non-ASCII names; (c) reader refusals the result calls
+      for and that are NOT implemented, pending the owner: a `COMMON-LISP::`
+      prefix on an imported name (with ACL2's 978-name list, not Kestrel's
+      973); (d) the reader's `0/0` (BUG-032, needs an owner ruling);
+      (e) whether the junk reading of `BAD-ATOM<=` should count as an
+      exclusion; (f) pipeline worlds beyond the 16 definitions; `noShadow`
+      as a theorem; quoted symbol constants are outside `Evaluable`.
       Details: `Soundness/README.md`.
 - [ ] **Lean v4.35 move (merged to `main` 2026-12-10).** Toolchain and
       Mathlib at v4.35.0; deprecation renames applied; DP-leaf axiom scan is

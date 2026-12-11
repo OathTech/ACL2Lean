@@ -12,6 +12,26 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-11 [AGENT] Integrating the complex, byte-string and symbol-layer
+  branches (`mdd/model-integrated`): the strings branch's BUG-030 (non-ASCII
+  symbol names) is renumbered BUG-033, the complex branch keeping BUG-030,
+  031 and 032.
+- 2026-12-11 [AGENT] With no Kestrel axiom refuted, the soundness headline
+  is stated for the full Kestrel logic (Kestrel's own `Provable`) in
+  `ourStruct symFull` (`soundness_symFull`, `Soundness/SymTarget.lean`).
+  `full_soundness_false` (soundness fails for every interpretation) is no
+  longer true and is replaced by `soundness_fails_without_list` (it fails
+  when `'LIST` does not denote the model's `LIST`). `refutedTermAxioms` and
+  `coreTermAxioms` are removed; `ComplexBadAtomInterp` is renamed
+  `BadAtomLeqInterp`; `soundness_core*` / `core_*` become `soundness_full` /
+  `full_*`.
+- 2026-12-11 [AGENT] In the exhibited symbol/package interpretation, symbol
+  names (Lean `String`s, BUG-033) are matched to ACL2 strings (byte lists,
+  BUG-028) by a bijection that is one byte per character on ASCII and an
+  unspecified bijection (`Classical.choice`) on the rest
+  (`Soundness/SymNames.lean`), rather than by changing the symbol
+  representation. It leaves `SYMBOL-NAME` unspecified on values whose names
+  have non-ASCII characters, which the reader cannot produce.
 - 2026-12-10 [USER] Complex rationals are modelled in the trusted core
   (BUG-009) before the soundness work merges: carry the complex-rational
   migration from the paused `mdd/ns1-bvchop` branch, and nothing else from

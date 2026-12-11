@@ -10,16 +10,19 @@ in the Kestrel file's order.
 * `theorem ax_X` — axiom `X` is valid in `ourStruct sym`, for EVERY
   interpretation `sym` of the symbols our model lacks, assuming `SymLayer sym`
   only where the axiom mentions the symbols `T`/`NIL`/`LIST`/`STRING`, and
-  `ComplexBadAtomInterp sym` for `BOOLEANP-BAD-ATOM<=` (a concrete
+  `BadAtomLeqInterp sym` for `BOOLEANP-BAD-ATOM<=` (a concrete
   interpretation of that primitive).
 * No axiom is refuted (`not_ax_X` declarations existed until BUG-009 and
   BUG-028 were fixed).
 * a field of `class SymPkgAxioms` — axiom `X` is about the symbol/package
-  layer, which our model has no counterpart for; its truth depends on `sym`
-  and it is an ASSUMPTION of the headline theorem (`Soundness/Target.lean`).
+  layer, which our model has no counterpart for; its truth depends on `sym`.
+  It is a hypothesis of `soundness_full` (`Soundness/Target.lean`) and is
+  PROVED for the exhibited interpretation `symFull`
+  (`symPkgAxioms_interp`, `Soundness/SymTarget.lean`).
 
-Count: 33 formula axioms proved; of the 87 term axioms, 67 proved (1 of them
-under `ComplexBadAtomInterp`), 0 refuted, 20 assumed.
+Count: 33 formula axioms proved; of the 87 term axioms, 67 proved for every
+`sym` (1 of them under `BadAtomLeqInterp`), 20 proved for `symFull`, 0
+refuted.
 -/
 
 namespace ACL2.Soundness
@@ -874,12 +877,12 @@ theorem ax_BadAtomLeqTotal (sym : SymPrims) :
     only constrained on bad atoms, of which the universe has none
     (`badAtom_nil`). `COMPLEX` used to be here too; it is now the model's own
     `Logic.complex` (docs/BUGS.md BUG-009, fixed). -/
-class ComplexBadAtomInterp (sym : SymPrims) : Prop where
+class BadAtomLeqInterp (sym : SymPrims) : Prop where
   badAtomLeq : ∀ a b, sym (acl2Sym "BAD-ATOM<=") [a, b] = SExpr.t
 
-theorem ax_BooleanpBadAtomLeq (sym : SymPrims) [SymLayer sym] [ComplexBadAtomInterp sym] :
+theorem ax_BooleanpBadAtomLeq (sym : SymPrims) [SymLayer sym] [BadAtomLeqInterp sym] :
     TermValid (ourStruct sym) axiomBooleanpBadAtomLeq := by
-  intro ρ; simp only [axiomBooleanpBadAtomLeq, ksimp, ComplexBadAtomInterp.badAtomLeq]
+  intro ρ; simp only [axiomBooleanpBadAtomLeq, ksimp, BadAtomLeqInterp.badAtomLeq]
   simp
 
 /-! ## The complex-number axioms, of the model's own `COMPLEX` -/

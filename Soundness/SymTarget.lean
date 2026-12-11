@@ -3,41 +3,51 @@ import Soundness.Target
 import ACL2Lean.Parser
 
 /-!
-# Target statements for the symbol/package layer
+# Headline: soundness for the full Kestrel logic, and the symbol/package layer
 
-`Soundness/Target.lean` proves soundness for the Kestrel logic with all 87
-term axioms (`soundness_core`; none is refuted any more) only under the hypothesis
-`SymPkgAxioms sym`. This file discharges that hypothesis by exhibiting an
-interpretation (`symFull`), WITHOUT changing the project's model:
+`Soundness/Target.lean` proves soundness for the full Kestrel logic
+(`soundness_full`) for every interpretation `sym` of the symbols the model
+lacks that satisfies three assumptions, one of them `SymPkgAxioms sym` (the
+20 symbol/package axioms). This file exhibits an interpretation meeting all
+three (`symFull`), WITHOUT changing the project's model, and states what
+follows with no hypothesis left:
 
 1. `kestrelImportOK`, `symPkgAxioms_interp`: the reading of
    `Soundness/SymInterp.lean`, at the Kestrel import list, satisfies all 20
-   symbol/package axioms; with `symLayer_interp` and
-   `complexBadAtom_interp` the three hypotheses of `soundness_core` are met
-   together (`symPkg_satisfiable`).
-2. `soundness_core_symFull`, `soundness_core_exists`: soundness for that
-   logic, no hypothesis left.
-3. `core_holds_not_refutable`, `core_valid_not_refutable`: non-refutation for
-   that logic.
-4. `symFree_not_refutable`: the conservativity reading. A formula that calls
+   symbol/package axioms; with `symLayer_interp` and `badAtomLeq_interp` the
+   three hypotheses of `soundness_full` are met together
+   (`symPkg_satisfiable`).
+2. THE HEADLINE. `soundness_symFull`, `soundness_exists`: every formula the
+   Kestrel logic proves (Kestrel's own `Provable`: 33 formula axioms, 87
+   term axioms, 11 rules) from valid assumptions is valid in
+   `ourStruct symFull`. No axiom is excluded and no hypothesis remains.
+3. `full_holds_not_refutable`, `full_valid_not_refutable`,
+   `provable_consistent`: non-refutation for Kestrel's `Provable`.
+4. `provable_evalOpt`, `provable_evalOpt_defs`,
+   `provable_evalOpt_kestrelWorld`: the headline read back in the
+   project's evaluator `evalOpt`, through `bridge` / `bridge_defs`.
+5. `symFree_not_refutable`: the conservativity reading. A formula that calls
    none of the five primitives (nor `MEMBER-SYMBOL-NAME`) has the same truth
    value whatever interpretation they are given (`holds_interp_symFree`); if
-   it holds in the model it cannot be refuted, even using the 20
-   symbol/package axioms.
-5. `symbol_const_reader` and its neighbours: which model value each quoted
+   it holds in the model it cannot be refuted.
+6. `symbol_const_reader` and its neighbours: which model value each quoted
    symbol constant denotes under `symFull`, against the value the project's
    reader produces for the same spelling.
+7. `nil_package_forced`, `no_empty_package`: what every interpretation
+   satisfying the axioms is forced to do.
 
 Names. A Kestrel symbol constant carries its package and name as ACL2
 strings (byte lists); the model's symbol values carry Lean `String`s. The
 two are matched by `nameStr` / `nameBytes` (`Soundness/SymNames.lean`), a
 bijection that is the code-point reading (`dec`) on ASCII (`nameStr_ascii`)
-and arbitrary on the rest. So the statements of section 5 are about
+and arbitrary on the rest. So the statements of section 6 are about
 `nameStr ks.pack` and `nameStr ks.name`; for ASCII constants, which are all
 the project's reader can spell (docs/BUGS.md BUG-033), these are the
 constant's own spelling.
 
-This is a conservativity result about formulas the project accepts. It is
+What the headline is and is not. It says the model's value universe and
+primitives, with the five symbol/package primitives and `BAD-ATOM<=` read
+as `symFull` reads them, are a model of the Kestrel logic. It is
 not a claim that the model implements the symbol/package primitives: it
 does not, and `symFull` reads some values in a way no ACL2 does (see
 `Soundness/SymInterp.lean`).
@@ -188,17 +198,17 @@ theorem symLayer_interp (base : SymPrims) : SymLayer (interp kestrelImports base
     simp [e, clVal, m, n, symOr_eq (canon_acl2 "STRING")]
 
 /-- The reading leaves `BAD-ATOM<=` to `base`. -/
-theorem complexBadAtom_interp (imp : List String) (base : SymPrims) [ComplexBadAtomInterp base] :
-    ComplexBadAtomInterp (interp imp base) where
+theorem badAtomLeq_interp (imp : List String) (base : SymPrims) [BadAtomLeqInterp base] :
+    BadAtomLeqInterp (interp imp base) where
   badAtomLeq := by
     intro a b
     rw [interp_other imp base _ _ (by decide) (by decide) (by decide) (by decide) (by decide)]
-    exact ComplexBadAtomInterp.badAtomLeq a b
+    exact BadAtomLeqInterp.badAtomLeq a b
 
 instance (base : SymPrims) : SymPkgAxioms (interp kestrelImports base) := symPkgAxioms_interp base
 instance (base : SymPrims) : SymLayer (interp kestrelImports base) := symLayer_interp base
-instance (imp : List String) (base : SymPrims) [ComplexBadAtomInterp base] :
-    ComplexBadAtomInterp (interp imp base) := complexBadAtom_interp imp base
+instance (imp : List String) (base : SymPrims) [BadAtomLeqInterp base] :
+    BadAtomLeqInterp (interp imp base) := badAtomLeq_interp imp base
 
 /-- The exhibited interpretation: the symbol/package reading over
     `symWitness` (which supplies `BAD-ATOM<=`). -/
@@ -206,44 +216,85 @@ noncomputable def symFull : SymPrims := interp kestrelImports symWitness
 
 instance : SymPkgAxioms symFull := symPkgAxioms_interp symWitness
 instance : SymLayer symFull := symLayer_interp symWitness
-instance : ComplexBadAtomInterp symFull := complexBadAtom_interp kestrelImports symWitness
+instance : BadAtomLeqInterp symFull := badAtomLeq_interp kestrelImports symWitness
 
-/-- The three hypotheses of `soundness_core` are satisfiable together, over
+/-- The three hypotheses of `soundness_full` are satisfiable together, over
     the project's unchanged value universe. -/
 theorem symPkg_satisfiable :
-    ∃ sym : SymPrims, SymLayer sym ∧ ComplexBadAtomInterp sym ∧ SymPkgAxioms sym :=
+    ∃ sym : SymPrims, SymLayer sym ∧ BadAtomLeqInterp sym ∧ SymPkgAxioms sym :=
   ⟨symFull, inferInstance, inferInstance, inferInstance⟩
 
-/-! ## 3. Soundness and non-refutation, unconditional -/
+/-! ## 3. The headline: soundness and non-refutation for the full Kestrel logic -/
 
-/-- Soundness of the Kestrel logic with all 87 term axioms, in
-    `ourStruct symFull`. No hypothesis on the interpretation remains. -/
-theorem soundness_core_symFull {Φ : Finset KFormula}
+/-- SOUNDNESS FOR THE FULL KESTREL LOGIC. Every formula the Kestrel logic
+    proves — Kestrel's own `Provable`: all 33 formula axioms, all 87 term
+    axioms, all 11 rules — from assumptions valid in `ourStruct symFull` is
+    valid in `ourStruct symFull`: this project's value universe `SExpr` and
+    primitives, with the five symbol/package primitives and `BAD-ATOM<=`
+    read as `symFull` reads them. No hypothesis on the interpretation
+    remains and no axiom is excluded. -/
+theorem soundness_symFull {Φ : Finset KFormula}
     (hΦ : ∀ ψ ∈ Φ, Valid (ourStruct symFull) ψ) {φ : KFormula}
-    (h : ProvableFrom (↑formulaAxioms) coreTermAxioms Φ φ) : Valid (ourStruct symFull) φ :=
-  soundness_core symFull hΦ h
+    (h : Provable Φ φ) : Valid (ourStruct symFull) φ :=
+  soundness_full symFull hΦ h
 
-/-- `soundness_core` with no hypotheses at all. -/
-theorem soundness_core_exists :
+/-- The same as an existence statement: there is an interpretation of the
+    symbols the model lacks under which the model is a model of the Kestrel
+    logic. -/
+theorem soundness_exists :
     ∃ sym : SymPrims, ∀ (Φ : Finset KFormula) (φ : KFormula),
-      ProvableFrom (↑formulaAxioms) coreTermAxioms Φ φ →
-      (∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) → Valid (ourStruct sym) φ :=
-  ⟨symFull, fun _ _ h hΦ => soundness_core symFull hΦ h⟩
+      Provable Φ φ → (∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) → Valid (ourStruct sym) φ :=
+  ⟨symFull, fun _ _ h hΦ => soundness_full symFull hΦ h⟩
 
-/-- NON-REFUTATION for the logic with all 87 term axioms: a formula
-    that holds in `ourStruct symFull` at even one valuation cannot have its
-    negation proved, the 20 symbol/package axioms included. -/
-theorem core_holds_not_refutable {φ : KFormula} {ρ : Valuation SExpr}
-    (hφ : Holds (ourStruct symFull) ρ φ) :
-    ¬ ProvableFrom (↑formulaAxioms) coreTermAxioms ∅ (.not φ) :=
-  fun h => soundness_core symFull (Φ := ∅) (by simp) h ρ hφ
+/-- NON-REFUTATION for the full Kestrel logic: a formula that holds in
+    `ourStruct symFull` at even one valuation cannot have its negation
+    proved by the Kestrel logic. -/
+theorem full_holds_not_refutable {φ : KFormula} {ρ : Valuation SExpr}
+    (hφ : Holds (ourStruct symFull) ρ φ) : ¬ Provable ∅ (.not φ) :=
+  fun h => soundness_full symFull (Φ := ∅) (by simp) h ρ hφ
 
-/-- `core_holds_not_refutable` for a formula valid in `ourStruct symFull`. -/
-theorem core_valid_not_refutable {φ : KFormula} (hφ : Valid (ourStruct symFull) φ) :
-    ¬ ProvableFrom (↑formulaAxioms) coreTermAxioms ∅ (.not φ) :=
-  core_holds_not_refutable (ρ := fun _ => SExpr.nil) (hφ _)
+/-- `full_holds_not_refutable` for a formula valid in `ourStruct symFull`. -/
+theorem full_valid_not_refutable {φ : KFormula} (hφ : Valid (ourStruct symFull) φ) :
+    ¬ Provable ∅ (.not φ) :=
+  full_holds_not_refutable (ρ := fun _ => SExpr.nil) (hφ _)
 
-/-! ## 4. Conservativity: formulas that do not call the primitives -/
+/-- So the Kestrel logic, as formalised, proves no formula together with its
+    negation. -/
+theorem provable_consistent (φ : KFormula) : ¬ (Provable ∅ φ ∧ Provable ∅ (.not φ)) :=
+  fun ⟨h1, h2⟩ =>
+    full_valid_not_refutable (soundness_full symFull (Φ := ∅) (by simp) h1) h2
+
+/-! ### The headline in the evaluator -/
+
+/-- If the Kestrel logic proves `t ≠ NIL` (from no assumptions) and `t` is
+    `Evaluable` (calls only 3-argument `IF` and evaluator builtins), then the
+    project's evaluator `evalOpt` converges on `t` to a non-`NIL` value, in
+    the empty world, in every environment that binds `t`'s variables. No
+    interpretation occurs in the statement. -/
+theorem provable_evalOpt {t : KTerm} (ht : Evaluable t) (h : Provable ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f World.empty env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
+  full_provable_evalOpt symFull ht h env henv
+
+/-- The same in any world holding ACL2's definitions of the Kestrel-defined
+    functions (`HasKestrelDefs w`), for terms that may also call the 15
+    functions of `definedSig` (`EvaluableDefs t`): `evalOpt` runs the
+    definitions. -/
+theorem provable_evalOpt_defs (w : World) [HasKestrelDefs w] {t : KTerm}
+    (ht : EvaluableDefs t) (h : Provable ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
+  full_provable_evalOpt_defs w symFull ht h env henv
+
+/-- `provable_evalOpt_defs` at the world that holds exactly the 16 captured
+    definitions. -/
+theorem provable_evalOpt_kestrelWorld {t : KTerm} (ht : EvaluableDefs t)
+    (h : Provable ∅ (.neq t constNil))
+    (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
+    ∃ N, ∀ f ≥ N, ∃ v, evalOpt f kestrelWorld env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
+  provable_evalOpt_defs kestrelWorld ht h env henv
+
+/-! ## 5. Conservativity: formulas that do not call the primitives -/
 
 /-- The function names whose interpretation involves the symbol/package
     reading: the five primitives, and `MEMBER-SYMBOL-NAME`, which is defined
@@ -323,13 +374,12 @@ theorem holds_interp_symFree (imp : List String) (base : SymPrims) (ρ : Valuati
 /-- CONSERVATIVITY. A formula that calls none of the six, and holds in the
     model at even one valuation — under ANY interpretation `base` of the
     symbols the model lacks that reads `BAD-ATOM<=` as
-    `ComplexBadAtomInterp` says — cannot be refuted in the Kestrel logic
-    (all 87 term axioms): the 20 symbol/package axioms add no
-    refutation of it. -/
-theorem symFree_not_refutable (base : SymPrims) [ComplexBadAtomInterp base] {φ : KFormula}
+    `BadAtomLeqInterp` says — cannot be refuted in the Kestrel logic: the
+    20 symbol/package axioms add no refutation of it. -/
+theorem symFree_not_refutable (base : SymPrims) [BadAtomLeqInterp base] {φ : KFormula}
     (hf : FSymFree φ) {ρ : Valuation SExpr} (hφ : Holds (ourStruct base) ρ φ) :
-    ¬ ProvableFrom (↑formulaAxioms) coreTermAxioms ∅ (.not φ) :=
-  fun h => soundness_core (interp kestrelImports base) (Φ := ∅) (by simp) h ρ
+    ¬ Provable ∅ (.not φ) :=
+  fun h => soundness_full (interp kestrelImports base) (Φ := ∅) (by simp) h ρ
     ((holds_interp_symFree kestrelImports base ρ φ hf).2 hφ)
 
 /-- The same for a formula with quoted constants: `ψ.subst σ`, where `ψ`
@@ -337,17 +387,17 @@ theorem symFree_not_refutable (base : SymPrims) [ComplexBadAtomInterp base] {φ 
     constants) for some of its variables. It is enough that `ψ` holds in the
     model with those variables valued at what the terms denote under the
     reading; `symbol_const_reader` below says what a symbol constant denotes. -/
-theorem symFree_subst_not_refutable (base : SymPrims) [ComplexBadAtomInterp base]
+theorem symFree_subst_not_refutable (base : SymPrims) [BadAtomLeqInterp base]
     {ψ : KFormula} (hf : FSymFree ψ) (σ : KSubst) {ρ : Valuation SExpr}
     (hψ : Holds (ourStruct base) (substVal (ourStruct (interp kestrelImports base)) ρ σ) ψ) :
-    ¬ ProvableFrom (↑formulaAxioms) coreTermAxioms ∅ (.not (ψ.subst σ)) := by
+    ¬ Provable ∅ (.not (ψ.subst σ)) := by
   intro h
-  have hn := soundness_core (interp kestrelImports base) (Φ := ∅) (by simp) h ρ
+  have hn := soundness_full (interp kestrelImports base) (Φ := ∅) (by simp) h ρ
   apply hn
   rw [holds_subst]
   exact (holds_interp_symFree kestrelImports base _ ψ hf).2 hψ
 
-/-! ## 5. Which value a quoted symbol constant denotes -/
+/-! ## 6. Which value a quoted symbol constant denotes -/
 
 /-- The value the project's reader produces for the package-qualified token
     `p::n`, `p` and `n` already upcased and non-empty. A transcription of
@@ -492,6 +542,20 @@ theorem symbol_const_reader (base : SymPrims) (ρ : Valuation SExpr) (ks : KSymb
   rw [evalTerm_symbol base ok, ← mk_eq_readerSym ok h1 h2 h3]
   simp [witPkg, h0]
 
+/-- `symbol_const_reader` as it was stated before string values became byte
+    lists, for a constant whose package and name are ASCII: there `nameStr`
+    is the code-point reading `dec`. -/
+theorem symbol_const_reader_ascii (base : SymPrims) (ρ : Valuation SExpr) (ks : KSymbol)
+    (ap : AsciiB ks.pack) (an : AsciiB ks.name)
+    (h1 : dec ks.pack ≠ "") (h2 : isChain (dec ks.pack) = false)
+    (h3 : ¬ (dec ks.pack = "COMMON-LISP" ∧ dec ks.name ∈ imp ∧ dec ks.name ≠ "NIL" ∧
+      dec ks.name ≠ "T")) :
+    evalTerm (ourStruct (interp imp base)) ρ (Term.symbol ks) =
+      readerSym (dec ks.pack) (dec ks.name) := by
+  have h := symbol_const_reader ok base ρ ks
+  rw [nameStr_ascii ap, nameStr_ascii an] at h
+  exact h h1 h2 h3
+
 /-- The same for every spelling the reader can produce: a package prefix is
     upcased and non-empty, so it is not a chain package, and the ONLY
     exception left is a `COMMON-LISP` prefix on an imported name. -/
@@ -560,7 +624,7 @@ theorem symFull_symbol_const (ρ : Valuation SExpr) (ks : KSymbol)
     evalTerm (ourStruct symFull) ρ (Term.symbol ks) = readerSym (nameStr ks.pack) (nameStr ks.name) :=
   symbol_const_reader kestrelImportOK symWitness ρ ks h1 h2 (kestrelImports_eq ▸ h3)
 
-/-! ## 6. Why some values must be relabelled, under every interpretation -/
+/-! ## 7. Why some values must be relabelled, under every interpretation -/
 
 theorem sem_completionSymbolPackageName
     (sym : SymPrims) (h : TermValid (ourStruct sym) axiomCompletionOfSymbolPackageName)

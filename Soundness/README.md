@@ -12,61 +12,82 @@ semantics for its syntax (`Soundness/Semantics.lean`), reads this project's
 value universe `SExpr` and primitives as a structure for it (`ourStruct sym`,
 `Soundness/Interp.lean`), and asks: is every provable formula valid there?
 
-**This is a partial result.** The statements are in `Soundness/Target.lean`
-and, for the symbol/package layer, `Soundness/SymTarget.lean`.
+**Result (2026-12-11): the model is a model of the FULL Kestrel logic**, for
+an exhibited reading `symFull` of the six function symbols the model does
+not implement (the five symbol/package primitives and `BAD-ATOM<=`). No
+Kestrel axiom is refuted, none is excluded and none is assumed. The headline
+statements are in `Soundness/SymTarget.lean`; the statements that hold for
+every reading meeting stated assumptions are in `Soundness/Target.lean`.
+Read "What this does and does not establish" before quoting it: `symFull` is
+a reading chosen to make the symbol/package axioms true, not something the
+evaluator implements.
 
 ## What is proved
 
 Build: `lake build Soundness` from the repo root.
 There is no `sorry`, `axiom` or `native_decide` in `Soundness/`.
 `Soundness/Audit.lean` prints `#print axioms` for the theorems below and for
-every per-axiom obligation; each line should read
+every per-axiom obligation (216 lines); each should read
 `[propext, Classical.choice, Quot.sound]`.
 
-1. **`full_soundness_false`** — soundness for the FULL Kestrel logic fails
-   for every interpretation of the primitives the model lacks under which
-   the term `'LIST` does not denote the model's `LIST` symbol (witness: the
-   definitional axiom of `LENGTH`). It used to be stated for every
-   interpretation; the axioms that witnessed that are now proved.
-2. **`soundness_fragment`**, **`soundness_fragment_exists`** — unconditional.
-   For the Kestrel logic with all 11 rules, all 33 formula axioms and 67 of
-   the 87 term axioms (`provedTermAxioms`: all but the 20
-   symbol/package axioms), every formula provable from valid assumptions is
-   valid in `ourStruct symWitness`.
-   Its contrapositive is stated separately as **`holds_not_refutable`** /
-   **`valid_not_refutable`**: a formula that holds in the model cannot have
-   its negation proved in the fragment. (The converse of soundness, "true in
-   the model implies provable", is not proved and cannot hold for all
-   formulas; for ground evaluation facts it is open.)
-3. **`soundness_core`** — for the full logic (`coreTermAxioms`, all 87 term
-   axioms), the same holds in `ourStruct sym` for
-   any `sym` satisfying three assumptions, one of which is `SymPkgAxioms sym`
-   (the 20 symbol/package axioms hold). That assumption is satisfiable:
-   **`symPkg_satisfiable`** exhibits `symFull` (`Soundness/SymTarget.lean`),
-   so **`soundness_core_symFull`** / **`soundness_core_exists`** and the
-   non-refutation forms **`core_holds_not_refutable`** /
-   **`core_valid_not_refutable`** are unconditional. `symFull` is an
-   interpretation chosen to make the axioms true, not something the model
-   implements; see "The symbol/package layer" below for what this does and
-   does not buy.
-4. **`bridge`** (`Soundness/Bridge.lean`) and its corollaries
-   **`fragment_provable_evalOpt`** / **`core_provable_evalOpt`** — the link to
-   the project's evaluator: if the logic proves `t ≠ NIL` and `t` is
+1. **THE HEADLINE: `soundness_symFull`, `soundness_exists`**
+   (`Soundness/SymTarget.lean`) — soundness for the full Kestrel logic:
+
+       theorem soundness_symFull {Φ : Finset KFormula}
+           (hΦ : ∀ ψ ∈ Φ, Valid (ourStruct symFull) ψ) {φ : KFormula}
+           (h : Provable Φ φ) : Valid (ourStruct symFull) φ
+
+       theorem soundness_exists :
+           ∃ sym : SymPrims, ∀ (Φ : Finset KFormula) (φ : KFormula),
+             Provable Φ φ → (∀ ψ ∈ Φ, Valid (ourStruct sym) ψ) → Valid (ourStruct sym) φ
+
+   `Provable` is the Kestrel library's own provability relation: all 11
+   rules, all 33 formula axioms, all 87 term axioms. Non-refutation, its
+   contrapositive, is **`full_holds_not_refutable`** /
+   **`full_valid_not_refutable`**: a formula that holds in `ourStruct
+   symFull` at even one valuation has no Kestrel proof of its negation
+   (`¬ Provable ∅ (.not φ)`); **`provable_consistent`**: the Kestrel logic
+   proves no formula together with its negation. (The converse of
+   soundness, "true in the model implies provable", is not proved and cannot
+   hold for all formulas; for ground evaluation facts it is open.)
+2. **`soundness_full`** (`Soundness/Target.lean`) — the same for EVERY `sym`
+   satisfying three assumptions (`SymLayer`, `BadAtomLeqInterp`,
+   `SymPkgAxioms`; see "What is assumed"). **`symPkg_satisfiable`**: `symFull`
+   satisfies all three.
+3. **`soundness_fragment`**, **`soundness_fragment_exists`**,
+   **`holds_not_refutable`**, **`valid_not_refutable`** — for the Kestrel
+   logic without the 20 symbol/package axioms (`provedTermAxioms`: 67 of the
+   87 term axioms), for every `sym` with `SymLayer` and `BadAtomLeqInterp`
+   only (for instance `symWitness`, which reads the symbol/package
+   primitives as junk). Weaker logic, weaker demand on `sym`.
+4. **`soundness_fails_without_list`** — for every `sym` under which the term
+   `'LIST` does not denote the model's `LIST` symbol, soundness fails
+   (witness: the definitional axiom of `LENGTH`). So `SymLayer.list` cannot
+   be dropped. This replaces `full_soundness_false`, which said soundness
+   fails for EVERY `sym`: that was a theorem while an axiom was refuted, and
+   is now false (item 1).
+5. **`bridge`** (`Soundness/Bridge.lean`) and its corollaries
+   **`provable_evalOpt`** (no hypothesis on any interpretation),
+   **`full_provable_evalOpt`**, **`fragment_provable_evalOpt`** — the link
+   to the project's evaluator: if the logic proves `t ≠ NIL` and `t` is
    `Evaluable`, then `evalOpt` converges on `t` to a non-`NIL` value in the
    empty world, in every environment binding `t`'s variables.
-5. **The 15 agreement theorems** (`Soundness/Agree.lean`: `agree_<fn>`,
+6. **The 15 agreement theorems** (`Soundness/Agree.lean`: `agree_<fn>`,
    `evalOpt_<fn>`, together `defined_agree`) — for 15 of the 16 functions the
    Kestrel logic DEFINES and the evaluator has no builtin for, `evalOpt`
    running ACL2's own definition converges, on every argument, to the value
    of the Lean function `ourStruct` interprets the symbol by. See "Defined
    functions" below.
-6. **`bridge_defs`** (`Soundness/BridgeDefs.lean`) and its corollaries
-   **`fragment_provable_evalOpt_defs`** / **`core_provable_evalOpt_defs`** —
-   item 4 lifted to any world holding those definitions and to terms that may
-   call the 15 functions: `evalOpt` runs the definitions.
-7. **`memberSymbolName_diverges`** — a finding: for the 16th function,
-   `MEMBER-SYMBOL-NAME`, the agreement statement is FALSE.
-8. **`ordLt_wf`** (`Soundness/Ordinal.lean`) — `O<` restricted to `O-P` is
+7. **`bridge_defs`** (`Soundness/BridgeDefs.lean`) and its corollaries
+   **`provable_evalOpt_defs`** / **`provable_evalOpt_kestrelWorld`**,
+   **`full_provable_evalOpt_defs`**, **`fragment_provable_evalOpt_defs`** /
+   **`fragment_provable_evalOpt_kestrelWorld`** — item 5 lifted to any world
+   holding those definitions and to terms that may call the 15 functions:
+   `evalOpt` runs the definitions.
+8. **`memberSymbolName_diverges`** — a finding: for the 16th function,
+   `MEMBER-SYMBOL-NAME`, the agreement statement is FALSE (docs/BUGS.md
+   BUG-029).
+9. **`ordLt_wf`** (`Soundness/Ordinal.lean`) — `O<` restricted to `O-P` is
    well-founded on `SExpr` (needed by the induction rule), by an order
    embedding into Mathlib's `ONote`.
 
@@ -75,21 +96,26 @@ Obligation count (11 rules + 33 formula axioms + 87 term axioms + `ordLt_wf`
 
 | status | count | what |
 | --- | --- | --- |
-| proved | 129 | 11 rules, 33 formula axioms, 67 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
-| proved for an exhibited interpretation only | 20 | the symbol/package term axioms (`SymPkgAxioms symFull`, `symPkgAxioms_interp`) |
-| refuted | 1 | agreement for `MEMBER-SYMBOL-NAME` |
+| proved for every `sym` (with `SymLayer`, and `BadAtomLeqInterp` for one axiom) | 129 | 11 rules, 33 formula axioms, 67 term axioms, `ordLt_wf`, `bridge`, 15 agreement theorems, `bridge_defs` |
+| proved for the exhibited interpretation `symFull` | 20 | the symbol/package term axioms (`symPkgAxioms_interp`) |
+| refuted | 1 | agreement for `MEMBER-SYMBOL-NAME` (a statement about the evaluator, not a Kestrel axiom) |
+| assumed | 0 | |
 | open (`sorry`) | 0 | |
 
-Of the 67 proved term axioms, 1 (`booleanp-bad-atom<=`) is proved for a
-concrete interpretation of a missing primitive chosen in this work
-(`ComplexBadAtomInterp`, below). The complex-number axioms are proved of the
-model's own numbers: `square-of-i` and `imagpart-complex`, refuted until
+So all 131 obligations of the Kestrel proof system (11 + 33 + 87) are
+discharged: 111 for every `sym` as above, 20 for `symFull`.
+
+Of the 67 term axioms proved for every `sym`, 1 (`booleanp-bad-atom<=`) is
+proved for a concrete interpretation of a missing primitive chosen in this
+work (`BadAtomLeqInterp`, below). The complex-number axioms are proved of
+the model's own numbers: `square-of-i` and `imagpart-complex`, refuted until
 docs/BUGS.md BUG-009 was fixed (2026-12-10), are `ax_SquareOfI` and
 `ax_ImagpartComplex`, and `complex-definition`, `realpart-imagpart-elim`,
 `realpart-complex` and `completion-of-complex` are about `Logic.complex`,
-the evaluator's `COMPLEX` builtin, where they used to be about a placeholder.
-The 20 symbol/package axioms hold for `symFull`, an interpretation of five
-primitives the model does not have.
+the evaluator's `COMPLEX` builtin. `coerce-inverse-2`, refuted until BUG-028
+was fixed (2026-12-10: a string value is its list of character codes), is
+`ax_CoerceInverse2`. The 20 symbol/package axioms hold for `symFull`, an
+interpretation of five primitives the model does not have.
 
 ## Defined functions: `evalOpt` on ACL2's definitions
 
@@ -171,11 +197,11 @@ outside `bridge_defs`.
 **Lifted bridge.** `EvaluableDefs t`: every call in `t` is a 3-argument `IF`, a
 `callBuiltin` entry at that arity, or one of the 15 functions at its arity
 (`definedSig`). `bridge_defs`: for such `t` and any `HasKestrelDefs` world,
-`evalOpt` converges to the Tarski value. `fragment_provable_evalOpt_defs`: if
-the logic (minus the 20 excluded axioms) proves `t ≠ NIL`, then `evalOpt`
+`evalOpt` converges to the Tarski value. `provable_evalOpt_defs`: if
+the Kestrel logic proves `t ≠ NIL`, then `evalOpt`
 converges on `t` to a non-`NIL` value in that world. `Evaluable t →
 EvaluableDefs t`, so builtin-only terms are covered in these worlds too; the
-empty-world theorems of item 4 are unchanged.
+empty-world theorems of item 5 are unchanged.
 
 Dispatch order matters to the statement and is handled, not assumed away:
 `evalOptStep` tries the special forms `QUOTE`/`IF`/`LET`/`LET*`, then the world
@@ -186,50 +212,54 @@ is a builtin or a special form (`defined_agree`).
 
 ## What is refuted (findings about the model)
 
-False in `ourStruct sym` for every `sym` satisfying `SymLayer`, and proved so
-in `Soundness/Axioms.lean`:
-
 No Kestrel axiom is refuted. `square-of-i` and `imagpart-complex` were,
 until the value universe gained complex rationals (docs/BUGS.md BUG-009);
 `coerce-inverse-2` was, while strings were Unicode `String`s (docs/BUGS.md
-BUG-028). A string value is now its list of character codes. All three are
-proved (`ax_SquareOfI`, `ax_ImagpartComplex`, `ax_CoerceInverse2`).
+BUG-028). All three are proved (`ax_SquareOfI`, `ax_ImagpartComplex`,
+`ax_CoerceInverse2`); the `not_ax_*` theorems, `refutedTermAxioms` and
+`coreTermAxioms` no longer exist.
 
-And, about the evaluator rather than `ourStruct` (`Soundness/Agree.lean`):
+About the evaluator rather than `ourStruct` (`Soundness/Agree.lean`):
 
 - `memberSymbolName_diverges` — `evalOpt` cannot run ACL2's
-  `MEMBER-SYMBOL-NAME` on a cons: no `SYMBOL-NAME` primitive. Not yet in
-  docs/BUGS.md.
+  `MEMBER-SYMBOL-NAME` on a cons: no `SYMBOL-NAME` primitive (docs/BUGS.md
+  BUG-029).
+
+About interpretations (`Soundness/Target.lean`):
+
+- `soundness_fails_without_list` — an interpretation that does not read the
+  term `'LIST` as the model's `LIST` symbol is not a model of the logic.
 
 ## What is assumed
 
-`ourStruct sym` takes a parameter `sym` interpreting every function symbol
-the model has nothing to say about. The theorems constrain it by three
-classes:
+Nothing, in the headline. `ourStruct sym` takes a parameter `sym`
+interpreting every function symbol the model has nothing to say about; the
+theorems of `Soundness/Target.lean` are stated for every `sym` in three
+classes, and `symFull` is in all three (`symPkg_satisfiable`):
 
 - `SymLayer sym` (4 facts): the terms the Kestrel axioms use for the symbols
   `T`, `NIL`, `LIST`, `STRING` denote the model's values for them.
-- `ComplexBadAtomInterp sym` (1 equation): `(BAD-ATOM<= x y) = T`. An
+- `BadAtomLeqInterp sym` (1 equation): `(BAD-ATOM<= x y) = T`. An
   interpretation chosen here, not part of the model; only
   `booleanp-bad-atom<=` uses it. The three `BAD-ATOM<=` order axioms hold for
-  every `sym` because the universe has no bad atoms. The class keeps its
-  name, but `COMPLEX` is no longer in it: `COMPLEX` is interpreted by the
-  evaluator's builtin.
+  every `sym` because the universe has no bad atoms. (Until 2026-12-11 the
+  class was `ComplexBadAtomInterp` and also fixed `COMPLEX`, which is now the
+  evaluator's builtin.)
 - `SymPkgAxioms sym` (20 fields): the Kestrel axioms about `SYMBOL-NAME`,
   `SYMBOL-PACKAGE-NAME`, `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`,
   `PKG-IMPORTS` are valid.
 
-`symWitness` satisfies the first two; `symFull` satisfies all three
-(`symPkg_satisfiable`). So no theorem here is conditional on an assumption
-nobody has met, but every theorem about `coreTermAxioms` is about a structure
-whose symbol/package primitives are `symFull`'s, not the model's.
+`symWitness` satisfies the first two. What stands in for an assumption is
+the CHOICE of `symFull`: the headline is about a structure whose
+symbol/package primitives and `BAD-ATOM<=` are `symFull`'s, not the
+model's (the model has none).
 
 ## The symbol/package layer: solved by refusal, not by remodelling
 
 Files: `Soundness/Symbols.lean` (what every interpretation is forced to do),
 `SymInterp.lean` (the reading), `SymAxioms.lean` (19 axioms, any import
-list), `SymImports.lean` (the Kestrel import list), `SymTarget.lean` (the
-20th axiom and the statements).
+list), `SymNames.lean` (names as ACL2 strings), `SymImports.lean` (the
+Kestrel import list), `SymTarget.lean` (the 20th axiom and the statements).
 
 **The question.** The model has no `SYMBOL-NAME`, `SYMBOL-PACKAGE-NAME`,
 `INTERN-IN-PACKAGE-OF-SYMBOL`, `PKG-WITNESS`, `PKG-IMPORTS`; `evalOpt`
@@ -255,6 +285,22 @@ every `sym` satisfying the named axioms):
 `intern-in-package-of-symbol` returns the value with a given label
 (`mk_spec`, `mk_label`: labels and values correspond one to one).
 
+**Names as ACL2 strings** (`SymNames.lean`). Labels are pairs of Lean
+`String`s, as the fields of a symbol value are; an ACL2 string is a byte
+list (BUG-028), and there are Lean `String`s that are not one (BUG-033).
+`SYMBOL-NAME` must return an ACL2 string for every symbol value and
+`INTERN-IN-PACKAGE-OF-SYMBOL` must invert it on every ACL2 string, so the
+primitives pass between the two by a bijection `nameBytes` / `nameStr`: one
+byte per character on ASCII names (`nameBytes_ascii`, `nameStr_ascii`), and
+SOME bijection between the non-ASCII Lean strings and the non-ASCII byte
+lists, obtained by `Classical.choice` from both being countably infinite.
+The code-point reading cannot be kept on all Latin-1 names: it already maps
+them onto all the byte lists, leaving no ACL2 string for a name with a code
+point above 255. So a symbol value whose name has a non-ASCII character has
+an unspecified non-ASCII `SYMBOL-NAME` under `symFull`, and the constant
+with a non-ASCII name denotes an unspecified value. The reader refuses
+non-ASCII symbol tokens (BUG-033), so no reader-produced value is affected.
+
 | value | package name | |
 | --- | --- | --- |
 | `NIL` | `COMMON-LISP` | natural |
@@ -277,12 +323,12 @@ string `p` is the value labelled `(p, "ACL2-PKG-WITNESS")`.
 
 **What is proved.**
 
-- `symPkgAxioms_interp`, `symLayer_interp`, `complexBadAtom_interp`: under
+- `symPkgAxioms_interp`, `symLayer_interp`, `badAtomLeq_interp`: under
   this reading all 20 axioms hold, and `T`/`NIL`/`LIST`/`STRING` denote the
   model's values; any interpretation `base` of the remaining symbols can be
   kept.
-- `soundness_core_symFull`, `core_holds_not_refutable`: soundness and
-  non-refutation for the logic minus the three refuted axioms.
+- `soundness_symFull`, `full_holds_not_refutable`: soundness and
+  non-refutation for the full Kestrel logic (the headline).
 - `symFree_not_refutable` (conservativity): a formula that calls none of
   the five primitives nor `MEMBER-SYMBOL-NAME` (`FSymFree`) has the same truth
   value under every interpretation of them (`holds_interp_symFree`); if it
@@ -291,10 +337,13 @@ string `p` is the value labelled `(p, "ACL2-PKG-WITNESS")`.
   for such a formula with terms (e.g. quoted symbol constants) substituted
   for variables, the variables being valued at what those terms denote.
 - `symbol_const_reader` (natural on reader-produced values): the quoted
-  constant for the symbol with package `p` and name `n` (a Kestrel term built
+  constant with package bytes `P` and name bytes `N` (a Kestrel term built
   from `intern-in-package-of-symbol` and `pkg-witness`) denotes the value the
-  project's reader produces for `p::n`, unless `p` is a string of `j`s, or
+  project's reader produces for `p::n`, where `p = nameStr P` and
+  `n = nameStr N` (for ASCII `P`, `N`: their own spelling), unless `p` is a string of `j`s, or
   `p` is `COMMON-LISP` and `n` is an imported name other than `NIL`/`T`.
+  `symbol_const_reader_ascii`: the same with `dec` (the code-point reading)
+  for ASCII `P`, `N`, the statement as it stood before BUG-028 was fixed.
   `symbol_const_reader_upcased`: for every package prefix the reader can
   produce, only the second exception remains. `symbol_const_acl2`: for a bare
   or `ACL2::`-prefixed symbol there is no exception, for every name and
@@ -328,8 +377,8 @@ two values for them are both read naturally; with the five added,
 `common-lisp::coerce` joins the spellings the reader must refuse. A reader
 refusal should use ACL2's 978 names.
 
-**What this is not.** A conservativity result about formulas the project
-accepts, obtained by choosing an interpretation. It is not a claim that the
+**What this is not.** A soundness result obtained by choosing an
+interpretation. It is not a claim that the
 model implements the symbol/package primitives (it implements none of them),
 nor that `symFull` is ACL2's reading: on the relabelled values it is not, and
 its `PKG-IMPORTS` and `PKG-WITNESS` answer for every string as if it named a
@@ -341,23 +390,35 @@ symbol constants: those are calls of `intern-in-package-of-symbol`.
 
 Symbol and package NAMES are still Lean `String` fields, not ACL2 strings
 (docs/BUGS.md BUG-033): the universe has symbol values whose names hold code
-points above 255. `LiteralSymbols` reads the fields through `strLit` (exact
-on ASCII names); the theorems above do not depend on that choice beyond the
-names `"LIST"`, `"ACL2"` and `"COMMON-LISP"`.
+points above 255. `symFull` reads them through `nameBytes` (above).
+`LiteralSymbols` (`Symbols.lean`) reads the fields through `strLit` (exact
+on ASCII names); `literal_reading_refuted` does not depend on that choice
+beyond the names `"LIST"`, `"ACL2"` and `"COMMON-LISP"`.
 
 ## What this does and does not establish about ACL2Lean
 
 It establishes that the project's VALUE UNIVERSE and PRIMITIVES (`SExpr`,
-`Logic.if_`, the `callBuiltin` table) satisfy the stated part of the Kestrel
-logic; that `evalOpt` running ACL2's definitions of 15 defined functions
-computes the functions that reading uses; and that for `EvaluableDefs` terms
-the evaluator, in a world holding those definitions, agrees with that reading.
+`Logic.if_`, the `callBuiltin` table, and the Lean functions `Ext.*` for the
+16 Kestrel-defined functions), together with `symFull`'s reading of the five
+symbol/package primitives and of `BAD-ATOM<=`, are a model of the Kestrel
+ACL2 logic: every formula that logic proves is valid there, and no formula
+valid there can be refuted by it. It establishes that `evalOpt` running
+ACL2's definitions of 15 defined functions computes the functions that
+reading uses; and that for `EvaluableDefs` terms the evaluator, in a world
+holding those definitions, agrees with that reading — so a Kestrel-provable
+`t ≠ NIL` over such a term evaluates to non-`NIL` (`provable_evalOpt_defs`).
 
 It does not establish:
 
-- that the model implements the symbol/package primitives: the 20
-  symbol/package axioms hold for an interpretation exhibited in this
-  library, on which the evaluator is silent (see the section above);
+- that the model implements the symbol/package primitives or `BAD-ATOM<=`.
+  It implements none of them: the evaluator returns `none` on the five
+  (BUG-029), and `symFull` is a reading exhibited in this library, natural on
+  the values the reader produces except for one spelling (the section
+  above) and arbitrary on names with non-ASCII characters;
+- anything about terms outside `Evaluable` / `EvaluableDefs` in the
+  evaluator: in particular a quoted symbol constant is a call of
+  `intern-in-package-of-symbol`, so the evaluator-form theorems do not cover
+  terms containing one;
 - anything about `evalOpt` on `MEMBER-SYMBOL-NAME` beyond the divergence
   above, or on any world function other than the 15: user defuns, `let`,
   `lambda` and the other special forms are outside `EvaluableDefs`;
@@ -382,12 +443,13 @@ It does not establish:
 rules, any structure) → `Interp.lean` (`ourStruct`) → `Eval.lean`, `Prims.lean`,
 `Arith.lean` (numbers as pairs over `ℚ`), `Strings.lean` → `Axioms.lean` (one obligation
 per Kestrel axiom) → `Symbols.lean`, `Ordinal.lean`, `Bridge.lean`;
-`Symbols.lean` → `SymInterp.lean` → `SymAxioms.lean` → `SymImports.lean`;
+`Symbols.lean` → `SymInterp.lean`, `SymNames.lean` → `SymAxioms.lean` →
+`SymImports.lean`;
 `Conv.lean` (oracle evaluation of first-order terms) → `Defs.lean` (ACL2's
 definitions, `kestrelWorld`) → `DefsProvenance.lean` (checks against the
 capture in `defs/`) and `Agree.lean` (agreement) → `BridgeDefs.lean` →
-`Target.lean` (statements) → `SymTarget.lean` (the symbol/package statements)
-→ `Audit.lean`.
+`Target.lean` (statements for every interpretation) → `SymTarget.lean` (the
+exhibited interpretation and the headline) → `Audit.lean`.
 
 ## Known warnings
 

@@ -8,22 +8,43 @@ import Soundness.SymTarget
 obligation. Expected for every line: `propext`, `Classical.choice`,
 `Quot.sound` only (some lines show a subset). Read the output in the build
 log; this file is a report, not a gate.
+
+State reported (2026-12-11): 11 rules, 33 formula axioms and 87 term axioms
+of the Kestrel logic, all proved valid — 67 term axioms for every
+interpretation `sym` with `SymLayer` and `BadAtomLeqInterp`, the 20
+symbol/package axioms for the exhibited interpretation `symFull`. No axiom
+is refuted and none is assumed. One agreement statement
+(`MEMBER-SYMBOL-NAME`) is false.
 -/
 
 open ACL2.Soundness
 
--- headline theorems
+-- THE HEADLINE (`Soundness/SymTarget.lean`): soundness and non-refutation
+-- for the full Kestrel logic (`Provable`), no hypothesis
+#print axioms soundness_symFull
+#print axioms soundness_exists
+#print axioms full_holds_not_refutable
+#print axioms full_valid_not_refutable
+#print axioms provable_consistent
+#print axioms provable_evalOpt
+#print axioms provable_evalOpt_defs
+#print axioms provable_evalOpt_kestrelWorld
+
+-- for every interpretation meeting stated assumptions (`Soundness/Target.lean`)
+#print axioms soundness_full
+#print axioms full_provable_evalOpt
+#print axioms full_provable_evalOpt_defs
 #print axioms soundness_fragment
 #print axioms holds_not_refutable
 #print axioms valid_not_refutable
 #print axioms soundness_fragment_exists
-#print axioms soundness_core
 #print axioms fragment_provable_evalOpt
-#print axioms core_provable_evalOpt
-#print axioms full_soundness_false
 #print axioms fragment_provable_evalOpt_defs
 #print axioms fragment_provable_evalOpt_kestrelWorld
-#print axioms core_provable_evalOpt_defs
+
+-- where soundness fails: `'LIST` not denoting the model's `LIST`
+-- (was `full_soundness_false`, for every `sym`: no longer true)
+#print axioms soundness_fails_without_list
 
 -- their main ingredients
 #print axioms soundness_from
@@ -39,7 +60,7 @@ open ACL2.Soundness
 #print axioms formulaAxioms_valid
 #print axioms provedTermAxioms_valid
 #print axioms symPkgTermAxioms_valid
-#print axioms coreTermAxioms_valid
+#print axioms termAxioms_valid
 
 -- the 15 agreement theorems: `evalOpt` on ACL2's definition converges to
 -- the `Ext` value (value form `agree_*`, call form `evalOpt_*`)
@@ -79,8 +100,9 @@ open ACL2.Soundness
 #print axioms memberSymbolName_diverges_kestrelWorld
 #print axioms memberSymbolName_atom
 
--- refuted axioms
--- (none)
+-- refuted axioms: none (`not_ax_SquareOfI`, `not_ax_ImagpartComplex` and
+-- `not_ax_CoerceInverse2` are gone; `ax_SquareOfI`, `ax_ImagpartComplex` and
+-- `ax_CoerceInverse2` are among the obligations below)
 
 -- evidence on the symbol/package layer
 #print axioms symbol_unique
@@ -91,7 +113,8 @@ open ACL2.Soundness
 #print axioms commonLisp_LIST_relabelled
 #print axioms symPkgAxioms_force
 
--- the 100 axiom obligations proved (33 formula axioms, 67 term axioms)
+-- the 100 axiom obligations proved for every `sym` (33 formula axioms, 67
+-- term axioms; `ax_BooleanpBadAtomLeq` under `BadAtomLeqInterp`)
 #print axioms ax_EqualityForEqual
 #print axioms ax_Reflexivity
 #print axioms ax_TIsNotNil
@@ -193,17 +216,38 @@ open ACL2.Soundness
 #print axioms ax_RealpartComplex
 #print axioms ax_CompletionOfComplex
 
--- the symbol/package layer (`Soundness/SymTarget.lean`): an interpretation
--- satisfying `SymPkgAxioms` exists, so `soundness_core` is unconditional
+-- the 20 symbol/package term axioms, proved for the reading of
+-- `Soundness/SymInterp.lean` (19 for every import list with `ImportOK`,
+-- `ACL2-PACKAGE` for the Kestrel list); `symPkgAxioms_interp` assembles them
+#print axioms SymInterp.ax_SymbolPackageNamePkgWitnessName
+#print axioms SymInterp.ax_SymbolNamePkgWitness
+#print axioms SymInterp.ax_StringpSymbolNameAndPackageName
+#print axioms SymInterp.ax_SymbolpInternInPackageOfSymbol
+#print axioms SymInterp.ax_InternInPackageOfSymbolSymbolName
+#print axioms SymInterp.ax_SymbolNameInternInPackageOfSymbol
+#print axioms SymInterp.ax_LispPackage
+#print axioms SymInterp.ax_KeywordPackage
+#print axioms ax_Acl2Package
+#print axioms SymInterp.ax_Acl2InputChannelPackage
+#print axioms SymInterp.ax_Acl2OutputChannelPackage
+#print axioms SymInterp.ax_SymbolPackageNameInternInPackageOfSymbol
+#print axioms SymInterp.ax_InternInPackageOfSymbolIsIdentity
+#print axioms SymInterp.ax_CompletionOfInternInPackageOfSymbol
+#print axioms SymInterp.ax_CompletionOfSymbolName
+#print axioms SymInterp.ax_CompletionOfSymbolPackageName
+#print axioms SymInterp.ax_CompletionOfPkgImports
+#print axioms SymInterp.ax_SymbolListpPkgImports
+#print axioms SymInterp.ax_NoDuplicatespEqPkgImports
+#print axioms SymInterp.ax_SymbolpPkgWitness
+
+-- the exhibited interpretation `symFull` meets all three assumptions
 #print axioms kestrelImportOK
 #print axioms symPkgAxioms_interp
 #print axioms symLayer_interp
-#print axioms complexBadAtom_interp
+#print axioms badAtomLeq_interp
 #print axioms symPkg_satisfiable
-#print axioms soundness_core_symFull
-#print axioms soundness_core_exists
-#print axioms core_holds_not_refutable
-#print axioms core_valid_not_refutable
+
+-- conservativity, and what quoted symbol constants denote
 #print axioms holds_interp_symFree
 #print axioms symFree_not_refutable
 #print axioms symFree_subst_not_refutable
@@ -215,6 +259,7 @@ open ACL2.Soundness
 #print axioms SymInterp.nameStr_ascii
 #print axioms SymInterp.nameBytes_ascii
 #print axioms symbol_const_reader
+#print axioms symbol_const_reader_ascii
 #print axioms symbol_const_reader_upcased
 #print axioms symbol_const_acl2
 #print axioms symbol_const_cl_imported
