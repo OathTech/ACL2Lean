@@ -6,8 +6,9 @@ import Soundness.DriverTotal
 # The world-function soundness result on a real book
 
 The book is `acl2_samples/recon-tests/02-rev.lisp` (`app`, `rev`, and the
-theorem `app-assoc`); its proof log is the only input. Everything about the
-book here is taken from what the pipeline builds from that log:
+theorem `app-assoc`); its proof log is the only input. The world, the
+replayed statement and the totality proofs are what the pipeline builds
+from that log:
 
 * `revWorldD` (`ACL2Lean/Imported/Waypoints/Basics.lean`): the `World`
   `derive_world` produces from the parsed log. It holds `APP`, `REV`, and
@@ -19,6 +20,13 @@ book here is taken from what the pipeline builds from that log:
   the log's admission data (`buildTotalEnv`), taken as they are by the
   elaborator `world_total%` (`Soundness/DriverTotal.lean`). No totality is
   proved by hand here.
+
+Three things are written by hand and then checked by the kernel against
+the pipeline's output: the function list `revTot` (`revTot_all`), the
+Kestrel term `appAssocTerm` (`appAssoc_translate`), and the statement term
+`Worlds.AppAssoc.app_assocFormula` (a literal in
+`ACL2Lean/Imported/AppAssoc.lean`, which must unfold to the term of
+`appAssocReplayedCond` for `appAssoc_valid` to typecheck).
 
 The definitional axioms are computed from `revWorldD` (`defAxioms`), not
 written out. 11 of the 12 functions have one; `LENGTH` has none, because
@@ -162,7 +170,9 @@ theorem appAssoc_valid : Valid (worldStruct revWorldD symFull) (.neq appAssocTer
 /-- THE INSTANCE. The replayed statement `app-assoc` of the book
     `02-rev` cannot be refuted in the Kestrel logic from the book's
     definitional axioms: the logic proves neither that the statement's term
-    is `NIL` nor the negation of "it is not `NIL`". -/
+    is `NIL` nor the negation of "it is not `NIL`". Both halves are
+    consequences of `appAssoc_valid` and `rev_soundness`, which carry the
+    content. -/
 theorem app_assoc_not_refutable :
     ¬ Provable revAxioms (.eq appAssocTerm constNil) ∧
       ¬ Provable revAxioms (.not (.neq appAssocTerm constNil)) :=

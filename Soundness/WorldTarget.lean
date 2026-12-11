@@ -174,8 +174,14 @@ theorem lookup_valuation (ρ : Valuation SExpr) (x : KSymbol) : ∀ l : List KSy
     (the form of a replayed statement), and `B` denotes `b`, then `B ≠ NIL`
     is valid. `hinj`: no two variables of `B` are the same evaluator symbol
     (the structure's valuations tell symbols apart by package, an
-    environment does not); it holds of every term `translate` returns and
-    is decidable for a given `B`. -/
+    environment does not). It is decidable for a given `B` and is checked
+    per instance; that it holds of every term `translate` returns (whose
+    variables are all `ksym` of a name) is expected and not proved.
+
+    `hev` quantifies over EVERY environment, as the replayed statements do;
+    that is satisfiable because `evalOptStep` reads an unbound variable as
+    `NIL`. If the evaluator comes to refuse unbound variables, this
+    hypothesis and the replayed statements have to change together. -/
 theorem valid_of_evTrue {S : KStruct SExpr} (hnil : S.const .nil = SExpr.nil) {b : SExpr}
     {B : KTerm} (hD : Denotes w S b B)
     (hinj : ∀ x ∈ termVars B, ∀ y ∈ termVars B, toSym x = toSym y → x = y)

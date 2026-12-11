@@ -25,7 +25,8 @@ evaluator implements.
 **Extension (2026-12-11): worlds with book-defined functions.** The Kestrel
 logic has no definitional principle, so a defun enters only as a hypothesis
 `f(xs) = body` in `Φ`. For a world `w` meeting `WorldOK` and functions total
-in `w`, those hypotheses are valid in `worldStruct w symFull` (the model
+in `w` whose bodies the translation covers, those hypotheses are valid in
+`worldStruct w symFull` (the model
 above with the world's total functions read as `evalOpt` computes them), so
 everything provable from them is valid there (`soundness_world`). It is
 instantiated on a real book (`Soundness/RevBook.lean`): the replayed
@@ -37,7 +38,7 @@ See "Book-defined functions" below.
 Build: `lake build Soundness` from the repo root.
 There is no `sorry`, `axiom` or `native_decide` in `Soundness/`.
 `Soundness/Audit.lean` prints `#print axioms` for the theorems below and for
-every per-axiom obligation (255 lines, 39 of them for the world-function
+every per-axiom obligation (256 lines, 40 of them for the world-function
 result); each should read
 `[propext, Classical.choice, Quot.sound]`.
 
@@ -262,7 +263,8 @@ the 16, so `HasKestrelDefs` does not apply to it; `agree_of_compat` extends
 the world by the missing definitions and carries convergence up by
 `evalOpt_world_mono`. `MEMBER-SYMBOL-NAME` is covered honestly: on a cons
 list its definition converges to nothing (BUG-029), so `agree` says nothing
-there and the function is not `Total`; it therefore has no definitional
+there and the function is not `Total` (`memberSymbolName_not_total`); it
+therefore has no definitional
 axiom from the world, and the structure reads it as `Ext.memberSymbolName`
 (which satisfies the Kestrel axiom). The other special-form names (`QUOTE`,
 `LET`, `LET*`, `LAMBDA`) need not be excluded for the model statements;
@@ -320,10 +322,17 @@ one valuation has no refutation from the definitional axioms.
 evaluates to non-`NIL` under `evalOpt` in `w`; `EvaluableDefs.toIn` shows
 this class contains `EvaluableDefs` in a `HasKestrelDefs` world, so it
 generalises `provable_evalOpt_defs`. `provable_evalOpt_translate`: the same
-for a logged term and its translation. `replayed_not_refutable`: a term
-`evalOpt` evaluates to non-`NIL` in every environment (a replayed
-statement) has a translation `B` with neither `B = NIL` nor `¬ (B ≠ NIL)`
-provable from `defAxioms w tot`.
+for a logged term and its translation. `valid_of_evTrue`: if `evalOpt`
+evaluates `b` to non-`NIL` in every environment (a replayed statement), `B`
+denotes `b`, and no two variables of `B` are the same evaluator symbol
+(`hinj`, checked per instance), then `B ≠ NIL` is valid.
+`replayed_not_refutable`: so, when `translate w tot b = some B` and `hinj`
+holds, neither `B = NIL` nor `¬ (B ≠ NIL)` is provable from
+`defAxioms w tot`. The two halves are one fact (validity plus soundness);
+the content is in `valid_of_evTrue` and `soundness_world_defAxioms`. The
+"every environment" hypothesis is satisfiable only because the evaluator
+reads an unbound variable as `NIL`; if that is changed to a refusal
+(`TODO.md`), it and the replayed statements must change together.
 
 **Totality** is a hypothesis of all of these. For a pipeline world it is
 discharged by the replay driver's own proofs: `world_total% dev world "FN"`
@@ -358,7 +367,11 @@ whose function `G` has a lambda body: `g_axiom` is the computed axiom
 - Functions that are not total in `w`, or whose totality the driver does
   not prove: no axiom, and the structure reads them as `sym` does.
 - Bodies and statements `translate` refuses (list above). In particular a
-  statement with a quoted symbol constant is not covered.
+  statement with a quoted symbol constant is not covered, and neither is a
+  function whose body has one: in the sorting books `QSORT` and `REL`
+  (`(FILTER 'LT …)`, `(EQUAL FN 'LT)`) get no axiom, so the result does not
+  yet reach those books' main theorems. Ground-zero functions calling the
+  symbol primitives or quoting a symbol (`SYMBOL<`, `LENGTH`) are refused too.
 - That `defAxioms` contains an axiom for EVERY function of a world: it has
   one per listed function whose body translates; the count is a per-world
   fact (`revAxioms_card`).

@@ -291,6 +291,7 @@ open ACL2.Soundness
 #print axioms WorldOK.of_check
 #print axioms agree_of_compat
 #print axioms callBuiltin_mem
+#print axioms memberSymbolName_not_total
 #print axioms worldOK_empty
 #print axioms worldOK_kestrelWorld
 #print axioms bridge_world

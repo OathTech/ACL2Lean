@@ -217,6 +217,27 @@ theorem WorldOK.of_check (h : WorldCheck w) : WorldOK w := by
     fun f hf => h.1 f (List.mem_append_right _ hf)
   exact ⟨hns, hres, agree_of_compat hns (hres _ (by simp [reservedNames])) h.2⟩
 
+/-- `MEMBER-SYMBOL-NAME` is not total in any world passing `WorldCheck`: on
+    a cons list its definition calls `SYMBOL-NAME`, which the evaluator
+    refuses (docs/BUGS.md BUG-029), and a world without the definition has
+    nothing to run. So no such world contributes a definitional axiom for
+    it, and `worldStruct` reads it as `Ext.memberSymbolName`. -/
+theorem memberSymbolName_not_total (h : WorldCheck w) :
+    ¬ Total w "MEMBER-SYMBOL-NAME" 2 := by
+  intro htot
+  have hns : ∀ f vs v, callBuiltin f vs = some v → w.defs.get? (mkSym f) = none :=
+    fun f vs v hb => h.1 f (List.mem_append_left _ (callBuiltin_mem hb))
+  have hSN : w.defs.get? (mkSym "SYMBOL-NAME") = none :=
+    h.1 _ (List.mem_append_right _ (by simp [reservedNames]))
+  have : HasKestrelDefs (withKestrel w) := hasKestrelDefs_withKestrel hns
+  have hSN' : (withKestrel w).defs.get? (mkSym "SYMBOL-NAME") = none := by
+    rw [withKestrel_get, kestrelWorld_get, hSN]; rfl
+  obtain ⟨v, hv⟩ := htot [SExpr.nil, .cons .nil .nil] rfl
+  obtain ⟨N, hN⟩ := applyConv_withKestrel h.2 hv
+  have := hN N (le_refl _)
+  rw [memberSymbolName_diverges (withKestrel w) hSN' _ _ _ N] at this
+  cases this
+
 /-- The empty world passes. -/
 theorem worldOK_empty : WorldOK World.empty := WorldOK.of_check (by decide)
 

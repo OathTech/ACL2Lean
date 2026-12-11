@@ -79,7 +79,12 @@ charter or the archive carry the record.
       definitions are outside; (c) `WorldOK` is checked per world, not
       proved of `Development.toWorld` in general; (d) `conv_lambda` and
       `bindArgs_get` follow the current binder handling in `EvalOpt.lean`
-      and need a look when `mdd/model-integrated`'s binder change lands.
+      and need a look when `mdd/model-integrated`'s binder change lands;
+      (e) `valid_of_evTrue` takes the replayed statement's "every
+      environment" form, which leans on unbound variables reading as
+      `NIL`: it must move with the deferred unbound-variable refusal;
+      (f) quoted symbols being refused keeps `QSORT`/`REL` (sorting books)
+      out.
       Details: `Soundness/README.md`, "Book-defined functions".
 - [ ] **ACL2 fork: merge with master (after the soundness merge).** The
       fork is at the 8.7 release (`mdd/acl2-8.7`, nothing moved). Kestrel's
