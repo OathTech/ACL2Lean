@@ -489,13 +489,19 @@ def buildPairTransport (bookKey src : String) (dw w : World)
   -- keeps ground-zero snapshots of builtins out, and log parsing refuses
   -- every other builtin-named defun (`defunNameRefusal?`).
   if let some s := news.find? (fun s => builtinNames.contains s.name) then
-    throwError "world transport {src} → {bookKey}: the consumer's world       defines {s.name}, an evaluator builtin (no world built from a log       does); the pair constant cannot be built"
+    throwError "world transport {src} → {bookKey}: the consumer's world \
+      defines {s.name}, an evaluator builtin (no world built from a log \
+      does); the pair constant cannot be built"
   -- meta-level check on the VALUES (compiled, cheap) before spending
   -- kernel time
   unless ACL2.Replay.worldExtendsCheck dw w do
-    throwError "world transport {src} → {bookKey}: the dep world is not       included in the consumer's (the caller must check `worldIncludes`       first)"
+    throwError "world transport {src} → {bookKey}: the dep world is not \
+      included in the consumer's (the caller must check `worldIncludes` \
+      first)"
   unless ACL2.Replay.newKeysCoverCheck dw w news do
-    throwError "world transport {src} → {bookKey}: the consumer-only names       do not cover the consumer's world (internal: `news` is computed as       exactly those names)"
+    throwError "world transport {src} → {bookKey}: the consumer-only names \
+      do not cover the consumer's world (internal: `news` is computed as \
+      exactly those names)"
   try
     let boolTrue := mkConst ``Bool.true
     let newsE ← Meta.mkListLit (mkConst ``ACL2.Symbol) (news.map reflectSymbol)
@@ -515,7 +521,9 @@ def buildPairTransport (bookKey src : String) (dw w : World)
   catch e =>
     -- the compiled checks above passed, so the kernel-side proof of the
     -- same facts failing is a defect: say so, with the cause
-    throwError "world transport {src} → {bookKey}: building the pair       constant {pairName} failed although both side conditions hold on       the world values: {e.toMessageData}"
+    throwError "world transport {src} → {bookKey}: building the pair \
+      constant {pairName} failed although both side conditions hold on \
+      the world values: {e.toMessageData}"
 where
   /-- `NoBuiltins news`, each conjunct `∀ args, callBuiltinSym s args
       = none` closed by `rfl` — kernel whnf reduces the 55-arm match on
@@ -557,7 +565,8 @@ def tryTransportDepConst (pairName : Name) (dwExpr wExpr : Expr)
   let env ← Lean.getEnv
   let some ci := env.find? depDecl | return false
   if env.contains tgtName then
-    IO.println s!"    [transport {depDecl} → {tgtName}: not transported —       the target constant already exists; re-replaying]"
+    IO.println s!"    [transport {depDecl} → {tgtName}: not transported — \
+      the target constant already exists; re-replaying]"
     return false
   let φE := reflectSExpr formula
   let envTy := mkConst ``ACL2.Env
@@ -571,7 +580,10 @@ def tryTransportDepConst (pairName : Name) (dwExpr wExpr : Expr)
     -- print) but nothing weaker — `isDefEq` here can only equate types,
     -- never change what is proved
     unless ← Meta.isDefEq ci.type expectedDep do
-      IO.println s!"    [transport {depDecl} → {tgtName}: not transported —         the dep constant's statement is not the unconditional         `∀ env, EvTrue w_dep env ⟦Φ⟧` for this formula (a conditional         constant does not transport); re-replaying]"
+      IO.println s!"    [transport {depDecl} → {tgtName}: not transported — \
+        the dep constant's statement is not the unconditional \
+        `∀ env, EvTrue w_dep env ⟦Φ⟧` for this formula (a conditional \
+        constant does not transport); re-replaying]"
       return false
   try
     let value ← Meta.withLocalDeclD `env envTy fun envFV =>
@@ -583,7 +595,8 @@ def tryTransportDepConst (pairName : Name) (dwExpr wExpr : Expr)
         type := ← mkStmt wExpr, value }
     return true
   catch e =>
-    throwError "transport {depDecl} → {tgtName}: the dep statement matches       but carrying it through {pairName} failed: {e.toMessageData}"
+    throwError "transport {depDecl} → {tgtName}: the dep statement matches \
+      but carrying it through {pairName} failed: {e.toMessageData}"
 
 /-- Transport-first recorded-admission reuse (phase 2 item 1c — the
     profile's QSORT-3x finding): when the dep book's OWN admission
