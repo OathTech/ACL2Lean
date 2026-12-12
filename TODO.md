@@ -122,17 +122,19 @@ charter or the archive carry the record.
       an allowlist with a real `native_decide` tamper fixture. Open:
       (a) module-system migration — `lakefile.toml` opts both libraries out
       of Lake's non-module warning with `allowNonModules`, a suppression to
-      retire by migrating; (b) **independent validation is RED at v4.35.0**: `just
-      validate-products` now uses Lake's built-in `lake comparator`, and its
-      export replay (`leanexport` then `leanchecker --from-export`) rejects
-      any proof that reduces string-literal equality, which every `Symbol`
-      literal's canonicity proof does. Core-only repro, accepted by `lean`
-      and rejected by the replay:
-      `theorem t : ("ACL2" == "A") = false := Eq.refl false`. The same
-      theorem passes when the WHOLE module is exported, which is what
-      `lake check` does, so only the selected-declaration export is
-      affected. The bundled nanoda overflows its stack on the same export.
-      Unresolved. Done: sandboxed `lake check` at `045d88f` (2026-12-10) —
+      retire by migrating; (b) **independent validation passes by an accident of
+      ordering**: `just validate-products` (`lake comparator`) is green at
+      `2d41c5e` run with `--inadvisably-no-sandbox`; a run under its own
+      sandbox, outside any other, is owed. The toolchain's
+      `leanchecker --from-export` can replay a declaration before
+      `String.ofList` / `Char.ofNat` and then rejects a valid proof that
+      needs a string literal expanded (every `Symbol` canonicity proof), so
+      the check can go red again with any change to the products' proofs, as
+      it was on 2026-12-10. Draft upstream report, to be filed by the owner,
+      and how to recognise the false rejection:
+      `docs/notes/2026-12-12_leanchecker-replay-order.md`. Close when a
+      toolchain with the fix is adopted.
+      Done: sandboxed `lake check` at `045d88f` (2026-12-10) —
       kernel accepts; axioms `propext, Quot.sound, Classical.choice`.
 - [ ] **Driver scaling (merged to `main` 2026-12-10).**
       Landed on the branch: ground facts are kernel-checked once each as

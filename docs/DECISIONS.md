@@ -12,6 +12,15 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [AGENT] `just validate-products` (`mdd/validation-red`): no
+  workaround is adopted for the toolchain's replay-order defect
+  (`docs/notes/2026-12-12_leanchecker-replay-order.md`). The recipe keeps
+  running stock `lake comparator` on the same 21 products; it is recorded as
+  passing at `2d41c5e` with the hazard stated, not as fixed. Rejected: naming
+  declarations for their hash order, replaying a whole-module export of the
+  import closure, and changing `Symbol` in the trusted core. The recipe now
+  passes extra flags through to `lake comparator`, so
+  `--inadvisably-no-sandbox` can be given for diagnosis inside a sandbox.
 - 2026-12-12 [AGENT] Step B of the ruling below (`mdd/translated-terms`):
   the evaluator's surface `LET` / `LET*` arms are removed. (a) Entry
   points (`ACL2Lean/EntryTerm.lean`): after the static pass has checked

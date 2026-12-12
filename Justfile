@@ -282,11 +282,12 @@ lint-sh:
 # Independent validation of the mirror products: `lake comparator` (built
 # into Lake since v4.35) checks statement match against the zero-import
 # challenge, the permitted-axiom list, and replays the exported proofs through
-# Lean's kernel and nanoda. It runs its own `bwrap` sandbox, so run it outside
-# any other sandbox; see validation/README.md.
-# KNOWN RED at v4.35.0 (TODO.md, in-flight): the export replay rejects proofs
-# that reduce string-literal equality.
-validate-products:
+# nanoda and Lean's kernel. It runs its own `bwrap` sandbox, so run it outside
+# any other sandbox when a result is claimed. Inside one, for diagnosis only:
+# `just validate-products --inadvisably-no-sandbox`.
+# A rejection by the Lean kernel alone can be the toolchain's replay-order
+# defect and not a bad proof: see validation/README.md.
+validate-products *FLAGS:
     cd validation && ./link-parent-libs.sh
     cd validation && PATH="$(dirname "$(elan which lean)"):$PATH" \
-      lake comparator --config comparator-config.json
+      lake comparator --config comparator-config.json {{FLAGS}}

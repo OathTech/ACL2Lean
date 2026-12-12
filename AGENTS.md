@@ -260,6 +260,7 @@ one is provided.
 The toolchain is pinned in `lean-toolchain` (v4.35.0). `lake check` replays
 the whole build through the kernel and rejects non-standard axioms; run it
 outside any other sandbox when a result is claimed. `just validate-products`
-(`lake comparator`: statement match plus nanoda) is red at v4.35.0; see
+(`lake comparator`: statement match plus nanoda) passes at v4.35.0 but can be
+rejected falsely by a toolchain replay-order defect; see
 `validation/README.md`. Other
 checkouts kept for reference go in the gitignored `deps/`.

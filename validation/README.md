@@ -9,19 +9,28 @@ of the "kernel-checked" claim from OUTSIDE the project's own build: the
 validator never runs the project's tactics or macros — it consumes only
 exported proof terms.
 
-STATUS AT LEAN v4.35.0 (2026-12-10): RED. The harness now runs Lake's
-built-in `lake comparator` (`just validate-products`); the separately
-fetched tools described below are no longer used, and the sections from
-"THE VERDICT" on describe the v4.33.0 harness and its last clean runs
-(2026-08-19; again 2026-12-09 on main at v4.33.0). At v4.35.0, run with
-`--inadvisably-no-sandbox`, the comparator exits 1: its
-selected-declaration export loses what the kernel needs to reduce
-string-literal equality (core-only repro:
-`theorem t : ("ACL2" == "A") = false := Eq.refl false` is accepted by
-`lean` and by a whole-module export replay, rejected from a
-selected-declaration export), and the bundled nanoda aborts with a stack
-overflow on the same export. `lake check`, which exports whole modules,
-accepts the project. Not resolved; tracked in `TODO.md`.
+STATUS AT LEAN v4.35.0 (2026-12-12): PASSES at `2d41c5e`, run inside the
+development sandbox with `just validate-products --inadvisably-no-sandbox`
+(exit 0, `Your solution is okay!`: statement match, axiom check, nanoda and
+the Lean kernel accept all 21). A run with the comparator's own sandbox,
+outside any other sandbox, is still owed before the result is claimed. The
+harness runs Lake's built-in `lake comparator`; the separately fetched tools
+described below are no longer used, and the sections from "THE VERDICT" on
+describe the v4.33.0 harness and its last clean runs (2026-08-19; again
+2026-12-09 on main at v4.33.0).
+
+KNOWN HAZARD: the pass depends on an accident of ordering. The toolchain's
+`leanchecker --from-export` can replay a declaration before `String.ofList`
+and `Char.ofNat` are in the environment, and then rejects a valid proof that
+needs a string literal expanded, which every `Symbol` literal's canonicity
+proof does. Whether that happens is fixed by the hashes of the constant names
+in the export, so it can change with any change to the products' proofs; it
+was red on 2026-12-10 on an earlier tree. The defect can only reject, never
+accept. The signature is nanoda accepting and then `Lean default kernel
+rejected the solution`. Repro, cause, how to tell it from a real rejection,
+and the draft upstream report:
+`docs/notes/2026-12-12_leanchecker-replay-order.md`. The nanoda stack
+overflow seen on 2026-12-10 did not recur.
 
 HISTORY: committed on `mdd/validation-harness` (2026-08-19), branched
 from main @ 71399d2 (post release-hygiene merge), and RUN CLEAN against
