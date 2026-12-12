@@ -148,7 +148,7 @@ theorem substSpine_toList (formals : List Symbol) (args : List SExpr) :
       | some rest => rfl
 
 /-- SUBSTITUTION (quoted values): substituting each formal by `(quote vᵢ)` in a
-    LET-free body, evaluated in `env`, equals evaluating the body in the env
+    `WellScoped` body, evaluated in `env`, equals evaluating the body in the env
     extended with the formals bound to the `vᵢ`. Fixed fuel — no convergence
     needed, since quoted values evaluate immediately. The bridge from this to
     `bindArgs` is `evalOpt_freevar_congr` (when the body is closed under the
@@ -248,7 +248,7 @@ theorem evalOpt_substTerm_quote (w : World) (formals : List Symbol) (vals : List
               (.cons (.atom (.symbol q)) rest)
         simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, ite_false]
         -- Per-element bridge: substituted arg in `env` = original arg in `bindArgsOver`.
-        have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2.2
+        have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2
         have ihkey : ∀ a ∈ (rest.toList?).getD [],
             evalOpt n w env (substTerm formals (vals.map quoteVal) a)
               = evalOpt n w (bindArgsOver env formals vals) a := by
@@ -279,24 +279,20 @@ theorem evalOpt_substTerm_quote (w : World) (formals : List Symbol) (vals : List
           | some (_ :: _ :: _ :: _ :: _) => rfl
         · have hiff : q.isNamed "IF" = false := by
             simp only [Bool.not_eq_true] at hif; exact hif
-          by_cases hlet : (q.isNamed "LET" || q.isNamed "LET*") = true
-          · exact absurd (WellScoped_sym_parts hnl hqf).1 (by simp [hlet])
-          · have hletf : (q.isNamed "LET" || q.isNamed "LET*") = false := by
-              simp only [Bool.not_eq_true] at hlet; exact hlet
-            simp only [hiff, hletf, Bool.false_eq_true, ite_false]
-            match htl : rest.toList? with
-            | some l =>
-              simp only [Option.map_some]
-              rw [show List.mapM (fun a => evalOpt n w env a)
-                      (List.map (substTerm formals (List.map quoteVal vals)) l)
-                    = List.mapM (fun a => evalOpt n w (bindArgsOver env formals vals) a) l from by
-                  rw [List.mapM_map]
-                  exact mapM_congr_mem
-                    (fun a ha => ihkey a (by simp only [htl, Option.getD_some]; exact ha))]
-            | none => rfl
+          simp only [hiff, Bool.false_eq_true, ite_false]
+          match htl : rest.toList? with
+          | some l =>
+            simp only [Option.map_some]
+            rw [show List.mapM (fun a => evalOpt n w env a)
+                    (List.map (substTerm formals (List.map quoteVal vals)) l)
+                  = List.mapM (fun a => evalOpt n w (bindArgsOver env formals vals) a) l from by
+                rw [List.mapM_map]
+                exact mapM_congr_mem
+                  (fun a ha => ihkey a (by simp only [htl, Option.getD_some]; exact ha))]
+          | none => rfl
 
 /-- SUBSTITUTION congruence: substituting two argument lists that agree at every
-    fuel (per substituted variable) gives equal evaluations of a LET-free body.
+    fuel (per substituted variable) gives equal evaluations of a `WellScoped` body.
     Fixed fuel. The all-fuel hypothesis holds e.g. when corresponding args are
     interchangeable terms (variables bound to the same value, or a term and the
     `(quote v)` of its value) — the regime that arises replaying a `:DEFINITION`
@@ -369,7 +365,7 @@ theorem evalOpt_substTerm_eq (w : World) (env : Env) (formals : List Symbol)
            = evalOptStep (evalOpt n) w env
               (.cons (.atom (.symbol q)) (substSpine formals args' rest))
         simp only [evalOptStep_cons_symbol, hqf, Bool.false_eq_true, ite_false]
-        have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2.2
+        have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2
         have ihkey : ∀ a ∈ (rest.toList?).getD [],
             evalOpt n w env (substTerm formals args a)
               = evalOpt n w env (substTerm formals args' a) := by
@@ -400,22 +396,18 @@ theorem evalOpt_substTerm_eq (w : World) (env : Env) (formals : List Symbol)
           | some (_ :: _ :: _ :: _ :: _) => rfl
         · have hiff : q.isNamed "IF" = false := by
             simp only [Bool.not_eq_true] at hif; exact hif
-          by_cases hlet : (q.isNamed "LET" || q.isNamed "LET*") = true
-          · exact absurd (WellScoped_sym_parts hnl hqf).1 (by simp [hlet])
-          · have hletf : (q.isNamed "LET" || q.isNamed "LET*") = false := by
-              simp only [Bool.not_eq_true] at hlet; exact hlet
-            simp only [hiff, hletf, Bool.false_eq_true, ite_false]
-            match htl : rest.toList? with
-            | some l =>
-              simp only [Option.map_some]
-              rw [show List.mapM (fun a => evalOpt n w env a)
-                      (List.map (substTerm formals args) l)
-                    = List.mapM (fun a => evalOpt n w env a)
-                      (List.map (substTerm formals args') l) from by
-                  rw [List.mapM_map, List.mapM_map]
-                  exact mapM_congr_mem
-                    (fun a ha => ihkey a (by simp only [htl, Option.getD_some]; exact ha))]
-            | none => rfl
+          simp only [hiff, Bool.false_eq_true, ite_false]
+          match htl : rest.toList? with
+          | some l =>
+            simp only [Option.map_some]
+            rw [show List.mapM (fun a => evalOpt n w env a)
+                    (List.map (substTerm formals args) l)
+                  = List.mapM (fun a => evalOpt n w env a)
+                    (List.map (substTerm formals args') l) from by
+                rw [List.mapM_map, List.mapM_map]
+                exact mapM_congr_mem
+                  (fun a ha => ihkey a (by simp only [htl, Option.getD_some]; exact ha))]
+          | none => rfl
 
 /-! ### Eventual substitution congruence (for compound-argument `:DEFINITION`)
 
@@ -458,7 +450,7 @@ theorem sizeOf_mem_toList : ∀ {rest a : SExpr},
         simp only [SExpr.cons.sizeOf_spec]; omega
 
 /-- EVENTUAL substitution congruence: if the substituted args agree with `args'`
-    EVENTUALLY (per substituted variable, for fuel ≥ Nag), then for a LET-free
+    EVENTUALLY (per substituted variable, for fuel ≥ Nag), then for a `WellScoped`
     body the two substituted bodies evaluate equally for fuel ≥ Nag + body-depth.
     (The all-fuel `evalOpt_substTerm_eq` is the `Nag = 0` special case.) -/
 theorem evalOpt_substTerm_conv (w : World) (env : Env) (formals : List Symbol)
@@ -534,7 +526,7 @@ theorem evalOpt_substTerm_conv (w : World) (env : Env) (formals : List Symbol)
       · exact ⟨0, fun f _ => by simp only [substTerm, hq, ↓reduceIte]⟩
       · have hqf : q.isNamed "QUOTE" = false := by
           simp only [Bool.not_eq_true] at hq; exact hq
-        have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2.2
+        have hnls : WellScopedSpine rest = true := (WellScoped_sym_parts hnl hqf).2
         -- each spine element agrees eventually (it is structurally smaller)
         obtain ⟨Ns, hs⟩ : ∃ Ns, ∀ f ≥ Ns, ∀ a ∈ (rest.toList?).getD [],
             evalOpt f w env (substTerm formals args a)
@@ -584,22 +576,18 @@ theorem evalOpt_substTerm_conv (w : World) (env : Env) (formals : List Symbol)
           | some (_ :: _ :: _ :: _ :: _) => rfl
         · have hiff : q.isNamed "IF" = false := by
             simp only [Bool.not_eq_true] at hif; exact hif
-          by_cases hlet : (q.isNamed "LET" || q.isNamed "LET*") = true
-          · exact absurd (WellScoped_sym_parts hnl hqf).1 (by simp [hlet])
-          · have hletf : (q.isNamed "LET" || q.isNamed "LET*") = false := by
-              simp only [Bool.not_eq_true] at hlet; exact hlet
-            simp only [hiff, hletf, Bool.false_eq_true, ite_false]
-            match htl : rest.toList? with
-            | some l =>
-              simp only [Option.map_some]
-              rw [show List.mapM (fun a => evalOpt m w env a)
-                      (List.map (substTerm formals args) l)
-                    = List.mapM (fun a => evalOpt m w env a)
-                      (List.map (substTerm formals args') l) from by
-                  rw [List.mapM_map, List.mapM_map]
-                  exact mapM_congr_mem
-                    (fun a ha => ihkey a (by simp only [htl, Option.getD_some]; exact ha))]
-            | none => rfl
+          simp only [hiff, Bool.false_eq_true, ite_false]
+          match htl : rest.toList? with
+          | some l =>
+            simp only [Option.map_some]
+            rw [show List.mapM (fun a => evalOpt m w env a)
+                    (List.map (substTerm formals args) l)
+                  = List.mapM (fun a => evalOpt m w env a)
+                    (List.map (substTerm formals args') l) from by
+                rw [List.mapM_map, List.mapM_map]
+                exact mapM_congr_mem
+                  (fun a ha => ihkey a (by simp only [htl, Option.getD_some]; exact ha))]
+          | none => rfl
 
 /-- A formal present in `formals` (with a matching-length value list) has a
     substitution binding. -/
@@ -641,7 +629,7 @@ theorem lookupSubst_eval_congr (w : World) (env : Env) :
   | _ :: _, [], _ :: _, hlen, _, _, _ => by simp at hlen
   | _ :: _, _ :: _, [], hlen, _, _, _ => by simp at hlen
 
-/-- Evaluating a closed (under `formals`) LET-free body in `bindArgsOver env` is the
+/-- Evaluating a closed (under `formals`) `WellScoped` body in `bindArgsOver env` is the
     same as in `bindArgs` — the base env is invisible past the formals. -/
 theorem evalOpt_bindArgsOver_bindArgs (w : World) (env : Env) (formals : List Symbol)
     (vals : List SExpr) (hlen : formals.length = vals.length) (g : Nat) (body : SExpr)
@@ -665,8 +653,7 @@ theorem evalOpt_bindArgsOver_bindArgs (w : World) (env : Env) (formals : List Sy
     the `bindArgs` evaluation. -/
 theorem evalOpt_unfold1_conv (w : World) (env : Env) (fn formal : Symbol)
     (body arg av v : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([formal], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [formal]) (hws : WellScoped body = true)
     (harg : ∃ N, ∀ f ≥ N, evalOpt f w env arg = some av)
@@ -708,8 +695,7 @@ theorem evalOpt_unfold1_conv (w : World) (env : Env) (fn formal : Symbol)
     eventually, when both args converge. Requires the formals distinct. -/
 theorem evalOpt_unfold2_conv (w : World) (env : Env) (fn formal1 formal2 : Symbol)
     (body arg1 arg2 av1 av2 v : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([formal1, formal2], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [formal1, formal2]) (hws : WellScoped body = true)
     (harg1 : ∃ N, ∀ f ≥ N, evalOpt f w env arg1 = some av1)
@@ -758,8 +744,7 @@ theorem evalOpt_unfold2_conv (w : World) (env : Env) (fn formal1 formal2 : Symbo
     `evalOpt_unfold2_conv`, when all three args converge. -/
 theorem evalOpt_unfold3_conv (w : World) (env : Env) (fn formal1 formal2 formal3 : Symbol)
     (body arg1 arg2 arg3 av1 av2 av3 v : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([formal1, formal2, formal3], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [formal1, formal2, formal3])
     (hws : WellScoped body = true)
@@ -955,7 +940,7 @@ theorem conv_lam (w : World) (env : Env) (lam : Symbol)
 /-! Congruence in a translated `let`'s ACTUALS (the `(k LAMBDA …)` path frame:
     ACL2 rewrites a lambda application's actuals in place before descending
     into the body). No `not_special` side condition — a lambda head is never
-    `QUOTE`/`IF`/`LET`. Arities 1–2 are the emitted frontier (the pinned
+    `QUOTE`/`IF`. Arities 1–2 are the emitted frontier (the pinned
     corpus's `let`/`mv-let`/metafunction binders); a wider binder hard-fails
     in the path walker rather than being approximated. -/
 

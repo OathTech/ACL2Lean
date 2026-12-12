@@ -62,12 +62,17 @@ charter or the archive carry the record.
       a book's `defun` does not get), BUG-046 (keyword commands) and, on
       the `.lisp` book path and older than the pass, BUG-047 (a book may
       define a name ACL2 already defines) and BUG-048 (`local` definitions
-      stay in the world). The second, removing the evaluator's
-      surface `LET` / `LET*` arms in favour of translation to lambda
-      applications at the entry points, was STOPPED before any change and
-      waits on the owner: the two arms' "not special" side condition is
-      written out 108 times in the lemma library and is built by the driver
-      (`docs/DECISIONS.md`, 2026-12-12, with the options). A second batch
+      stay in the world). The second is built on `mdd/translated-terms`
+      (2026-12-12, owner ruling of that date): theorem statements are read
+      from ACL2's translated formula only, the evaluator has no `LET` /
+      `LET*` arm, and the entry points translate a binding form to a closed
+      lambda application as ACL2 does (`EntryTerm.translate`). `gen-world`
+      (not wired in) renders a `.lisp` body untranslated and now refuses
+      one with `let`. Found by the review and
+      open: a `:use` hint's lemma instances (`:LMI-LST`) are still emitted
+      as typed, not translated (used only where they reproduce the
+      translated `:HYPS`; emitting the translated substitution is a fork
+      round-trip), and BUG-049 (proof output inhibited). A second batch
       is on `mdd/refusal-batch-2`
       (defun names and formals refused where a world is built, `*c*`/`&rest`
       binders, strict clause-id numerals, world-transport failures thrown,

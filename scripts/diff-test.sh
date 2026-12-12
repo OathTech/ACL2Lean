@@ -42,11 +42,13 @@ lake build acl2lean >/dev/null 2>&1 || { echo "FATAL: lake build acl2lean failed
 LEAN_EXE=(lake exe acl2lean)
 
 # Map a `;@world <name>` directive to a book path. `simple` is the in-repo
-# world with my-len/my-app; extend as corpora need other books.
+# world with my-len/my-app; `let-bodies` has defuns whose bodies bind with
+# LET / LET*; extend as corpora need other books.
 world_book() {
   case "$1" in
     ""|empty) echo "" ;;
     simple)   echo "acl2_samples/simple.lisp" ;;
+    let-bodies) echo "Tests/differential/worlds/let-bodies.lisp" ;;
     *)        echo "__UNKNOWN__" ;;
   esac
 }

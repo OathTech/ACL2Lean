@@ -68,8 +68,7 @@ theorem re_val_cast (w : World) (env : Env) (a v v' : SExpr)
     reading of the defn equation — the c3 unfold recipe's first step.) -/
 theorem re_body_conv1 (w : World) (env : Env) (fn formal : Symbol)
     (body arg av rv : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h_def : w.defs.get? fn = some ([formal], body))
     (harg : ∃ N, ∀ f ≥ N, evalOpt f w env arg = some av)
     (happ : ∃ N, ∀ f ≥ N,
@@ -84,8 +83,7 @@ theorem re_body_conv1 (w : World) (env : Env) (fn formal : Symbol)
 /-- TOTALITY → BODY convergence (2-arg). -/
 theorem re_body_conv2 (w : World) (env : Env) (fn f1 f2 : Symbol)
     (body a1 a2 av1 av2 rv : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h_def : w.defs.get? fn = some ([f1, f2], body))
     (ha1 : ∃ N, ∀ f ≥ N, evalOpt f w env a1 = some av1)
     (ha2 : ∃ N, ∀ f ≥ N, evalOpt f w env a2 = some av2)
@@ -102,8 +100,7 @@ theorem re_body_conv2 (w : World) (env : Env) (fn f1 f2 : Symbol)
 /-- 3-arg body convergence from the application's pinned value. -/
 theorem re_body_conv3 (w : World) (env : Env) (fn f1 f2 f3 : Symbol)
     (body a1 a2 a3 av1 av2 av3 rv : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h_def : w.defs.get? fn = some ([f1, f2, f3], body))
     (ha1 : ∃ N, ∀ f ≥ N, evalOpt f w env a1 = some av1)
     (ha2 : ∃ N, ∀ f ≥ N, evalOpt f w env a2 = some av2)
@@ -151,8 +148,7 @@ theorem re_val_var_bind2_snd (w : World) (f1 f2 : Symbol) (v1 v2 : SExpr)
     every registered builtin, replacing the per-builtin `re_conv_*` family. -/
 theorem re_conv_builtin1_reg (w : World) (env : Env) (s : Symbol) (a : SExpr)
     (g : SExpr → SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_not_def : w.defs.get? s = none)
     (h_reg : ∀ av : SExpr, callBuiltinSym s [av] = some (g av))
     (ha : ∃ N, ∃ av, ∀ f ≥ N, evalOpt f w env a = some av) :
@@ -165,8 +161,7 @@ theorem re_conv_builtin1_reg (w : World) (env : Env) (s : Symbol) (a : SExpr)
 /-- GENERIC total-builtin convergence (2-arg). -/
 theorem re_conv_builtin2_reg (w : World) (env : Env) (s : Symbol) (a b : SExpr)
     (g : SExpr → SExpr → SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_not_def : w.defs.get? s = none)
     (h_reg : ∀ av bv : SExpr, callBuiltinSym s [av, bv] = some (g av bv))
     (ha : ∃ N, ∃ av, ∀ f ≥ N, evalOpt f w env a = some av)
@@ -258,8 +253,7 @@ theorem evalOpt_congr_if_else (w : World) (env : Env) (c t e e' : SExpr)
     `re_unfold1_conv`). -/
 theorem re_unfold2_conv (w : World) (env : Env) (fn f1 f2 : Symbol)
     (body arg1 arg2 : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([f1, f2], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [f1, f2]) (hws : WellScoped body = true)
     (harg1 : ∃ N, ∃ av, ∀ f ≥ N, evalOpt f w env arg1 = some av)
@@ -277,8 +271,7 @@ theorem re_unfold2_conv (w : World) (env : Env) (fn f1 f2 : Symbol)
 /-- 3-arg ∀-env-route unfold: the `re_unfold2_conv` analogue. -/
 theorem re_unfold3_conv (w : World) (env : Env) (fn f1 f2 f3 : Symbol)
     (body arg1 arg2 arg3 : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([f1, f2, f3], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [f1, f2, f3]) (hws : WellScoped body = true)
     (harg1 : ∃ N, ∃ av, ∀ f ≥ N, evalOpt f w env arg1 = some av)
@@ -1160,8 +1153,7 @@ theorem conv_if_lift (w : World) (env : Env) (c t e vc vt ve : SExpr)
 theorem convP_defn_2 (w : World) (env : Env) (s : Symbol)
     (arg1 arg2 av1 av2 : SExpr) (formal1 formal2 : Symbol) (body : SExpr)
     (P : SExpr → Prop)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (h1 : ∃ N, ∀ f ≥ N, evalOpt f w env arg1 = some av1)
     (h2 : ∃ N, ∀ f ≥ N, evalOpt f w env arg2 = some av2)
@@ -1175,8 +1167,7 @@ theorem convP_defn_2 (w : World) (env : Env) (s : Symbol)
 /-- A defined 1-ary call inherits the body's predicate. -/
 theorem convP_defn_1 (w : World) (env : Env) (s : Symbol)
     (arg av : SExpr) (formal : Symbol) (body : SExpr) (P : SExpr → Prop)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (h1 : ∃ N, ∀ f ≥ N, evalOpt f w env arg = some av)
     (hbody : ConvToP w (bindArgs [formal] [av]) body P) :
@@ -1188,8 +1179,7 @@ theorem convP_defn_1 (w : World) (env : Env) (s : Symbol)
     application's arguments each converged. -/
 theorem evalOpt_app2_args (f : Nat) (w : World) (env : Env)
     (s : Symbol) (a1 a2 v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : evalOpt (f + 1) w env
       (.cons (.atom (.symbol s)) (.cons a1 (.cons a2 .nil))) = some v) :
     (∃ u, evalOpt f w env a1 = some u) ∧
@@ -1200,9 +1190,9 @@ theorem evalOpt_app2_args (f : Nat) (w : World) (env : Env)
             (.cons (.atom (.symbol s)) (.cons a1 (.cons a2 .nil))) from rfl] at h
   unfold evalOptStep at h
   simp only [Symbol.isNamed, SExpr.toList?] at h
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self,
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true,
              ↓reduceIte] at h
   cases hu1 : evalOpt f w env a1 with
   | none => simp [List.mapM, List.mapM.loop, hu1] at h
@@ -1222,8 +1212,7 @@ theorem conv_fix {w : World} {e : Env} {t : SExpr}
 /-- 2-ary argument strictness, convergence form. -/
 theorem conv_args2_of_conv_app (w : World) (env : Env) (s : Symbol)
     (a1 a2 v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env
       (.cons (.atom (.symbol s)) (.cons a1 (.cons a2 .nil))) = some v) :
     (∃ N, ∃ u, ∀ f ≥ N, evalOpt f w env a1 = some u) ∧
@@ -1243,8 +1232,7 @@ theorem conv_args2_of_conv_app (w : World) (env : Env) (s : Symbol)
     (`mkTpHypType`) with `P v := <lifted corollary> = t`. -/
 theorem tp_hyp_2_of_body (w : World) (s : Symbol) (formal1 formal2 : Symbol)
     (body : SExpr) (P : SExpr → Prop)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (hbody : ∀ av1 av2 : SExpr,
       ConvToP w (bindArgs [formal1, formal2] [av1, av2]) body P) :
@@ -1263,8 +1251,7 @@ theorem tp_hyp_2_of_body (w : World) (s : Symbol) (formal1 formal2 : Symbol)
 /-- The TP-hypothesis assembly, 1-ary. -/
 theorem tp_hyp_1_of_body (w : World) (s : Symbol) (formal : Symbol)
     (body : SExpr) (P : SExpr → Prop)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (hbody : ∀ av : SExpr, ConvToP w (bindArgs [formal] [av]) body P) :
     ∀ (env' : Env) (a0 v : SExpr),

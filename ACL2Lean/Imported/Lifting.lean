@@ -442,9 +442,7 @@ private theorem bindArgs_x_x (vx : SExpr) :
     computes `++` under `enc`. Induction on the Lean list. -/
 theorem corr_append_enc (w : World) (fn : String)
     (h_ns : ({ name := fn } : Symbol).isNamed "QUOTE" = false ∧
-            ({ name := fn } : Symbol).isNamed "IF" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET*" = false)
+            ({ name := fn } : Symbol).isNamed "IF" = false)
     (h_fn : w.defs.get? { package := "ACL2", name := fn }
       = some ([{ package := "ACL2", name := "X" }, { package := "ACL2", name := "Y" }], appendBody fn))
     (h_no_consp : w.defs.get? ({ name := "CONSP" } : Symbol) = none)
@@ -540,9 +538,7 @@ theorem corr_append_enc (w : World) (fn : String)
     computes `List.length` under `enc`. Induction on the Lean list. -/
 theorem corr_len_enc (w : World) (fn : String)
     (h_ns : ({ name := fn } : Symbol).isNamed "QUOTE" = false ∧
-            ({ name := fn } : Symbol).isNamed "IF" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET*" = false)
+            ({ name := fn } : Symbol).isNamed "IF" = false)
     (h_fn : w.defs.get? { package := "ACL2", name := fn } = some ([{ package := "ACL2", name := "X" }], lenBody fn))
     (h_no_consp : w.defs.get? ({ name := "CONSP" } : Symbol) = none)
     (h_no_plus : w.defs.get? ({ name := "BINARY-+" } : Symbol) = none)
@@ -641,9 +637,7 @@ def mapConstBody (c : SExpr) (fn : String) : SExpr :=
     `corr_append_enc`'s step). -/
 theorem corr_mapconst_enc (w : World) (c : SExpr) (fn : String)
     (h_ns : ({ name := fn } : Symbol).isNamed "QUOTE" = false ∧
-            ({ name := fn } : Symbol).isNamed "IF" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET*" = false)
+            ({ name := fn } : Symbol).isNamed "IF" = false)
     (h_fn : w.defs.get? { package := "ACL2", name := fn }
       = some ([{ package := "ACL2", name := "X" }], mapConstBody c fn))
     (h_no_consp : w.defs.get? ({ name := "CONSP" } : Symbol) = none)
@@ -781,13 +775,9 @@ def chain2Rec (p : SExpr → SExpr → Bool) : List SExpr → Bool
 theorem corr_chain2_enc (w : World) (cmp fn : String)
     (cmpB : SExpr → SExpr → Bool)
     (h_ns : ({ name := fn } : Symbol).isNamed "QUOTE" = false ∧
-            ({ name := fn } : Symbol).isNamed "IF" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET*" = false)
+            ({ name := fn } : Symbol).isNamed "IF" = false)
     (h_cmp_ns : ({ name := cmp } : Symbol).isNamed "QUOTE" = false ∧
-            ({ name := cmp } : Symbol).isNamed "IF" = false ∧
-            ({ name := cmp } : Symbol).isNamed "LET" = false ∧
-            ({ name := cmp } : Symbol).isNamed "LET*" = false)
+            ({ name := cmp } : Symbol).isNamed "IF" = false)
     (h_fn : w.defs.get? { package := "ACL2", name := fn }
       = some ([{ package := "ACL2", name := "X" }], chain2Body cmp fn))
     (h_no_consp : w.defs.get? ({ name := "CONSP" } : Symbol) = none)
@@ -1005,9 +995,7 @@ theorem implements_times (w : World)
 /-- Any append-shaped defun implements `List.append`. -/
 theorem implements_append (w : World) (fn : String)
     (h_ns : ({ name := fn } : Symbol).isNamed "QUOTE" = false ∧
-            ({ name := fn } : Symbol).isNamed "IF" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET*" = false)
+            ({ name := fn } : Symbol).isNamed "IF" = false)
     (h_fn : w.defs.get? { package := "ACL2", name := fn }
       = some ([{ package := "ACL2", name := "X" }, { package := "ACL2", name := "Y" }], appendBody fn))
     (h_no_consp : w.defs.get? ({ name := "CONSP" } : Symbol) = none)
@@ -1022,9 +1010,7 @@ theorem implements_append (w : World) (fn : String)
 /-- Any length-shaped defun implements (integer-valued) `List.length`. -/
 theorem implements_len (w : World) (fn : String)
     (h_ns : ({ name := fn } : Symbol).isNamed "QUOTE" = false ∧
-            ({ name := fn } : Symbol).isNamed "IF" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET" = false ∧
-            ({ name := fn } : Symbol).isNamed "LET*" = false)
+            ({ name := fn } : Symbol).isNamed "IF" = false)
     (h_fn : w.defs.get? { package := "ACL2", name := fn } = some ([{ package := "ACL2", name := "X" }], lenBody fn))
     (h_no_consp : w.defs.get? ({ name := "CONSP" } : Symbol) = none)
     (h_no_plus : w.defs.get? ({ name := "BINARY-+" } : Symbol) = none)

@@ -1863,9 +1863,7 @@ theorem how_many_filter_1_native_of_replayed (w : World)
 private def append_sym : Symbol := { package := "ACL2", name := "BINARY-APPEND" }
 
 private theorem append_ns :
-    (append_sym.isNamed "QUOTE" = false ∧ append_sym.isNamed "IF" = false ∧
-     append_sym.isNamed "LET" = false ∧
-     append_sym.isNamed "LET*" = false) := by decide
+    (append_sym.isNamed "QUOTE" = false ∧ append_sym.isNamed "IF" = false) := by decide
 
 private theorem bindArgs_xy_x' (vx vy : SExpr) :
     (bindArgs [xS, yS] [vx, vy]).get? xS = some vx := by
@@ -2091,13 +2089,9 @@ private def odds_sym : Symbol := { package := "ACL2", name := "ODDS" }
 private def msort_sym : Symbol := { package := "ACL2", name := "MSORT" }
 
 private theorem odds_ns :
-    (odds_sym.isNamed "QUOTE" = false ∧ odds_sym.isNamed "IF" = false ∧
-     odds_sym.isNamed "LET" = false ∧
-     odds_sym.isNamed "LET*" = false) := by decide
+    (odds_sym.isNamed "QUOTE" = false ∧ odds_sym.isNamed "IF" = false) := by decide
 private theorem msort_ns :
-    (msort_sym.isNamed "QUOTE" = false ∧ msort_sym.isNamed "IF" = false ∧
-     msort_sym.isNamed "LET" = false ∧
-     msort_sym.isNamed "LET*" = false) := by decide
+    (msort_sym.isNamed "QUOTE" = false ∧ msort_sym.isNamed "IF" = false) := by decide
 
 private theorem bindArgs_l_l (v : SExpr) :
     (bindArgs [lS] [v]).get? lS = some v :=
@@ -2657,9 +2651,7 @@ def qsortBody : SExpr :=
 private def qsort_sym : Symbol := { package := "ACL2", name := "QSORT" }
 
 private theorem qsort_ns :
-    (qsort_sym.isNamed "QUOTE" = false ∧ qsort_sym.isNamed "IF" = false ∧
-     qsort_sym.isNamed "LET" = false ∧
-     qsort_sym.isNamed "LET*" = false) := by decide
+    (qsort_sym.isNamed "QUOTE" = false ∧ qsort_sym.isNamed "IF" = false) := by decide
 
 /-- `filterExec` never increases the count. -/
 theorem filterExec_consCount_le (fv x ev : SExpr) :
@@ -2916,8 +2908,7 @@ def pce_sym : Symbol :=
   { package := "ACL2", name := "PERM-COUNTER-EXAMPLE" }
 
 private theorem pce_ns :
-    (pce_sym.isNamed "QUOTE" = false ∧ pce_sym.isNamed "IF" = false ∧
-     pce_sym.isNamed "LET" = false ∧ pce_sym.isNamed "LET*" = false) := by
+    (pce_sym.isNamed "QUOTE" = false ∧ pce_sym.isNamed "IF" = false) := by
   decide
 
 /-- `perm-counter-example`'s body as a total Lean function. -/
@@ -3159,9 +3150,7 @@ def bnextBody : SExpr :=
 def bnext_sym : Symbol := { package := "ACL2", name := "BNEXT" }
 
 theorem bnext_ns :
-    (bnext_sym.isNamed "QUOTE" = false ∧ bnext_sym.isNamed "IF" = false ∧
-     bnext_sym.isNamed "LET" = false ∧
-     bnext_sym.isNamed "LET*" = false) := by decide
+    (bnext_sym.isNamed "QUOTE" = false ∧ bnext_sym.isNamed "IF" = false) := by decide
 
 /-- The swap-site decrease: replacing the two-element head prefix by the
     (single) first element strictly drops `consCount`. -/

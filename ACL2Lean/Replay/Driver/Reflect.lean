@@ -397,8 +397,9 @@ def fvarsOf (e : Expr) : MetaM FVarIdSet := do
   fvarsOfMemo.set (some (e, s))
   return s
 
-/-- Prove `fn.isNamed "QUOTE" = false ∧ "if" = false ∧ "let" = false ∧ "let*" = false`
-    — the `…_not_special` side-condition every congruence wants. -/
+/-- Prove `fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false` — the
+    `…_not_special` side-condition every congruence wants: the head is
+    neither of the evaluator's two symbol-headed special forms. -/
 def proveNotSpecial (s : Symbol) : MetaM Expr := do
   let sExpr := reflectSymbol s
   let boolType := mkConst ``Bool
@@ -411,8 +412,7 @@ def proveNotSpecial (s : Symbol) : MetaM Expr := do
   -- (BUG-002 invariant) and the congruence lemmas' h_ns states them so; a
   -- lowercase literal here "proves" a different Prop that only coincides
   -- by defeq when both sides are false (audit 2026-07-19 N1)
-  proveByDecide (mkAnd (mkEqFalse "QUOTE")
-    (mkAnd (mkEqFalse "IF") (mkAnd (mkEqFalse "LET") (mkEqFalse "LET*")))) "not-special"
+  proveByDecide (mkAnd (mkEqFalse "QUOTE") (mkEqFalse "IF")) "not-special"
 
 /-! ## Goal-type builders -/
 

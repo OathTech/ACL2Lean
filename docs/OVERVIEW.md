@@ -311,7 +311,11 @@ lake exe acl2lean eval "<expr>"         # evaluate one closed term (refused othe
 through ACL2's translate. Each form is checked whole before it is evaluated
 (`ACL2Lean/EntryTerm.lean`): it must be a closed term of the evaluator's
 language, as ACL2's translate would require, or it is refused with a non-zero
-exit; so is a book whose `defun` body is not a term over its formals. (One
+exit; so is a book whose `defun` body is not a term over its formals. A
+form that passes is then translated the way ACL2's `translate11-let` does
+it: `let` and `let*` become closed lambda applications, and a `defun` body
+is stored translated. The evaluator itself has no `LET` arm (2026-12-12): a
+term with a `LET` head is a call of an undefined function. (One
 exception, which is ACL2's own: of a top-level `(if c t e)` only the test and
 the branch it chooses are checked and evaluated.) What the
 evaluator does not model (macros such as `and` and `cond`, most ACL2
@@ -413,7 +417,8 @@ convenience, not a trust prerequisite; see stage 5) currently handles `defun` /
 `defthm` / `mutual-recursion` / `local` / `in-theory`; `encapsulate`,
 `include-book`, `defconst`, macros, stobjs and guard verification are rejected
 fail-closed, so the larger ACL2 books are aspirational targets rather than
-passing imports. The intended scope (a CORE
+passing imports. It renders a body as written, without the entry points'
+translation, so a body or statement using `let` or `let*` is refused too. The intended scope (a CORE
 tier targeting roughly the Milawa fragment plus the ratified carve-out, with
 EXTENDED and OUT tiers) is set out in
 [`plans/2026-06-10_generality-design.md`](plans/2026-06-10_generality-design.md)

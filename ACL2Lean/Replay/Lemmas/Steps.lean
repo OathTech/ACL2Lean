@@ -125,8 +125,7 @@ theorem evalOpt_if_false (f : Nat) (w : World) (env : Env)
 /-- T6: Builtin function call (function not in world.defs). -/
 theorem evalOpt_builtin_1 (f : Nat) (w : World) (env : Env)
     (s : Symbol) (arg : SExpr) (av : SExpr)
-    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-                     s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_not_def : w.defs.get? s = none)
     (h_arg : evalOpt f w env arg = some av) :
     evalOpt (f + 1) w env (.cons (.atom (.symbol s)) (.cons arg .nil))
@@ -134,9 +133,9 @@ theorem evalOpt_builtin_1 (f : Nat) (w : World) (env : Env)
   show evalOptStep (evalOpt f) w env _ = _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_not_special
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_not_special
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   -- Now in the function call branch
   show (do
     let argVals ← [arg].mapM (evalOpt f w env ·)
@@ -152,8 +151,7 @@ theorem evalOpt_builtin_1 (f : Nat) (w : World) (env : Env)
 /-- T6b: Builtin 2-arg function call (for EQUAL, BINARY-+, etc.). -/
 theorem evalOpt_builtin_2 (f : Nat) (w : World) (env : Env)
     (s : Symbol) (arg1 arg2 : SExpr) (av1 av2 : SExpr)
-    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-                     s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_not_def : w.defs.get? s = none)
     (h_arg1 : evalOpt f w env arg1 = some av1)
     (h_arg2 : evalOpt f w env arg2 = some av2) :
@@ -162,9 +160,9 @@ theorem evalOpt_builtin_2 (f : Nat) (w : World) (env : Env)
   show evalOptStep (evalOpt f) w env _ = _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_not_special
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_not_special
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [arg1, arg2].mapM (evalOpt f w env ·)
     match w.defs.get? s with
@@ -184,8 +182,7 @@ theorem evalOpt_builtin_2 (f : Nat) (w : World) (env : Env)
     hand dischargers need `a0`'s convergence. -/
 theorem evalOpt_app1_arg (f : Nat) (w : World) (env : Env)
     (s : Symbol) (arg v : SExpr)
-    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-                     s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : evalOpt (f + 1) w env (.cons (.atom (.symbol s)) (.cons arg .nil)) = some v) :
     ∃ u, evalOpt f w env arg = some u := by
   cases hu : evalOpt f w env arg with
@@ -196,9 +193,9 @@ theorem evalOpt_app1_arg (f : Nat) (w : World) (env : Env)
           = evalOptStep (evalOpt f) w env (.cons (.atom (.symbol s)) (.cons arg .nil)) from rfl] at h
     unfold evalOptStep at h
     simp only [Symbol.isNamed, SExpr.toList?] at h
-    obtain ⟨hq, hi, hl, hls⟩ := h_not_special
-    simp only [Symbol.isNamed] at hq hi hl hls
-    simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self,
+    obtain ⟨hq, hi⟩ := h_not_special
+    simp only [Symbol.isNamed] at hq hi
+    simp only [hq, hi, Bool.false_eq_true,
                ↓reduceIte] at h
     simp [List.mapM, List.mapM.loop, hu] at h
 
@@ -206,8 +203,7 @@ theorem evalOpt_app1_arg (f : Nat) (w : World) (env : Env)
     converges (to a fixed value), the argument converges at every sufficiently
     large fuel (value possibly per-fuel — `conv_fix`/`dis_*` re-fix it). -/
 theorem conv_arg1_of_conv_app (w : World) (env : Env) (s : Symbol) (arg v : SExpr)
-    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-                     s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env (.cons (.atom (.symbol s)) (.cons arg .nil)) = some v) :
     ∃ N, ∀ f ≥ N, ∃ u, evalOpt f w env arg = some u := by
   obtain ⟨N, hN⟩ := h
@@ -228,8 +224,7 @@ theorem evalOpt_nil (f : Nat) (w : World) (env : Env) :
 theorem evalOpt_defn_1 (f : Nat) (w : World) (env : Env)
     (s : Symbol) (arg : SExpr) (av : SExpr)
     (formal : Symbol) (body : SExpr)
-    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-                     s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (h_arg : evalOpt f w env arg = some av) :
     evalOpt (f + 1) w env (.cons (.atom (.symbol s)) (.cons arg .nil))
@@ -237,9 +232,9 @@ theorem evalOpt_defn_1 (f : Nat) (w : World) (env : Env)
   show evalOptStep (evalOpt f) w env _ = _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_not_special
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_not_special
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [arg].mapM (evalOpt f w env ·)
     match w.defs.get? s with
@@ -255,8 +250,7 @@ theorem evalOpt_defn_1 (f : Nat) (w : World) (env : Env)
 theorem evalOpt_defn_2 (f : Nat) (w : World) (env : Env)
     (s : Symbol) (arg1 arg2 : SExpr) (av1 av2 : SExpr)
     (formal1 formal2 : Symbol) (body : SExpr)
-    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-                     s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (h_arg1 : evalOpt f w env arg1 = some av1)
     (h_arg2 : evalOpt f w env arg2 = some av2) :
@@ -265,9 +259,9 @@ theorem evalOpt_defn_2 (f : Nat) (w : World) (env : Env)
   show evalOptStep (evalOpt f) w env _ = _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_not_special
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_not_special
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [arg1, arg2].mapM (evalOpt f w env ·)
     match w.defs.get? s with
@@ -283,8 +277,7 @@ theorem evalOpt_defn_2 (f : Nat) (w : World) (env : Env)
 theorem evalOpt_defn_3 (f : Nat) (w : World) (env : Env)
     (s : Symbol) (arg1 arg2 arg3 : SExpr) (av1 av2 av3 : SExpr)
     (formal1 formal2 formal3 : Symbol) (body : SExpr)
-    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-                     s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_not_special : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2, formal3], body))
     (h_arg1 : evalOpt f w env arg1 = some av1)
     (h_arg2 : evalOpt f w env arg2 = some av2)
@@ -295,9 +288,9 @@ theorem evalOpt_defn_3 (f : Nat) (w : World) (env : Env)
   show evalOptStep (evalOpt f) w env _ = _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_not_special
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_not_special
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [arg1, arg2, arg3].mapM (evalOpt f w env ·)
     match w.defs.get? s with
@@ -326,17 +319,16 @@ theorem evalOpt_defn_3 (f : Nat) (w : World) (env : Env)
     whenever `a` and `a'` agree at `f`. -/
 theorem evalOpt_congr_unary_step (f : Nat) (w : World) (env : Env)
     (fn : Symbol) (a a' : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : evalOpt f w env a = evalOpt f w env a') :
     evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a .nil))
     = evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a' .nil)) := by
   show evalOptStep (evalOpt f) w env _ = evalOptStep (evalOpt f) w env _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [a].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
@@ -356,17 +348,16 @@ theorem evalOpt_congr_unary_step (f : Nat) (w : World) (env : Env)
     whenever `a` and `a'` agree at `f`. -/
 theorem evalOpt_congr_binary_left_step (f : Nat) (w : World) (env : Env)
     (fn : Symbol) (a a' b : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : evalOpt f w env a = evalOpt f w env a') :
     evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b .nil)))
     = evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a' (.cons b .nil))) := by
   show evalOptStep (evalOpt f) w env _ = evalOptStep (evalOpt f) w env _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [a, b].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
@@ -386,17 +377,16 @@ theorem evalOpt_congr_binary_left_step (f : Nat) (w : World) (env : Env)
     whenever `b` and `b'` agree at `f`. -/
 theorem evalOpt_congr_binary_right_step (f : Nat) (w : World) (env : Env)
     (fn : Symbol) (a b b' : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : evalOpt f w env b = evalOpt f w env b') :
     evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b .nil)))
     = evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b' .nil))) := by
   show evalOptStep (evalOpt f) w env _ = evalOptStep (evalOpt f) w env _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [a, b].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
@@ -415,8 +405,7 @@ theorem evalOpt_congr_binary_right_step (f : Nat) (w : World) (env : Env)
 /-- Fuel-existential unary congruence (for chaining with `fuel_chain_eq`). -/
 theorem evalOpt_congr_unary (w : World) (env : Env)
     (fn : Symbol) (a a' : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env a = evalOpt f w env a') :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol fn)) (.cons a .nil))
@@ -429,8 +418,7 @@ theorem evalOpt_congr_unary (w : World) (env : Env)
 /-- Fuel-existential binary left-congruence. -/
 theorem evalOpt_congr_binary_left (w : World) (env : Env)
     (fn : Symbol) (a a' b : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env a = evalOpt f w env a') :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol fn)) (.cons a (.cons b .nil)))
@@ -443,8 +431,7 @@ theorem evalOpt_congr_binary_left (w : World) (env : Env)
 /-- Fuel-existential binary right-congruence. -/
 theorem evalOpt_congr_binary_right (w : World) (env : Env)
     (fn : Symbol) (a b b' : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env b = evalOpt f w env b') :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol fn)) (.cons a (.cons b .nil)))
@@ -458,17 +445,16 @@ theorem evalOpt_congr_binary_right (w : World) (env : Env)
     arity-3 special form), so the strict argument-evaluation path applies. -/
 theorem evalOpt_congr_ternary1_step (f : Nat) (w : World) (env : Env)
     (fn : Symbol) (a a' b c : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : evalOpt f w env a = evalOpt f w env a') :
     evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b (.cons c .nil))))
     = evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a' (.cons b (.cons c .nil)))) := by
   show evalOptStep (evalOpt f) w env _ = evalOptStep (evalOpt f) w env _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [a, b, c].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
@@ -487,17 +473,16 @@ theorem evalOpt_congr_ternary1_step (f : Nat) (w : World) (env : Env)
 /-- One-step STRICT ternary congruence, arg 2. -/
 theorem evalOpt_congr_ternary2_step (f : Nat) (w : World) (env : Env)
     (fn : Symbol) (a b b' c : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : evalOpt f w env b = evalOpt f w env b') :
     evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b (.cons c .nil))))
     = evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b' (.cons c .nil)))) := by
   show evalOptStep (evalOpt f) w env _ = evalOptStep (evalOpt f) w env _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [a, b, c].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
@@ -516,17 +501,16 @@ theorem evalOpt_congr_ternary2_step (f : Nat) (w : World) (env : Env)
 /-- One-step STRICT ternary congruence, arg 3. -/
 theorem evalOpt_congr_ternary3_step (f : Nat) (w : World) (env : Env)
     (fn : Symbol) (a b c c' : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : evalOpt f w env c = evalOpt f w env c') :
     evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b (.cons c .nil))))
     = evalOpt (f + 1) w env (.cons (.atom (.symbol fn)) (.cons a (.cons b (.cons c' .nil)))) := by
   show evalOptStep (evalOpt f) w env _ = evalOptStep (evalOpt f) w env _
   unfold evalOptStep
   simp only [Symbol.isNamed, SExpr.toList?]
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self, ↓reduceIte]
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true, ↓reduceIte]
   show (do
     let argVals ← [a, b, c].mapM (evalOpt f w env ·)
     match w.defs.get? fn with
@@ -545,8 +529,7 @@ theorem evalOpt_congr_ternary3_step (f : Nat) (w : World) (env : Env)
 /-- Fuel-existential strict ternary congruence, arg 1 (non-IF arity-3 heads). -/
 theorem evalOpt_congr_ternary1 (w : World) (env : Env)
     (fn : Symbol) (a a' b c : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env a = evalOpt f w env a') :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol fn)) (.cons a (.cons b (.cons c .nil))))
@@ -559,8 +542,7 @@ theorem evalOpt_congr_ternary1 (w : World) (env : Env)
 /-- Fuel-existential strict ternary congruence, arg 2. -/
 theorem evalOpt_congr_ternary2 (w : World) (env : Env)
     (fn : Symbol) (a b b' c : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env b = evalOpt f w env b') :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol fn)) (.cons a (.cons b (.cons c .nil))))
@@ -573,8 +555,7 @@ theorem evalOpt_congr_ternary2 (w : World) (env : Env)
 /-- Fuel-existential strict ternary congruence, arg 3. -/
 theorem evalOpt_congr_ternary3 (w : World) (env : Env)
     (fn : Symbol) (a b c c' : SExpr)
-    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-            fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (h_ns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env c = evalOpt f w env c') :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (.cons (.atom (.symbol fn)) (.cons a (.cons b (.cons c .nil))))
@@ -594,7 +575,7 @@ theorem evalOpt_congr_ternary3 (w : World) (env : Env)
   variables, which agree. -/
 
 /-! Free variables of a term that `evalOpt` may read. Head symbols and `quote`
-    bodies are not reads. (Over-approximates inside LET; combined with `WellScoped`.)
+    bodies are not reads. (Combined with `WellScoped`.)
 
     INVARIANT (unconditional — S2 audit F1, 2026-07-25): `freeVars` OVER-
     approximates the ambient-env reads of EVERY term, `WellScoped` or not. Several
@@ -625,11 +606,13 @@ def freeVarsSpine : SExpr → List Symbol
 end
 
 /-! A term whose evaluation reads the ambient env only at `freeVars`, and in
-    which `substTerm` may therefore substitute without capture: no surface
-    LET/LET*, no bare LAMBDA in term position, and every LAMBDA application
-    well-formed with a body closed under its own formals. (Renamed from the
-    pre-S2 `NoLet` once the predicate began ADMITTING a binding form —
-    end-of-arc cleanup, 2026-07-25.) -/
+    which `substTerm` may therefore substitute without capture: no bare
+    LAMBDA in term position, and every LAMBDA application well-formed with a
+    body closed under its own formals. (Renamed from the pre-S2 `NoLet` once
+    the predicate began ADMITTING a binding form — end-of-arc cleanup,
+    2026-07-25. Until 2026-12-12 it also rejected a `LET`/`LET*` head, which
+    the evaluator then bound variables for; such a head is now an ordinary
+    function call.) -/
 mutual
 def WellScoped : SExpr → Bool
   | .cons (.atom (.symbol q)) rest =>
@@ -637,7 +620,7 @@ def WellScoped : SExpr → Bool
       -- (S2 audit F2, 2026-07-25): it is not an evaluable term, and blessing
       -- it would let `substTerm` rewrite into its FORMALS list. Only the
       -- APPLIED form (the cons-headed arm below) is a translated `let`.
-      if q.isNamed "LET" || q.isNamed "LET*" || q.isNamed "LAMBDA" then false
+      if q.isNamed "LAMBDA" then false
       else if q.isNamed "QUOTE" then true else WellScopedSpine rest
   -- a LAMBDA application IS a translated `let` (S2 2026-07-24). Admitted
   -- exactly when ACL2's own translate invariant holds — well-formed formals
@@ -688,7 +671,7 @@ theorem freeVars_subset_spine {a : SExpr} {s : Symbol} {argsExpr : SExpr} {args 
     s ∈ freeVarsSpine argsExpr := by
   rw [freeVarsSpine_eq h]; exact List.mem_flatMap.mpr ⟨a, ha, hs⟩
 
-/-- If a spine is LET-free, so is each of its `toList?` elements. -/
+/-- If a spine is `WellScoped`, so is each of its `toList?` elements. -/
 theorem WellScoped_of_mem_spine : ∀ {argsExpr : SExpr} {args : List SExpr},
     argsExpr.toList? = some args → WellScopedSpine argsExpr = true → ∀ a ∈ args, WellScoped a = true
   | .nil, _, h, _ => by simp_all [SExpr.toList?]
@@ -752,21 +735,17 @@ theorem WellScoped_lam_parts {lam : Symbol} {formalsE lamBody argsExpr : SExpr}
       have := (List.all_eq_true.mp h2) s hs
       simpa using this⟩
 
-/-- Split a symbol-headed `WellScoped` fact (non-QUOTE head): the head is none of
-    the rejected binder names, and the argument spine is regular. -/
+/-- Split a symbol-headed `WellScoped` fact (non-QUOTE head): the head is not
+    a bare `LAMBDA`, and the argument spine is regular. -/
 theorem WellScoped_sym_parts {q : Symbol} {rest : SExpr}
     (h : WellScoped (.cons (.atom (.symbol q)) rest) = true)
     (hq : q.isNamed "QUOTE" = false) :
-    (q.isNamed "LET" || q.isNamed "LET*") = false ∧ q.isNamed "LAMBDA" = false ∧
-    WellScopedSpine rest = true := by
+    q.isNamed "LAMBDA" = false ∧ WellScopedSpine rest = true := by
   rw [WellScoped] at h
-  by_cases hb : (q.isNamed "LET" || q.isNamed "LET*" || q.isNamed "LAMBDA") = true
+  by_cases hb : q.isNamed "LAMBDA" = true
   · rw [ite_eq_left hb] at h; exact absurd h (by simp)
-  · have hb' : (q.isNamed "LET" = false ∧ q.isNamed "LET*" = false) ∧
-        q.isNamed "LAMBDA" = false := by
-      simpa [Bool.or_eq_true, not_or] using hb
-    rw [ite_eq_right hb, ite_eq_right (by simp [hq])] at h
-    exact ⟨by simp [hb'.1.1, hb'.1.2], hb'.2, h⟩
+  · rw [ite_eq_right hb, ite_eq_right (by simp [hq])] at h
+    exact ⟨by simpa using hb, h⟩
 
 /-- `freeVars` of a CLOSED lambda application (the shape `WellScoped` certifies):
     the body's residual free variables filter to nothing, leaving the ACTUALS. -/
@@ -831,7 +810,7 @@ theorem bindArgsOver_get_of_mem (s : Symbol) :
           (by rcases List.mem_cons.mp hs with rfl | h' <;> [exact absurd rfl h; exact h']) e1 e2
 
 /-- FREE-VARIABLE CONGRUENCE: `evalOpt` reads the env only at a term's free
-    variables, so two envs agreeing there evaluate the (LET-free) term equally. -/
+    variables, so two envs agreeing there evaluate the (`WellScoped`) term equally. -/
 theorem evalOpt_freevar_congr (w : World) :
     ∀ (n : Nat) (e1 e2 : Env) (term : SExpr), WellScoped term = true →
       (∀ s ∈ freeVars term,
@@ -894,7 +873,7 @@ theorem evalOpt_freevar_congr (w : World) :
         have hkey : ∀ args, argsExpr.toList? = some args →
             ∀ a ∈ args, evalOpt n w e1 a = evalOpt n w e2 a := by
           intro args htl a ha
-          have hnls : WellScopedSpine argsExpr = true := (WellScoped_sym_parts hnl hq).2.2
+          have hnls : WellScopedSpine argsExpr = true := (WellScoped_sym_parts hnl hq).2
           exact ih e1 e2 a (WellScoped_of_mem_spine htl hnls a ha)
             (fun s' hs' => hfv s' (by simp only [freeVars, hq]; exact freeVars_subset_spine htl ha hs'))
         cases hif : s.isNamed "IF" with
@@ -921,26 +900,23 @@ theorem evalOpt_freevar_congr (w : World) :
           | some [_, _] => rfl
           | some (_ :: _ :: _ :: _ :: _) => rfl
         | false =>
-          cases hlet : (s.isNamed "LET" || s.isNamed "LET*") with
-          | true => exact absurd (WellScoped_sym_parts hnl hq).1 (by simp [hlet])
-          | false =>
-            simp only [Bool.false_eq_true, ite_false]
-            match htl : argsExpr.toList? with
-            | some args =>
-              show (args.mapM (fun a => evalOpt n w e1 a)).bind
-                     (fun argVals => match w.defs.get? s with
-                       | some (formals, body) =>
-                         if formals.length = argVals.length then
-                           evalOpt n w (bindArgs formals argVals) body else none
-                       | none => callBuiltinSym s argVals)
-                 = (args.mapM (fun a => evalOpt n w e2 a)).bind
-                     (fun argVals => match w.defs.get? s with
-                       | some (formals, body) =>
-                         if formals.length = argVals.length then
-                           evalOpt n w (bindArgs formals argVals) body else none
-                       | none => callBuiltinSym s argVals)
-              rw [mapM_congr_mem (hkey args htl)]
-            | none => rfl
+          simp only [Bool.false_eq_true, ite_false]
+          match htl : argsExpr.toList? with
+          | some args =>
+            show (args.mapM (fun a => evalOpt n w e1 a)).bind
+                   (fun argVals => match w.defs.get? s with
+                     | some (formals, body) =>
+                       if formals.length = argVals.length then
+                         evalOpt n w (bindArgs formals argVals) body else none
+                     | none => callBuiltinSym s argVals)
+               = (args.mapM (fun a => evalOpt n w e2 a)).bind
+                   (fun argVals => match w.defs.get? s with
+                     | some (formals, body) =>
+                       if formals.length = argVals.length then
+                         evalOpt n w (bindArgs formals argVals) body else none
+                     | none => callBuiltinSym s argVals)
+            rw [mapM_congr_mem (hkey args htl)]
+          | none => rfl
 
 /-! ## Convergence combinators (build "term converges to value v" facts)
 
@@ -958,8 +934,7 @@ theorem fuel_eq_of_conv {a b : Nat → Option SExpr} {u v : SExpr}
 /-- A 1-arg builtin application converges to `callBuiltin`'s result on the
     converged argument. -/
 theorem conv_builtin1 (w : World) (env : Env) (s : Symbol) (a : SExpr) (av rv : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_not_def : w.defs.get? s = none)
     (ha : ∃ N, ∀ f ≥ N, evalOpt f w env a = some av)
     (hr : callBuiltinSym s [av] = some rv) :
@@ -972,8 +947,7 @@ theorem conv_builtin1 (w : World) (env : Env) (s : Symbol) (a : SExpr) (av rv : 
 /-- A 2-arg builtin application converges to `callBuiltin`'s result on the
     converged arguments. -/
 theorem conv_builtin2 (w : World) (env : Env) (s : Symbol) (a b : SExpr) (av bv rv : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_not_def : w.defs.get? s = none)
     (ha : ∃ N, ∀ f ≥ N, evalOpt f w env a = some av)
     (hb : ∃ N, ∀ f ≥ N, evalOpt f w env b = some bv)
@@ -1000,8 +974,7 @@ theorem conv_if_true (w : World) (env : Env) (c t el cv v : SExpr)
 /-- A 1-arg user-defined call converges to the body's value (in `bindArgs`). -/
 theorem conv_defn_1 (w : World) (env : Env) (s : Symbol) (arg av : SExpr)
     (formal : Symbol) (body v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (harg : ∃ N, ∀ f ≥ N, evalOpt f w env arg = some av)
     (hbody : ∃ N, ∀ f ≥ N, evalOpt f w (bindArgs [formal] [av]) body = some v) :
@@ -1015,8 +988,7 @@ theorem conv_defn_1 (w : World) (env : Env) (s : Symbol) (arg av : SExpr)
 /-- A 2-arg user-defined call converges to the body's value (in `bindArgs`). -/
 theorem conv_defn_2 (w : World) (env : Env) (s : Symbol)
     (arg1 arg2 av1 av2 : SExpr) (formal1 formal2 : Symbol) (body v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (h1 : ∃ N, ∀ f ≥ N, evalOpt f w env arg1 = some av1)
     (h2 : ∃ N, ∀ f ≥ N, evalOpt f w env arg2 = some av2)
@@ -1033,8 +1005,7 @@ theorem conv_defn_2 (w : World) (env : Env) (s : Symbol)
 /-- A 3-arg user-defined call converges to the body's value (in `bindArgs`). -/
 theorem conv_defn_3 (w : World) (env : Env) (s : Symbol)
     (arg1 arg2 arg3 av1 av2 av3 : SExpr) (formal1 formal2 formal3 : Symbol) (body v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2, formal3], body))
     (h1 : ∃ N, ∀ f ≥ N, evalOpt f w env arg1 = some av1)
     (h2 : ∃ N, ∀ f ≥ N, evalOpt f w env arg2 = some av2)

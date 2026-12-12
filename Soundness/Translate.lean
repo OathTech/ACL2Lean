@@ -32,9 +32,8 @@ Refused (the result is `none`, never a stand-in term):
   occur bare in a logged term, which has `'T`), and the symbols the
   evaluator itself refuses (`*c*`, `&rest`, `pi`, …);
 * rational and complex constants;
-* `LET`/`LET*` (surface forms; logged bodies have lambdas), the variadic
-  builtin `LIST`, and symbols outside the ACL2 package or with a non-ASCII
-  name;
+* the variadic builtin `LIST`, and symbols outside the ACL2 package or with
+  a non-ASCII name;
 * a lambda with a formal its body does not use, or a body with a variable
   that is not a formal (ACL2's translated lambdas are closed);
 * calls of anything else: a function not in `tot`, a builtin at a wrong
@@ -343,7 +342,6 @@ def transCall (w : World) (tot : List (String × Nat)) (rec : SExpr → Option K
         (rec c).bind fun C => (rec t).bind fun T => (rec e).bind fun E =>
           some (.call (ksym "IF") [C, T, E])
       | _ => none
-    else if special s.name = true then none
     else
       match argsE.toList? with
       | some args =>
@@ -452,9 +450,6 @@ theorem transCall_denotes (s : Symbol) (argsE : SExpr) (B : KTerm)
             (hrec _ _ hE)
   rename_i hi
   split at h
-  · cases h
-  rename_i hsp
-  split at h
   swap
   · cases h
   rename_i args hl
@@ -471,7 +466,8 @@ theorem transCall_denotes (s : Symbol) (argsE : SExpr) (B : KTerm)
       (forall₂_of_mapM hAs).imp fun _ _ hab => hrec _ _ hab
     have hlen : As.length = args.length := hargs.length_eq.symm
     have hk := kname_ksym hn
-    have hsp' : special (kname (ksym n)) = false := by rw [hk]; simpa using hsp
+    have hsp' : special (kname (ksym n)) = false := by
+      rw [hk]; simp [special, hq, hi]
     have key := denotes_call (S := worldStruct w sym) (F := ksym n) hsp' hl hargs (by
       rcases hcall with hb | ⟨hm, hdef⟩
       · exact callOK_builtin hw sym (by rw [hk]; exact hi) (by

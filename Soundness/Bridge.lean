@@ -59,14 +59,14 @@ def LegalVars (t : KTerm) : Prop :=
 mutual
   /-- Terms our evaluator computes with its own primitives alone: every call
       is a 3-argument `IF` or a `callBuiltin` entry at that arity (and is not
-      one of the evaluator's other special forms). -/
+      the evaluator's other symbol-headed special form, `QUOTE`). -/
   def Evaluable : KTerm → Prop
     | .var _ => True
     | .const _ => True
     | .call f args =>
       EvaluableAll args ∧
       ((kname f = "IF" ∧ args.length = 3) ∨
-       (kname f ∉ ["IF", "QUOTE", "LET", "LET*"] ∧
+       (kname f ∉ ["IF", "QUOTE"] ∧
         ∀ vs : List SExpr, vs.length = args.length → (callBuiltin (kname f) vs).isSome))
   def EvaluableAll : List KTerm → Prop
     | [] => True
@@ -140,13 +140,11 @@ mutual
         cases evalTerm (ourStruct sym) ρ c <;> simp
       · -- a `callBuiltin` primitive
         simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hnot
-        obtain ⟨h1, h2, h3, h4⟩ := hnot
+        obtain ⟨h1, h2⟩ := hnot
         have hq : (toSym fn).isNamed "QUOTE" = false := by
           simp [Symbol.isNamed, hname, hpkg, h2]
         have hi : (toSym fn).isNamed "IF" = false := by
           simp [Symbol.isNamed, hname, hpkg, h1]
-        have hl : ((toSym fn).isNamed "LET" || (toSym fn).isNamed "LET*") = false := by
-          simp [Symbol.isNamed, hname, hpkg, h3, h4]
         have hmap := mapM_of_forall (g := evalOpt n World.empty env)
           (h := evalTerm (ourStruct sym) ρ) args hn
         have hsome := hbuiltin (args.map (evalTerm (ourStruct sym) ρ)) (by simp)
@@ -156,7 +154,7 @@ mutual
           simp only [ourFn, h1, ↓reduceIte, hv]
         have hdefs : World.empty.defs.get? (toSym fn) = none := rfl
         rw [evalTerm_call, hfn]
-        simp only [toSExpr, evalOpt, evalOptStep_cons_symbol, hq, hi, hl, toList?_toSExprs]
+        simp only [toSExpr, evalOpt, evalOptStep_cons_symbol, hq, hi, toList?_toSExprs]
         simp [hmap, hdefs, callBuiltinSym_of_acl2 hpkg, hname, hv]
   theorem bridge_terms : ∀ ts : List KTerm, EvaluableAll ts →
       (∀ x ∈ termsVars ts, legalVariable (toSym x) = true) →

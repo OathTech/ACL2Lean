@@ -1258,9 +1258,7 @@ theorem re_equal_equalityp_norm (w : World) (env : Env) (a b r : SExpr)
   obtain ⟨Nb, vb, hNb⟩ := hbe
   obtain ⟨Nr, vr, hNr⟩ := hre
   have hns : Symbol.isNamed { name := "EQUAL" } "QUOTE" = false ∧
-             Symbol.isNamed { name := "EQUAL" } "IF" = false ∧
-             Symbol.isNamed { name := "EQUAL" } "LET" = false ∧
-             Symbol.isNamed { name := "EQUAL" } "LET*" = false := by
+             Symbol.isNamed { name := "EQUAL" } "IF" = false := by
     simp [Symbol.isNamed]
   have hin : ∃ N, ∀ f ≥ N, evalOpt f w env
       (.cons (.atom (.symbol { name := "EQUAL" })) (.cons a (.cons b .nil)))
@@ -1354,8 +1352,7 @@ private def intAtom (n : Int) : SExpr := .atom (.number (.int n))
 
 theorem totality_1_rec_mu (μ : SExpr → Nat)
     (w : World) (s : Symbol) (formal : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (step : ∀ av : SExpr,
       (∀ bv : SExpr, μ bv < μ av →
@@ -1372,8 +1369,7 @@ theorem totality_1_rec_mu (μ : SExpr → Nat)
 
 theorem totality_2_rec_mu (μ : SExpr → Nat)
     (w : World) (s : Symbol) (formal1 formal2 : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (step : ∀ av1 : SExpr,
       (∀ bv : SExpr, μ bv < μ av1 → ∀ cv : SExpr,
@@ -1396,8 +1392,7 @@ theorem totality_2_rec_mu (μ : SExpr → Nat)
 
 theorem totality_2_rec_mu_snd (μ : SExpr → Nat)
     (w : World) (s : Symbol) (formal1 formal2 : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (step : ∀ av2 : SExpr,
       (∀ cv : SExpr, μ cv < μ av2 → ∀ bv : SExpr,
@@ -1495,8 +1490,7 @@ theorem conv_quote_val (w : World) (env : Env) (v : SExpr) :
     direction of `conv_defn_1`; `evalOpt_defn_1` is an equation). -/
 theorem conv_body_of_app1 {w : World} {env : Env} {s formal : Symbol}
     {arg av body v : SExpr}
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (harg : ∃ N, ∀ f ≥ N, evalOpt f w env arg = some av)
     (happ : ∃ N, ∀ f ≥ N,
@@ -1514,8 +1508,7 @@ theorem conv_body_of_app1 {w : World} {env : Env} {s formal : Symbol}
     integer (from the fn's TP), this is exactly `InterpCountConv`. -/
 theorem interpCountConv_of_app1 {w : World} {env : Env} {cnt formal : Symbol}
     {t vt body : SExpr} {n : Nat}
-    (h_ns : cnt.isNamed "QUOTE" = false ∧ cnt.isNamed "IF" = false ∧
-            cnt.isNamed "LET" = false ∧ cnt.isNamed "LET*" = false)
+    (h_ns : cnt.isNamed "QUOTE" = false ∧ cnt.isNamed "IF" = false)
     (h_def : w.defs.get? cnt = some ([formal], body))
     (ht : ∃ N, ∀ f ≥ N, evalOpt f w env t = some vt)
     (happ : ∃ N, ∀ f ≥ N,
@@ -1655,8 +1648,7 @@ theorem interpCount_eq {w : World} {cnt : Symbol} {v : SExpr} {n : Nat}
     driver before application. -/
 theorem interp_decrease_decode {w : World} {env : Env} {cnt : Symbol}
     {formal : Symbol} {cntBody : SExpr} {tσ tm vσ vm elseBr : SExpr}
-    (h_ns : cnt.isNamed "QUOTE" = false ∧ cnt.isNamed "IF" = false ∧
-            cnt.isNamed "LET" = false ∧ cnt.isNamed "LET*" = false)
+    (h_ns : cnt.isNamed "QUOTE" = false ∧ cnt.isNamed "IF" = false)
     (h_def : w.defs.get? cnt = some ([formal], cntBody))
     (hnoLt : w.defs.get? { name := "<" } = none)
     (hnoConsp : w.defs.get? { name := "CONSP" } = none)
@@ -1729,8 +1721,7 @@ theorem bindArgs_triple_get_thd (f1 f2 f3 : Symbol) (v1 v2 v3 : SExpr)
     argument values) converge — ∃N∃v walk form. -/
 theorem conv_defn_3_ex (w : World) (env : Env) (s : Symbol)
     (formal1 formal2 formal3 : Symbol) (body arg1 arg2 arg3 av1 av2 av3 : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2, formal3], body))
     (h1 : ∃ N, ∀ f ≥ N, evalOpt f w env arg1 = some av1)
     (h2 : ∃ N, ∀ f ≥ N, evalOpt f w env arg2 = some av2)
@@ -1749,8 +1740,7 @@ theorem conv_defn_3_ex (w : World) (env : Env) (s : Symbol)
 
 theorem totality_3_of_body (w : World) (s : Symbol)
     (formal1 formal2 formal3 : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2, formal3], body))
     (hbody : ∀ av1 av2 av3 : SExpr, ∃ N, ∃ v, ∀ f ≥ N,
       evalOpt f w (bindArgs [formal1, formal2, formal3] [av1, av2, av3]) body
@@ -1775,8 +1765,7 @@ theorem totality_3_of_body (w : World) (s : Symbol)
     universally quantified INSIDE the induction. μ-generic (design I1). -/
 theorem totality_3_rec_snd_mu (μ : SExpr → Nat)
     (w : World) (s : Symbol) (formal1 formal2 formal3 : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2, formal3], body))
     (step : ∀ av2 : SExpr,
       (∀ bv : SExpr, μ bv < μ av2 → ∀ av1 av3 : SExpr,

@@ -12,6 +12,33 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [AGENT] Step B of the ruling below (`mdd/translated-terms`):
+  the evaluator's surface `LET` / `LET*` arms are removed. (a) Entry
+  points (`ACL2Lean/EntryTerm.lean`): after the static pass has checked
+  the surface form, `EntryTerm.translate` turns `let`, `let*` and lambda
+  applications into closed lambda applications as ACL2's `translate11-let`
+  / `make-lambda-term` do: the lambda's formals are the binders followed
+  by the body's other variables in `all-vars1` order, passed through as
+  actuals; `let*` is nested single-binding lets and `(let* () b)` is `b`.
+  `eval` / `eval-in` evaluate the translation and `World.step` stores a
+  `defun` body translated. Pinned against the image's translation of 27
+  forms (`Tests/EntryTermTest.lean`) and by values
+  (`Tests/differential/corpus/let-translation.lisp`, with a world book of
+  `let` bodies). (b) `evalOptStep` has no `LET` arm; `specialFormNames` is
+  `QUOTE`, `IF`, `LAMBDA`; a `LET`-headed term is a call like any other,
+  so it has no value unless a world defines `LET`, and both world builders
+  refuse such a definition (`translatedMacroNames`; ACL2 refuses
+  `(defun let …)` too). (c) The `LET` / `LET*` side conditions are gone
+  from the lemma library, the driver and `Soundness/` (108 lines in 15
+  files, and every `hlet` hypothesis); `WellScoped` no longer rejects a
+  `LET` head, so `WellScoped_sym_parts` concludes one conjunct fewer.
+  Lemma signatures changed; no replayed statement did (the golden is
+  byte-identical to step A's). (d) Choices of mine: `gen-world` (not wired
+  in) refuses a body or statement with a `LET` / `LET*` head, since it
+  renders terms as written and would otherwise generate a world in which
+  the function has no value; the dead `special` test in
+  `Soundness/Translate.lean` `transCall` is removed (a `LET`-headed call
+  translates like any other call there, consistently with the evaluator).
 - 2026-12-12 [AGENT] Step A of the ruling below (`mdd/translated-terms`),
   with the facts first, each checked on the 91 corpus logs and the code:
   (a) the fork emits one `(:DEFTHM name :FORMULA :SOURCE :CLASSES

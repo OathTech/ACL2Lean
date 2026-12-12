@@ -54,8 +54,8 @@
 ; ACL2's translate REFUSES both spellings ("improper let expression … binds
 ; X, which occurs more than once"). We evaluated both, and they disagreed
 ; (lambda arm first-formal-wins ⇒ 1; surface LET fold last-binding-wins ⇒
-; 2); the evaluator now returns nothing for either (`lamFormals?`,
-; `letBindersOk`).
+; 2); both are refused: the lambda by the evaluator (`lamFormals?`), the
+; `let` at the entry points before it is translated (`letBindersOk`).
 ;@ refuse
 ((lambda (x x) x) '1 '2)
 ;@ refuse

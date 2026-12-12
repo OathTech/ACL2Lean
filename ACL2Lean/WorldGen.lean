@@ -51,8 +51,26 @@ private partial def findForeignSym : SExpr → Option Symbol
   | .cons a b => (findForeignSym a) <|> findForeignSym b
   | _ => none
 
+/-- First `LET` / `LET*` head in a term, outside quoted data, if any. The
+    evaluator has no arm for either (2026-12-12): the entry points translate
+    a binding form to a lambda application (`EntryTerm.translate`), and this
+    generator renders a body as written, so the generated world would give
+    the function no value. Refused, not rendered. -/
+private partial def findLetHead : SExpr → Option Symbol
+  | .cons (.atom (.symbol s)) rest =>
+      if s.name == "QUOTE" then none
+      else if s.name == "LET" || s.name == "LET*" then some s
+      else findLetHead rest
+  | .cons a b => (findLetHead a) <|> findLetHead b
+  | _ => none
+
 private def checkSyms (ctx : String) (syms : List Symbol) (terms : List SExpr) :
     Except String Unit := do
+  match terms.findSome? findLetHead with
+  | some s => throw s!"gen-world: {ctx}: term uses {s.name}, which this \
+                       generator does not translate to a lambda application \
+                       (the evaluator has no {s.name} arm)"
+  | none => pure ()
   match syms.find? (fun s => s.package != "ACL2") with
   | some s => throw s!"gen-world: {ctx}: symbol {s.package}::{s.name} is not \
                        in the ACL2 package — cross-package identity (import \

@@ -117,65 +117,48 @@ private theorem formula_decomp :
 /-! ## Proof rules: isNamed facts (by decide) -/
 
 private theorem my_app_not_special :
-    my_app_sym.isNamed "QUOTE" = false ∧ my_app_sym.isNamed "IF" = false ∧
-    my_app_sym.isNamed "LET" = false ∧ my_app_sym.isNamed "LET*" = false := by decide
+    my_app_sym.isNamed "QUOTE" = false ∧ my_app_sym.isNamed "IF" = false := by decide
 
 private theorem my_len_not_special :
-    my_len_sym.isNamed "QUOTE" = false ∧ my_len_sym.isNamed "IF" = false ∧
-    my_len_sym.isNamed "LET" = false ∧ my_len_sym.isNamed "LET*" = false := by decide
+    my_len_sym.isNamed "QUOTE" = false ∧ my_len_sym.isNamed "IF" = false := by decide
 
 private theorem consp_not_special :
     ({ name := "CONSP" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CONSP" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CONSP" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CONSP" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CONSP" } : Symbol).isNamed "IF" = false := by decide
 
 private theorem equal_not_special :
     ({ name := "EQUAL" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "EQUAL" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "EQUAL" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "EQUAL" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "EQUAL" } : Symbol).isNamed "IF" = false := by decide
 
 private theorem plus_not_special :
     ({ name := "BINARY-+" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "BINARY-+" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "BINARY-+" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "BINARY-+" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "BINARY-+" } : Symbol).isNamed "IF" = false := by decide
 
 private theorem car_not_special :
     ({ name := "CAR" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CAR" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CAR" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CAR" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CAR" } : Symbol).isNamed "IF" = false := by decide
 
 private theorem cdr_not_special :
     ({ name := "CDR" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CDR" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CDR" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CDR" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CDR" } : Symbol).isNamed "IF" = false := by decide
 
 private theorem cons_not_special :
     ({ name := "CONS" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CONS" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CONS" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CONS" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CONS" } : Symbol).isNamed "IF" = false := by decide
 
-/-! ## Body structure facts (LET-free; free vars ⊆ formals) for the unfold transfer -/
+/-! ## Body structure facts (`WellScoped`; free vars ⊆ formals) for the unfold transfer -/
 
-private theorem my_appBody_nolet : WellScoped my_appBody = true := by decide
-private theorem my_lenBody_nolet : WellScoped my_lenBody = true := by decide
+private theorem my_appBody_wellScoped : WellScoped my_appBody = true := by decide
+private theorem my_lenBody_wellScoped : WellScoped my_lenBody = true := by decide
 private theorem my_appBody_fv : ∀ s ∈ freeVars my_appBody, s = x_sym ∨ s = y_sym := by decide
 private theorem my_lenBody_fv : ∀ s ∈ freeVars my_lenBody, s = x_sym := by decide
 
 private theorem fix_not_special :
-    fix_sym.isNamed "QUOTE" = false ∧ fix_sym.isNamed "IF" = false ∧
-    fix_sym.isNamed "LET" = false ∧ fix_sym.isNamed "LET*" = false := by decide
+    fix_sym.isNamed "QUOTE" = false ∧ fix_sym.isNamed "IF" = false := by decide
 private theorem acl2numberp_not_special :
     ({ name := "ACL2-NUMBERP" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "ACL2-NUMBERP" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "ACL2-NUMBERP" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "ACL2-NUMBERP" } : Symbol).isNamed "LET*" = false := by decide
-private theorem fixBody_nolet : WellScoped fixBody = true := by decide
+    ({ name := "ACL2-NUMBERP" } : Symbol).isNamed "IF" = false := by decide
+private theorem fixBody_wellScoped : WellScoped fixBody = true := by decide
 private theorem fixBody_fv : ∀ s ∈ freeVars fixBody, s ∈ [x_sym] := by decide
 /-- `substTerm [x] [z] fixBody = (if (acl2-numberp z) z '0)` — the fix body with `x:=z`. -/
 private theorem fixBody_subst (z : SExpr) :

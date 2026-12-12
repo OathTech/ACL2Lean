@@ -172,7 +172,7 @@ def specialNameChars : List (List Char) :=
     ['C','H','A','R','A','C','T','E','R'], ['='], ['B','R','E','A','K'], ['P','R','I','N','1']]
 
 /-- Is `s` a LEGAL VARIABLE? The one notion of variable in the evaluator: a
-    symbol may be BOUND (by a lambda, a `let`, or as a function's formal) and
+    symbol may be BOUND (by a lambda or as a function's formal) and
     is LOOKED UP in the environment (`evalOptStep`) exactly when this holds
     (owner ruling 2026-12-12). It is ACL2's `legal-variablep`
     (basis-a.lisp: `legal-variable-or-constant-namep` returning `'variable`),
@@ -236,20 +236,6 @@ def lamFormals? (formalsE : SExpr) : Option (List Symbol) :=
       | some fs => if fs.all legalVariable && decide fs.Nodup then some fs else none
       | none => none
   | none => none
-
-/-- Are the binders of a surface `let` (`sequential = false`) or `let*`
-    (`sequential = true`) acceptable? Each binding must be a `(var value)`
-    pair whose `var` is a legal variable (`legalVariable`); in a `let` no variable may
-    occur twice (ACL2 rejects it; observed 2026-12-11), while `let*` may
-    rebind (it is nested `let`s). Until 2026-12-11 a `let` with a repeated
-    variable evaluated, to the LAST binding. -/
-def letBindersOk (sequential : Bool) (bList : List SExpr) : Bool :=
-  match bList.mapM (fun b =>
-    match b.toList? with
-    | some [.atom (.symbol var), _] => some var
-    | _ => none) with
-  | some vars => vars.all legalVariable && (sequential || decide vars.Nodup)
-  | none => false
 
 /-- Dispatch an ACL2 built-in primitive by normalized name, modeling ACL2's
     LOGICAL (total) semantics. Returns `none` for a primitive we do not yet model
@@ -360,8 +346,22 @@ def builtinNames : List String :=
 /-- The names `evalOptStep` treats as SPECIAL FORMS (as ACL2-package
     symbols): it never looks them up in the world, so a world definition
     under one of these names would be dead, and the name would keep the
-    special form's meaning. Log parsing refuses a defun so named. -/
-def specialFormNames : List String := ["QUOTE", "IF", "LET", "LET*", "LAMBDA"]
+    special form's meaning. Log parsing refuses a defun so named.
+
+    `LET` and `LET*` are NOT among them (2026-12-12): the evaluator reads
+    TRANSLATED terms, in which ACL2 has replaced every `let` by a lambda
+    application, so `(LET …)` is a call of a function named `LET` like any
+    other, with no value unless the world defines one. -/
+def specialFormNames : List String := ["QUOTE", "IF", "LAMBDA"]
+
+/-- ACL2 macros that the entry points translate away before evaluation
+    (`EntryTerm.translate`, `ACL2Lean/EntryTerm.lean`). ACL2 admits no
+    function under such a name ("Symbols in the main Lisp package, such as
+    LET, may not be defined or constrained"; observed 2026-12-12), so a log
+    or book holding one is not a record of an ACL2 session; and at the entry
+    points a `(let …)` form is translated, so the definition could never be
+    called there. -/
+def translatedMacroNames : List String := ["LET", "LET*"]
 
 /-- Why a `defun` of the ACL2-package symbol `name` must be refused, if it
     must (owner ruling 2026-12-11). ACL2 admits no event redefining what the
@@ -379,6 +379,8 @@ def specialFormNames : List String := ["QUOTE", "IF", "LET", "LET*", "LAMBDA"]
 def defunNameRefusal? (name : String) (groundZero : Bool) : Option String :=
   if specialFormNames.contains name then
     some "the name is a special form of the evaluator: it cannot be defined"
+  else if translatedMacroNames.contains name then
+    some "the name is an ACL2 macro the entry points translate away: it cannot be defined"
   else if !groundZero && builtinNames.contains name then
     some "the name is an evaluator builtin and the defun is not a ground-zero \
           snapshot: it cannot be redefined"
@@ -442,8 +444,8 @@ def formalsRefusal? (formals : List Symbol) : Option String :=
       symbol PI is being used as a variable or constant symbol but does not
       have the proper syntax"; observed 2026-12-12).
 
-    Binding and lookup share `legalVariable`: every entry a `let` or a
-    lambda adds is for a symbol this arm reads from the environment. The
+    Binding and lookup share `legalVariable`: every entry a lambda adds is
+    for a symbol this arm reads from the environment. The
     CALL arm binds a world definition's formals with no check of its own
     (`bindArgs`); their legality is enforced where a world is built
     (`formalsRefusal?`, in `World.step` and log parsing), and a `World`
@@ -476,26 +478,6 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
             let cv ← rec w env c
             if Logic.toBool cv then rec w env t else rec w env e
         | _ => none
-      else if s.isNamed "LET" || s.isNamed "LET*" then
-        match argsExpr.toList? with
-        | some [bindings, body] =>
-            match bindings.toList? with
-            | some bList =>
-                -- binders that ACL2 rejects (`T`/`NIL`; a repeat in `let`)
-                -- are a frontier, not a binding (`letBindersOk`)
-                if letBindersOk (s.isNamed "LET*") bList then do
-                  -- `let*` is sequential (each value sees prior bindings: eval in `acc`);
-                  -- `let` is parallel (every value sees the outer env: eval in `env`).
-                  let env' ← bList.foldlM (fun acc b =>
-                    match b.toList? with
-                    | some [.atom (.symbol var), valExpr] => do
-                        let v ← rec w (if s.isNamed "LET*" then acc else env) valExpr
-                        pure (acc.insert var v)
-                    | _ => none) env
-                  rec w env' body
-                else none
-            | none => none
-        | _ => none
       else
         match argsExpr.toList? with
         | some args => do
@@ -511,13 +493,15 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
       (.cons formalsE (.cons lamBody .nil))) argsExpr =>
       -- ((LAMBDA (formals) body) actuals) — ACL2's TRANSLATED binding form
       -- (`let`/`mv-let` become lambda applications; S2 2026-07-24, pinned by
-      -- Tests/differential/corpus/lambda.lisp). Actuals evaluate in the
-      -- OUTER env (parallel binding); the body in the outer env EXTENDED by
-      -- formals↦values. On a translated (closed) body this is observationally
-      -- `ev`'s fresh `(pairlis$ formals args)`; on surface input it matches
-      -- ACL2 because translate CLOSES an open lambda over its lexical scope
-      -- (the nested-lambda differential pin caught the fresh-env variant
-      -- diverging), and it is the same extension the surface LET arm uses.
+      -- Tests/differential/corpus/lambda.lisp), and the ONLY binding form:
+      -- there is no surface `LET` arm (2026-12-12; the entry points
+      -- translate `let`/`let*` to this form, `EntryTerm.translate`). Actuals
+      -- evaluate in the OUTER env (parallel binding); the body in the outer
+      -- env EXTENDED by formals↦values. On a translated (closed) body this
+      -- is observationally `ev`'s fresh `(pairlis$ formals args)`; on an
+      -- open lambda it matches ACL2 because translate CLOSES an open lambda
+      -- over its lexical scope (the nested-lambda differential pin caught
+      -- the fresh-env variant diverging).
       -- A non-LAMBDA cons head, malformed formals, or an arity mismatch is
       -- `none` — a frontier, never a default value.
       if lam.isNamed "LAMBDA" then
@@ -544,22 +528,6 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
       | some [c, t, e] => do
           let cv ← rec w env c
           if Logic.toBool cv then rec w env t else rec w env e
-      | _ => none
-    else if s.isNamed "LET" || s.isNamed "LET*" then
-      match argsExpr.toList? with
-      | some [bindings, body] =>
-          match bindings.toList? with
-          | some bList =>
-              if letBindersOk (s.isNamed "LET*") bList then do
-                let env' ← bList.foldlM (fun acc b =>
-                  match b.toList? with
-                  | some [.atom (.symbol var), valExpr] => do
-                      let v ← rec w (if s.isNamed "LET*" then acc else env) valExpr
-                      pure (acc.insert var v)
-                  | _ => none) env
-                rec w env' body
-              else none
-          | none => none
       | _ => none
     else
       match argsExpr.toList? with
@@ -619,53 +587,6 @@ theorem List.mapM_option_mono {f g : α → Option β} {l : List α} {vs : List 
       | some vtl =>
         simp [hfx, hfxs] at h; subst h
         simp [hmono x (.head ..) vx hfx, ih (fun a ha => hmono a (.tail _ ha)) hfxs]
-
-/-- If every step maps successfully under `f`, and `g` agrees with `f` on
-    successful outputs, then `foldlM g` also succeeds with the same result. -/
-theorem List.foldlM_option_mono {f g : β → α → Option β} {l : List α} {init result : β}
-    (hmono : ∀ acc a, a ∈ l → ∀ v, f acc a = some v → g acc a = some v)
-    (h : l.foldlM f init = some result) :
-    l.foldlM g init = some result := by
-  induction l generalizing init with
-  | nil => simpa [List.foldlM_nil] using h
-  | cons x xs ih =>
-    simp only [List.foldlM_cons] at h ⊢
-    cases hfx : f init x with
-    | none => simp [hfx] at h
-    | some mid =>
-      simp [hfx] at h
-      simp [hmono init x (.head ..) mid hfx,
-            ih (fun acc a ha => hmono acc a (.tail _ ha)) h]
-
-/-! ## evalOptStep monotonicity helpers -/
-
-/-- Monotonicity of the LET binding fold step. -/
--- `valEnv` is the environment a binding's value is evaluated in: the accumulator `acc`
--- for `let*` (sequential — each value sees the prior bindings), or the original `env` for
--- `let` (parallel — every value sees the outer env). The new bindings are always added on
--- top of `acc`. Generalizing over `valEnv` lets one lemma cover both.
-private theorem letFoldStep_mono
-    (f g : World → Env → SExpr → Option SExpr)
-    (hmono : ∀ w env t v, f w env t = some v → g w env t = some v)
-    (w : World) (valEnv acc : Env) (b : SExpr) (mid : Env)
-    (hmid : (match b.toList? with
-      | some [.atom (.symbol var), valExpr] =>
-          (f w valEnv valExpr).bind fun v => some (acc.insert var v)
-      | _ => none) = some mid) :
-    (match b.toList? with
-      | some [.atom (.symbol var), valExpr] =>
-          (g w valEnv valExpr).bind fun v => some (acc.insert var v)
-      | _ => none) = some mid := by
-  match hbl : b.toList? with
-  | some [.atom (.symbol var), valExpr] =>
-    simp only [hbl] at hmid ⊢
-    cases hval : f w valEnv valExpr with
-    | none => simp [hval] at hmid
-    | some val => simp [hval] at hmid; simp [hmono w valEnv valExpr val hval, hmid]
-  | some [.nil, _] | some [.atom (.number _), _] | some [.atom (.string _), _]
-  | some [.atom (.keyword _), _] | some [.atom (.char _), _] | some [.cons _ _, _]
-  | some (_ :: _ :: _ :: _) | some [_] | some [] | none =>
-    simp only [hbl] at hmid ⊢; exact hmid
 
 /-! ## evalOptStep monotonicity -/
 
@@ -740,53 +661,25 @@ theorem evalOptStep_mono
         | none | some [] | some [_] | some [_, _]
         | some (_ :: _ :: _ :: _ :: _) => simp only [htl] at h; exact h
       · simp [hif] at h ⊢
-        by_cases hlet : (s.isNamed "LET" || s.isNamed "LET*") = true
-        · -- LET branch
-          simp only [Bool.or_eq_true] at hlet
-          simp only [hlet, ite_true] at h ⊢
-          match htl : argsExpr.toList? with
-          | some [bindings, body] =>
-            simp only [htl] at h ⊢
-            match hbl : bindings.toList? with
-            | some bList =>
-              simp only [hbl] at h ⊢
-              cases hfold : List.foldlM (fun acc b => match b.toList? with
-                | some [.atom (.symbol var), valExpr] =>
-                    (f w (if s.isNamed "LET*" then acc else env) valExpr).bind
-                      fun v => some (acc.insert var v)
-                | _ => none) env bList with
-              | none => simp [hfold] at h
-              | some env' =>
-                simp [hfold] at h
-                have hfold' := List.foldlM_option_mono
-                  (fun acc b _ mid hmid =>
-                    letFoldStep_mono f g hmono w (if s.isNamed "LET*" then acc else env) acc b mid hmid)
-                  hfold
-                simp [hfold', h.1, hmono w env' _ v h.2]
-            | none => simp only [hbl] at h; exact h
-          | none | some [] | some [_]
-          | some (_ :: _ :: _ :: _) => simp only [htl] at h; exact h
-        · -- Function call branch
-          simp only [Bool.or_eq_true] at hlet
-          simp only [hlet, ite_false] at h ⊢
-          match htl : argsExpr.toList? with
-          | some args =>
-            simp only [htl] at h ⊢
-            cases hmap : (List.mapM (fun a => f w env a) args) with
-            | none => simp [hmap] at h
-            | some argVals =>
-              simp [hmap] at h
-              simp [List.mapM_option_mono (fun a _ val hval =>
-                hmono w env a val hval) hmap]
-              match hdef : w.defs.get? s with
-              | some (formals, body) =>
-                simp [hdef] at h ⊢
-                by_cases hlen : formals.length = argVals.length
-                · simp [hlen] at h ⊢
-                  exact hmono w (bindArgs formals argVals) body v h
-                · simp [hlen] at h
-              | none => simp [hdef] at h ⊢; exact h
-          | none => simp only [htl] at h; exact h
+        -- Function call branch
+        match htl : argsExpr.toList? with
+        | some args =>
+          simp only [htl] at h ⊢
+          cases hmap : (List.mapM (fun a => f w env a) args) with
+          | none => simp [hmap] at h
+          | some argVals =>
+            simp [hmap] at h
+            simp [List.mapM_option_mono (fun a _ val hval =>
+              hmono w env a val hval) hmap]
+            match hdef : w.defs.get? s with
+            | some (formals, body) =>
+              simp [hdef] at h ⊢
+              by_cases hlen : formals.length = argVals.length
+              · simp [hlen] at h ⊢
+                exact hmono w (bindArgs formals argVals) body v h
+              · simp [hlen] at h
+            | none => simp [hdef] at h ⊢; exact h
+        | none => simp only [htl] at h; exact h
 
 /-! ## Defs-extensionality
 
@@ -863,29 +756,6 @@ decidable per world pair. (ACL2 itself prohibits redefining built-ins, so
 on legal input the shadow case never arises; `hnew` makes that assumption
 explicit and checked rather than ambient.) -/
 
-private theorem letFoldStep_world_mono
-    (f g : World → Env → SExpr → Option SExpr) {w1 w2 : World}
-    (hmono : ∀ env t v, f w1 env t = some v → g w2 env t = some v)
-    (valEnv acc : Env) (b : SExpr) (mid : Env)
-    (hmid : (match b.toList? with
-      | some [.atom (.symbol var), valExpr] =>
-          (f w1 valEnv valExpr).bind fun v => some (acc.insert var v)
-      | _ => none) = some mid) :
-    (match b.toList? with
-      | some [.atom (.symbol var), valExpr] =>
-          (g w2 valEnv valExpr).bind fun v => some (acc.insert var v)
-      | _ => none) = some mid := by
-  match hbl : b.toList? with
-  | some [.atom (.symbol var), valExpr] =>
-    simp only [hbl] at hmid ⊢
-    cases hval : f w1 valEnv valExpr with
-    | none => simp [hval] at hmid
-    | some val => simp [hval] at hmid; simp [hmono valEnv valExpr val hval, hmid]
-  | some [.nil, _] | some [.atom (.number _), _] | some [.atom (.string _), _]
-  | some [.atom (.keyword _), _] | some [.atom (.char _), _] | some [.cons _ _, _]
-  | some (_ :: _ :: _ :: _) | some [_] | some [] | none =>
-    simp only [hbl] at hmid ⊢; exact hmid
-
 /-- The two-world step congruence behind `evalOpt_world_mono` — the
     `evalOptStep_mono` case bash with the call branch split FOUR ways on
     `w1.defs.get? s × w2.defs.get? s` (def/def via `hext`, none/… via
@@ -957,62 +827,33 @@ theorem evalOptStep_world_mono
         | none | some [] | some [_] | some [_, _]
         | some (_ :: _ :: _ :: _ :: _) => simp only [htl] at h; exact h
       · simp [hif] at h ⊢
-        by_cases hlet : (s.isNamed "LET" || s.isNamed "LET*") = true
-        · -- LET branch
-          simp only [Bool.or_eq_true] at hlet
-          simp only [hlet, ite_true] at h ⊢
-          match htl : argsExpr.toList? with
-          | some [bindings, body] =>
-            simp only [htl] at h ⊢
-            match hbl : bindings.toList? with
-            | some bList =>
-              simp only [hbl] at h ⊢
-              cases hfold : List.foldlM (fun acc b => match b.toList? with
-                | some [.atom (.symbol var), valExpr] =>
-                    (f w1 (if s.isNamed "LET*" then acc else env) valExpr).bind
-                      fun v => some (acc.insert var v)
-                | _ => none) env bList with
-              | none => simp [hfold] at h
-              | some env' =>
-                simp [hfold] at h
-                have hfold' := List.foldlM_option_mono
-                  (fun acc b _ mid hmid =>
-                    letFoldStep_world_mono f g hmono
-                      (if s.isNamed "LET*" then acc else env) acc b mid hmid)
-                  hfold
-                simp [hfold', h.1, hmono env' _ v h.2]
-            | none => simp only [hbl] at h; exact h
-          | none | some [] | some [_]
-          | some (_ :: _ :: _ :: _) => simp only [htl] at h; exact h
-        · -- Function-call branch: the four-way world split
-          simp only [Bool.or_eq_true] at hlet
-          simp only [hlet, ite_false] at h ⊢
-          match htl : argsExpr.toList? with
-          | some args =>
-            simp only [htl] at h ⊢
-            cases hmap : (List.mapM (fun a => f w1 env a) args) with
-            | none => simp [hmap] at h
-            | some argVals =>
-              simp [hmap] at h
-              simp [List.mapM_option_mono (fun a _ val hval =>
-                hmono env a val hval) hmap]
-              match hdef : w1.defs.get? s with
-              | some (formals, body) =>
-                -- def/def: `hext` carries the SAME (formals, body) to w2
-                simp [hdef, hext s _ hdef] at h ⊢
-                by_cases hlen : formals.length = argVals.length
-                · simp [hlen] at h ⊢
-                  exact hmono (bindArgs formals argVals) body v h
-                · simp [hlen] at h
-              | none =>
-                simp [hdef] at h
-                rcases hnew s hdef with h2 | hcb
-                · -- none/none: both dispatch to `callBuiltin`
-                  simp [h2]; exact h
-                · -- none/def would shadow — but then `callBuiltin` returns
-                  -- none on every args, contradicting h's convergence
-                  rw [hcb argVals] at h; cases h
-          | none => simp only [htl] at h; exact h
+        -- Function-call branch: the four-way world split
+        match htl : argsExpr.toList? with
+        | some args =>
+          simp only [htl] at h ⊢
+          cases hmap : (List.mapM (fun a => f w1 env a) args) with
+          | none => simp [hmap] at h
+          | some argVals =>
+            simp [hmap] at h
+            simp [List.mapM_option_mono (fun a _ val hval =>
+              hmono env a val hval) hmap]
+            match hdef : w1.defs.get? s with
+            | some (formals, body) =>
+              -- def/def: `hext` carries the SAME (formals, body) to w2
+              simp [hdef, hext s _ hdef] at h ⊢
+              by_cases hlen : formals.length = argVals.length
+              · simp [hlen] at h ⊢
+                exact hmono (bindArgs formals argVals) body v h
+              · simp [hlen] at h
+            | none =>
+              simp [hdef] at h
+              rcases hnew s hdef with h2 | hcb
+              · -- none/none: both dispatch to `callBuiltin`
+                simp [h2]; exact h
+              · -- none/def would shadow — but then `callBuiltin` returns
+                -- none on every args, contradicting h's convergence
+                rw [hcb argVals] at h; cases h
+        | none => simp only [htl] at h; exact h
 
 /-- WORLD MONOTONICITY (design §D2 — the statement is fixed there): a
     convergent `evalOpt` over `w1` converges identically over any extension

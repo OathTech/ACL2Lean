@@ -74,14 +74,11 @@ private def rm_sym : Symbol := { package := "ACL2", name := "RM" }
 private def perm_sym : Symbol := { package := "ACL2", name := "PERM" }
 
 private theorem memb_ns :
-    (memb_sym.isNamed "QUOTE" = false ∧ memb_sym.isNamed "IF" = false ∧
-     memb_sym.isNamed "LET" = false ∧ memb_sym.isNamed "LET*" = false) := by decide
+    (memb_sym.isNamed "QUOTE" = false ∧ memb_sym.isNamed "IF" = false) := by decide
 private theorem rm_ns :
-    (rm_sym.isNamed "QUOTE" = false ∧ rm_sym.isNamed "IF" = false ∧
-     rm_sym.isNamed "LET" = false ∧ rm_sym.isNamed "LET*" = false) := by decide
+    (rm_sym.isNamed "QUOTE" = false ∧ rm_sym.isNamed "IF" = false) := by decide
 private theorem perm_ns :
-    (perm_sym.isNamed "QUOTE" = false ∧ perm_sym.isNamed "IF" = false ∧
-     perm_sym.isNamed "LET" = false ∧ perm_sym.isNamed "LET*" = false) := by decide
+    (perm_sym.isNamed "QUOTE" = false ∧ perm_sym.isNamed "IF" = false) := by decide
 
 /-! ## Small kit -/
 
@@ -101,8 +98,7 @@ private theorem conv_fix {w : World} {e : Env} {t : SExpr}
     has converging arguments. -/
 private theorem evalOpt_app2_args (f : Nat) (w : World) (env : Env)
     (s : Symbol) (a1 a2 v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : evalOpt (f + 1) w env
       (.cons (.atom (.symbol s)) (.cons a1 (.cons a2 .nil))) = some v) :
     (∃ u, evalOpt f w env a1 = some u) ∧ (∃ u, evalOpt f w env a2 = some u) := by
@@ -111,9 +107,9 @@ private theorem evalOpt_app2_args (f : Nat) (w : World) (env : Env)
             (.cons (.atom (.symbol s)) (.cons a1 (.cons a2 .nil))) from rfl] at h
   unfold evalOptStep at h
   simp only [Symbol.isNamed, SExpr.toList?] at h
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self,
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true,
              ↓reduceIte] at h
   cases hu1 : evalOpt f w env a1 with
   | none => simp [List.mapM, List.mapM.loop, hu1] at h
@@ -124,8 +120,7 @@ private theorem evalOpt_app2_args (f : Nat) (w : World) (env : Env)
 
 private theorem conv_args2_of_conv_app (w : World) (env : Env) (s : Symbol)
     (a1 a2 v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env
       (.cons (.atom (.symbol s)) (.cons a1 (.cons a2 .nil))) = some v) :
     (∃ N, ∃ u, ∀ f ≥ N, evalOpt f w env a1 = some u) ∧

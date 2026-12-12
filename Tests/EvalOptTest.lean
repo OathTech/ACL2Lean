@@ -1,7 +1,7 @@
 /-
   evalOpt semantic characterization tests.
 
-  Currently: the `let` (parallel) vs `let*` (sequential) binding distinction — a trust-core
+  The `let` (parallel) vs `let*` (sequential) binding distinction is a
   fidelity point that must NOT regress. ACL2's `let` evaluates every binding's value in the
   OUTER environment (bindings are simultaneous); `let*` threads them sequentially. So with
   `y`'s value referring to a same-clause `x`:
@@ -10,19 +10,29 @@
   These MUST differ; if they ever coincide, `let` has silently become `let*` (the bug the
   adversarial audit caught — the differential battery had no `let` term, so add one there
   too: see scripts/diff_eval.sh).
+
+  Since 2026-12-12 the evaluator has no `LET` / `LET*`: it reads translated
+  terms, and the distinction is made by the entry points' translation to
+  lambda applications (`EntryTerm.translate`). The text tests below therefore
+  go through `translate` (WITHOUT the entry points' static check, so an open
+  form still reads its free variable as `NIL`, and a binder ACL2 rejects
+  reaches the evaluator's lambda arm and is refused there). What `evalOpt`
+  does with a `LET` it is handed directly is pinned further down.
 -/
-import ACL2Lean.EvalOpt
+import ACL2Lean.EntryTerm
 import ACL2Lean.Parser
 
 open ACL2
 
-/-- The value of the ONE form in `s` (empty world, empty environment), or
+/-- The value of the TRANSLATION of the one form in `s` (empty world, empty
+    environment; `none` inside if it does not translate or has no value), or
     `none` if `s` does not parse as exactly one form. Every guard compares
     against `some …`, so a test whose text fails to parse FAILS: until
     2026-12-11 the helper turned a parse error into the term `NIL`, which
     evaluates to `NIL`, and ignored anything after the first form. -/
 private def evs (s : String) : Option (Option SExpr) :=
-  (ACL2.Parse.parseOne s).toOption.map (evalOpt 100 World.empty {})
+  (ACL2.Parse.parseOne s).toOption.map fun form =>
+    (EntryTerm.translate form).toOption.bind (evalOpt 100 World.empty {})
 private def intV (n : Int) : SExpr := .atom (.number (.int n))
 
 -- the helper itself: text that is not exactly one form has no reading
@@ -81,10 +91,6 @@ private def evIn (w : World) (t : SExpr) : Option SExpr := evalOpt 100 w {} t
 #guard ev (SExpr.ofList [pc "IF", SExpr.t, q (intV 1), q (intV 2)]) = none
 #guard ev (SExpr.ofList [pc "QUOTE", intV 7]) = none
 #guard ev (SExpr.ofList [pc "QUOTE", sy "X"]) = none
-#guard ev (SExpr.ofList [pc "LET", SExpr.ofList [SExpr.ofList [sy "X", q (intV 1)]],
-        sy "X"]) = none
-#guard ev (SExpr.ofList [pc "LET*", SExpr.ofList [SExpr.ofList [sy "X", q (intV 1)]],
-        sy "X"]) = none
 #guard ev (SExpr.ofList
         [SExpr.ofList [sy "LAMBDA", SExpr.ofList [sy "X"], sy "X"], q (intV 5)])
       = some (intV 5)
@@ -92,6 +98,28 @@ private def evIn (w : World) (t : SExpr) : Option SExpr := evalOpt 100 w {} t
         [SExpr.ofList [pc "LAMBDA", SExpr.ofList [sy "X"], sy "X"], q (intV 5)]) = none
 #guard specialFormNames.all fun n =>
   !(Symbol.isNamed { package := "ACL2-PC", name := n } n) && Symbol.isNamed { name := n } n
+-- `LET` and `LET*` are NOT special forms (2026-12-12): a term headed by one,
+-- handed to `evalOpt` untranslated, is a call of a function of that name. No
+-- world built from a log or a book defines one (`defunNameRefusal?`), so it
+-- has no value: the binding list is evaluated as an argument and is not a
+-- term. Until 2026-12-12 the first three evaluated to 1.
+private def letX1 (head : SExpr) : SExpr :=
+  SExpr.ofList [head, SExpr.ofList [SExpr.ofList [sy "X", q (intV 1)]], sy "X"]
+#guard ev (letX1 (sy "LET")) = none
+#guard ev (letX1 (sy "LET*")) = none
+#guard [1, 2, 3, 10, 1000].all fun fuel =>
+  evalOpt fuel World.empty {} (letX1 (sy "LET")) == none
+#guard ev (letX1 (pc "LET")) = none
+#guard ev (SExpr.ofList [sy "LET", SExpr.nil, q (intV 5)]) = none
+#guard !specialFormNames.contains "LET" && !specialFormNames.contains "LET*"
+-- … and in a (hand-built) world that does define a function named `LET`, it
+-- is that function, called on evaluated arguments like any other
+private def letWorld : World :=
+  { defs := ({} : DefMap).insert { name := "LET" }
+      ([{ name := "A" }, { name := "B" }], SExpr.ofList [sy "CONS", sy "B", sy "A"]) }
+#guard evIn letWorld (SExpr.ofList [sy "LET", q (intV 1), q (intV 2)])
+      = some (.cons (intV 2) (intV 1))
+#guard evIn letWorld (letX1 (sy "LET")) = none
 -- `ACL2-PC::T` is an ordinary variable, not the constant: unbound it is NIL
 -- (the unbound-variable default the owner deferred), bound it is its value.
 #guard ev (pc "T") = some .nil
@@ -120,8 +148,9 @@ private def pcWorld : World :=
 #guard evs "((lambda (x x) x) (quote 1) (quote 2))" = some none
 #guard evs "((lambda (x y x) y) (quote 1) (quote 2) (quote 3))" = some none
 -- a binder that is the SYMBOL named NIL (not producible by the reader)
-#guard ev (SExpr.ofList [sy "LET", SExpr.ofList [SExpr.ofList [sy "NIL", q (intV 5)]],
-        q (intV 7)]) = none
+#guard (EntryTerm.translate (SExpr.ofList [sy "LET",
+          SExpr.ofList [SExpr.ofList [sy "NIL", q (intV 5)]], q (intV 7)])).toOption.bind ev
+      = none
 #guard ev (SExpr.ofList
         [SExpr.ofList [sy "LAMBDA", SExpr.ofList [sy "NIL"], q (intV 7)], q (intV 5)]) = none
 #guard lamFormals? (SExpr.ofList [sy "X", sy "Y"]) = some [{ name := "X" }, { name := "Y" }]

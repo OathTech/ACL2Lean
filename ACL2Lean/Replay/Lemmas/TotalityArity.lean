@@ -46,8 +46,7 @@ theorem measure_strong_induction_val2 (μ : SExpr → SExpr → Nat)
     component's own count on its own. -/
 theorem totality_2_rec_sum_mu (μ : SExpr → SExpr → Nat)
     (w : World) (s : Symbol) (formal1 formal2 : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (step : ∀ av1 av2 : SExpr,
       (∀ bv cv : SExpr, μ bv cv < μ av1 av2 →
@@ -72,8 +71,7 @@ theorem totality_2_rec_sum_mu (μ : SExpr → SExpr → Nat)
     are universally quantified INSIDE the induction. μ-generic. -/
 theorem totality_3_rec_fst_mu (μ : SExpr → Nat)
     (w : World) (s : Symbol) (formal1 formal2 formal3 : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2, formal3], body))
     (step : ∀ av1 : SExpr,
       (∀ bv : SExpr, μ bv < μ av1 → ∀ av2 av3 : SExpr,

@@ -16,9 +16,9 @@ Dispatch. `evalOptStep` resolves a function symbol by name: the world's
 definition if there is one, else `callBuiltin`. `ourFn` resolves by name too:
 `callBuiltin` if it answers, else `defFn`. The two orders agree here because
 `HasKestrelDefs.noShadow` rules out a world definition under a builtin name,
-and none of the 15 names is a builtin. The special forms `QUOTE`, `IF`, `LET`,
-`LET*` are tested before either; of these only `IF` (3 arguments) is allowed
-in an `EvaluableDefs` term, and it means `Logic.if_` on both sides.
+and none of the 15 names is a builtin. The special forms `QUOTE` and `IF` are
+tested before either; of these only `IF` (3 arguments) is allowed in an
+`EvaluableDefs` term, and it means `Logic.if_` on both sides.
 -/
 
 namespace ACL2.Soundness
@@ -35,7 +35,7 @@ mutual
     | .call f args =>
       EvaluableDefsAll args ∧
       ((kname f = "IF" ∧ args.length = 3) ∨
-       (kname f ∉ ["IF", "QUOTE", "LET", "LET*"] ∧
+       (kname f ∉ ["IF", "QUOTE"] ∧
         ∀ vs : List SExpr, vs.length = args.length → (callBuiltin (kname f) vs).isSome) ∨
        (kname f, args.length) ∈ definedSig)
   def EvaluableDefsAll : List KTerm → Prop
@@ -115,8 +115,8 @@ mutual
         obtain ⟨n, rfl⟩ : ∃ n, f = n + 1 := ⟨f - 1, by omega⟩
         have hn := hN n (by omega)
         simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hnot
-        obtain ⟨h1, h2, h3, h4⟩ := hnot
-        have hsp : special (kname fn) = false := by simp [special, h1, h2, h3, h4]
+        obtain ⟨h1, h2⟩ := hnot
+        have hsp : special (kname fn) = false := by simp [special, h1, h2]
         have hmap := mapM_of_forall (g := evalOpt n w env)
           (h := evalTerm (ourStruct sym) ρ) args hn
         have hsome := hbuiltin (args.map (evalTerm (ourStruct sym) ρ)) (by simp)

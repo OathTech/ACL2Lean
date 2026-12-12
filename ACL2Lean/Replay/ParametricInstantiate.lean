@@ -238,15 +238,10 @@ def instantiateParametricAt (dev : Development) (worldVal : World)
                   let hif ← Driver.proveByDecide
                     (← mkEq (← isN "IF") (mkConst ``Bool.false))
                     s!"wrapper hif {fnSym.name}"
-                  let hlet ← Driver.proveByDecide
-                    (← mkEq (← mkAppM ``Bool.or
-                      #[← isN "LET", ← isN "LET*"])
-                      (mkConst ``Bool.false))
-                    s!"wrapper hlet {fnSym.name}"
                   let pf ← mkAppM ``ACL2.Replay.wrapper_total_1
                     #[worldExpr, Driver.reflectSymbol fnSym,
                       Driver.reflectSymbol g, Driver.reflectSymbol x,
-                      hdef, hq, hif, hlet, ← Driver.proveLegalVariable x, hgPf]
+                      hdef, hq, hif, ← Driver.proveLegalVariable x, hgPf]
                   pure (some pf)
                 | none =>
                   -- consumer-telescope route (W4e): transport the
@@ -277,15 +272,10 @@ def instantiateParametricAt (dev : Development) (worldVal : World)
                     let hif ← Driver.proveByDecide
                       (← mkEq (← isN "IF") (mkConst ``Bool.false))
                       s!"wrapper hif {fnSym.name}"
-                    let hlet ← Driver.proveByDecide
-                      (← mkEq (← mkAppM ``Bool.or
-                        #[← isN "LET", ← isN "LET*"])
-                        (mkConst ``Bool.false))
-                      s!"wrapper hlet {fnSym.name}"
                     let pf ← mkAppM ``ACL2.Replay.wrapper_total_1
                       #[worldExpr, Driver.reflectSymbol fnSym,
                         Driver.reflectSymbol g, Driver.reflectSymbol x,
-                        hdef, hq, hif, hlet, ← Driver.proveLegalVariable x, hgPf]
+                        hdef, hq, hif, ← Driver.proveLegalVariable x, hgPf]
                     pure (some pf)
                   | none => throwError "instantiate_parametric%: wrapper \
                       {key "htotal_"}'s inner fn {g.name} has no pool \
@@ -551,8 +541,7 @@ def mkUseFiDischarger (crossDevs : List (String × Development))
       let isN := fun (n : String) =>
         mkAppM ``ACL2.Symbol.isNamed #[fst, Lean.mkStrLit n]
       let ors ← [
-        ← isN "QUOTE", ← isN "IF", ← isN "LET", ← isN "LET*",
-        ← isN "LAMBDA"].foldlM
+        ← isN "QUOTE", ← isN "IF", ← isN "LAMBDA"].foldlM
         (fun acc e => match acc with
           | none => pure (some e)
           | some a => some <$> mkAppM ``Bool.or #[a, e]) none
@@ -585,9 +574,6 @@ def mkUseFiDischarger (crossDevs : List (String × Development))
           let hif ← Driver.proveByDecide
             (← mkEq (← isN "IF") (mkConst ``Bool.false))
             s!"transport hif {g.name}"
-          let hlet ← Driver.proveByDecide
-            (← mkEq (← mkAppM ``Bool.or #[← isN "LET", ← isN "LET*"])
-              (mkConst ``Bool.false)) s!"transport hlet {g.name}"
           let hget ← proveByDecideKernel
             (← mkEq (← mkAppM ``ACL2.DefMap.get?
                 #[← mkAppM ``ACL2.World.defs #[cfg.worldExpr],
@@ -608,7 +594,7 @@ def mkUseFiDischarger (crossDevs : List (String × Development))
           let pf ← mkAppM ``ACL2.Replay.total_fnalias_transport
             #[namesE, cfg.worldExpr, wAliasE, hagree, hw,
               Driver.reflectSymbol g, Driver.reflectSymbol x,
-              Driver.reflectSExpr body, hq, hif, hlet, hget,
+              Driver.reflectSExpr body, hq, hif, hget,
               hfnFree, hbodyFree, hFv]
           unless ← isDefEq (← inferType pf) wantTy do
             return none

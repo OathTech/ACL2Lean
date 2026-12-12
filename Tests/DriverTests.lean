@@ -499,14 +499,12 @@ elab "#prove_not_special_pins" : command => Elab.Command.liftTermElabM do
   let mkEqF (n : String) : Expr :=
     mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool)
       (mkApp2 (mkConst ``Symbol.isNamed) sE (mkStrLit n)) (mkConst ``Bool.false)
-  let expected := mkApp2 (mkConst ``And) (mkEqF "QUOTE")
-    (mkApp2 (mkConst ``And) (mkEqF "IF")
-      (mkApp2 (mkConst ``And) (mkEqF "LET") (mkEqF "LET*")))
+  let expected := mkApp2 (mkConst ``And) (mkEqF "QUOTE") (mkEqF "IF")
   unless ty == expected do
     throwError "proveNotSpecial Prop drifted from the congruence h_ns shape \
                 (SYNTACTIC check — defeq is not enough, see audit N1):\n{ty}\n≠\n{expected}"
   logInfo "proveNotSpecial produces the exact uppercase h_ns Prop"
-  for n in ["QUOTE", "IF", "LET", "LET*"] do
+  for n in ["QUOTE", "IF"] do
     let rejected ← try
       let _ ← proveNotSpecial { name := n }
       pure false

@@ -437,9 +437,7 @@ theorem evalOpt_equal_self (f : Nat) (w : World) (env : Env)
       (.cons (.atom (.symbol { name := "EQUAL" })) (.cons t (.cons t .nil)))
     = some SExpr.t := by
   have h_ns : ({ name := "EQUAL" } : Symbol).isNamed "QUOTE" = false ∧
-              ({ name := "EQUAL" } : Symbol).isNamed "IF" = false ∧
-              ({ name := "EQUAL" } : Symbol).isNamed "LET" = false ∧
-              ({ name := "EQUAL" } : Symbol).isNamed "LET*" = false := by decide
+              ({ name := "EQUAL" } : Symbol).isNamed "IF" = false := by decide
   rw [evalOpt_builtin_2 f w env { name := "EQUAL" } t t v v h_ns h_not_def hv hv]
   simp [callBuiltin_equal]
 
@@ -454,9 +452,7 @@ theorem eval_equal_t_implies_eq (f : Nat) (w : World) (env : Env)
       = some SExpr.t) :
     va = vb := by
   have h_ns : (({ name := "EQUAL" } : Symbol)).isNamed "QUOTE" = false ∧
-              (({ name := "EQUAL" } : Symbol)).isNamed "IF" = false ∧
-              (({ name := "EQUAL" } : Symbol)).isNamed "LET" = false ∧
-              (({ name := "EQUAL" } : Symbol)).isNamed "LET*" = false := by decide
+              (({ name := "EQUAL" } : Symbol)).isNamed "IF" = false := by decide
   rw [evalOpt_builtin_2 f w env (({ name := "EQUAL" } : Symbol)) a b va vb h_ns h_not_def ha hb] at h_eq
   -- h_eq : some (callBuiltin "EQUAL" [va, vb]) = some SExpr.t
   simp only [callBuiltin_equal, Option.some.injEq] at h_eq
@@ -472,9 +468,7 @@ theorem not_nil_means_truthy (f : Nat) (w : World) (env : Env)
       = some SExpr.nil) :
     Logic.toBool tv = true := by
   have h_ns : (({ name := "NOT" } : Symbol)).isNamed "QUOTE" = false ∧
-              (({ name := "NOT" } : Symbol)).isNamed "IF" = false ∧
-              (({ name := "NOT" } : Symbol)).isNamed "LET" = false ∧
-              (({ name := "NOT" } : Symbol)).isNamed "LET*" = false := by decide
+              (({ name := "NOT" } : Symbol)).isNamed "IF" = false := by decide
   rw [evalOpt_builtin_1 f w env (({ name := "NOT" } : Symbol)) t tv h_ns h_not_def ht] at h_not
   -- h_not : some (callBuiltin "NOT" [tv]) = some SExpr.nil
   simp only [callBuiltin_not, Option.some.injEq] at h_not
@@ -821,8 +815,7 @@ theorem bindArgs_pair_get_snd (f1 f2 : Symbol) (v1 v2 : SExpr) (hne : f1 ≠ f2)
     the call's variable, so the substitution is the identity). Term-to-term; the
     body's value `v` stays existential (totality). -/
 theorem re_unfold1_var (w : World) (env : Env) (fn formal : Symbol) (av body v : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([formal], body))
     (hclosed : ∀ s ∈ freeVars body, s = formal) (hws : WellScoped body = true)
     (hbind : ∀ f, evalOpt (f + 1) w env (.atom (.symbol formal)) = some av)
@@ -844,8 +837,7 @@ theorem re_unfold1_var (w : World) (env : Env) (fn formal : Symbol) (av body v :
 /-- RUNE `:DEFINITION fn` on two VARIABLE arguments: `(fn x y) ⇒ body`. -/
 theorem re_unfold2_var (w : World) (env : Env) (fn f1 f2 : Symbol) (av1 av2 body v : SExpr)
     (hne : f1 ≠ f2)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([f1, f2], body))
     (hclosed : ∀ s ∈ freeVars body, s = f1 ∨ s = f2) (hws : WellScoped body = true)
     (hbind1 : ∀ f, evalOpt (f + 1) w env (.atom (.symbol f1)) = some av1)

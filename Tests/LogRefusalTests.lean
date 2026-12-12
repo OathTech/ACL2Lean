@@ -61,8 +61,12 @@ private def tamperFailsWith (old new needle : String) : Bool :=
   "DEFUN QUOTE: the name is a special form"
 #guard tamperFailsWith "(:DEFUN MY-APP :FORMALS" "(:DEFUN LAMBDA :FORMALS"
   "DEFUN LAMBDA: the name is a special form"
+-- … and to `LET` / `LET*`: not special forms of the evaluator since
+-- 2026-12-12, and still names ACL2 admits no function under
 #guard tamperFailsWith "(:DEFUN MY-APP :FORMALS" "(:DEFUN LET* :FORMALS"
-  "DEFUN LET*: the name is a special form"
+  "DEFUN LET*: the name is an ACL2 macro"
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS" "(:DEFUN LET :FORMALS"
+  "DEFUN LET: the name is an ACL2 macro"
 -- a ground-zero snapshot of a builtin, with its provenance changed to an
 -- admitted event
 #guard tamperFailsWith

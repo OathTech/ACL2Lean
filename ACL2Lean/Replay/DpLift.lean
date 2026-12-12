@@ -102,8 +102,7 @@ def dpLiftF (vars : List (Symbol × SExpr)) (opq : List (SExpr × SExpr))
     (the fixed table is closed: one `decide`). -/
 theorem dpLiftHeads_not_special :
     ∀ n ∈ dpLiftHeads,
-      ((n == "QUOTE") = false) ∧ ((n == "IF") = false) ∧
-      ((n == "LET") = false) ∧ ((n == "LET*") = false) := by decide
+      ((n == "QUOTE") = false) ∧ ((n == "IF") = false) := by decide
 
 /-- The world shadows none of the DP-lift primitive heads — DECIDABLE, so
     the driver discharges it with one kernel `decide` per world. -/
@@ -192,14 +191,13 @@ theorem dpLiftF_sound (w : World) (env : Env)
     obtain rfl : pkg = "ACL2" := eq_of_beq hpkg
     have hmem : name ∈ dpLiftHeads := by
       simpa using hcont
-    obtain ⟨h1, h2, h3, h4⟩ := dpLiftHeads_not_special name hmem
+    obtain ⟨h1, h2⟩ := dpLiftHeads_not_special name hmem
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
     simp only [hnq, hnif, hprim, ite_true] at h
     obtain ⟨av, hav, hcb⟩ := Option.bind_eq_some_iff.mp h
     exact conv_builtin1 w env _ a av v
-      ⟨by simpa [Symbol.isNamed] using h1, by simpa [Symbol.isNamed] using h2,
-       by simpa [Symbol.isNamed] using h3, by simpa [Symbol.isNamed] using h4⟩
+      ⟨by simpa [Symbol.isNamed] using h1, by simpa [Symbol.isNamed] using h2⟩
       (hns name hmem) (ih1 _ hav) hcb
   | case9 fs hnq hnif hprim a b hfind ih2 ih1 =>
     -- binary primitive via callBuiltin
@@ -210,15 +208,14 @@ theorem dpLiftF_sound (w : World) (env : Env)
     obtain rfl : pkg = "ACL2" := eq_of_beq hpkg
     have hmem : name ∈ dpLiftHeads := by
       simpa using hcont
-    obtain ⟨h1, h2, h3, h4⟩ := dpLiftHeads_not_special name hmem
+    obtain ⟨h1, h2⟩ := dpLiftHeads_not_special name hmem
     intro v h
     rw [dpLiftF.eq_def, hfind] at h
     simp only [hnq, hnif, hprim, ite_true] at h
     obtain ⟨av, hav, h⟩ := Option.bind_eq_some_iff.mp h
     obtain ⟨bv, hbv, hcb⟩ := Option.bind_eq_some_iff.mp h
     exact conv_builtin2 w env _ a b av bv v
-      ⟨by simpa [Symbol.isNamed] using h1, by simpa [Symbol.isNamed] using h2,
-       by simpa [Symbol.isNamed] using h3, by simpa [Symbol.isNamed] using h4⟩
+      ⟨by simpa [Symbol.isNamed] using h1, by simpa [Symbol.isNamed] using h2⟩
       (hns name hmem) (ih2 _ hav) (ih1 _ hbv) hcb
   | case10 fs args hnq hnif hprim hmal1 hmal2 hfind =>
     -- primitive with malformed arity

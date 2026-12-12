@@ -222,7 +222,7 @@ mutual
     | .call f args =>
       EvaluableInAll w args ∧
       ((kname f = "IF" ∧ args.length = 3) ∨
-       (kname f ∉ ["IF", "QUOTE", "LET", "LET*"] ∧
+       (kname f ∉ ["IF", "QUOTE"] ∧
         ∀ vs : List SExpr, vs.length = args.length → (callBuiltin (kname f) vs).isSome) ∨
        (special (kname f) = false ∧ (w.defs.get? (mkSym (kname f))).isSome = true ∧
         Total w (kname f) args.length))
@@ -321,8 +321,8 @@ mutual
         have := denotes_if sym hif hl h3.1 h2.1 h1.1
         rwa [← hif] at this
       · simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hnot
-        obtain ⟨h1, h2, h3, h4⟩ := hnot
-        exact denotes_call (by simp [special, h1, h2, h3, h4]) hl hargs
+        obtain ⟨h1, h2⟩ := hnot
+        exact denotes_call (by simp [special, h1, h2]) hl hargs
           (callOK_builtin hw sym h1 hbuiltin)
       · exact denotes_call hsp hl hargs (callOK_total hw sym hdef htot)
   theorem bridge_world_terms (hw : WorldOK w) (sym : SymPrims) : ∀ ts : List KTerm,

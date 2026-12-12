@@ -201,10 +201,14 @@ private def dfn (name : String) (formals : List Symbol) : Event :=
 #guard stepRefused (dfn "IF" [X]) "defun IF: the name is a special form"
 #guard stepRefused (dfn "QUOTE" [X]) "defun QUOTE: the name is a special form"
 #guard stepRefused (dfn "LAMBDA" [X]) "defun LAMBDA: the name is a special form"
-#guard stepRefused (dfn "LET" [X]) "defun LET: the name is a special form"
-#guard stepRefused (dfn "LET*" [X]) "defun LET*: the name is a special form"
--- every builtin and every special form, at once
-#guard (builtinNames ++ specialFormNames).all fun n =>
+-- `LET` and `LET*` are not special forms of the evaluator (2026-12-12), and
+-- are still not names a book may define: ACL2 rejects the event ("Symbols in
+-- the main Lisp package, such as LET, may not be defined or constrained";
+-- observed 2026-12-12), and the entry points translate a `let` away
+#guard stepRefused (dfn "LET" [X]) "defun LET: the name is an ACL2 macro"
+#guard stepRefused (dfn "LET*" [X]) "defun LET*: the name is an ACL2 macro"
+-- every builtin, special form and translated macro, at once
+#guard (builtinNames ++ specialFormNames ++ translatedMacroNames).all fun n =>
   (World.empty.step (dfn n [X])).toOption.isNone
 -- … wherever the defun sits
 #guard stepRefused (.local (dfn "CAR" [X])) "defun CAR"

@@ -283,3 +283,96 @@ private def bookOk (src : String) : Bool := (bookWorld src).toOption.isSome
 #guard refused ":k" "the keyword :K stands as a form"
 #guard out "(if 't :k '2)" = ":K"
 #guard out "(cons :k '1)" = "(:K . 1)"
+
+-- === THE TRANSLATION (`EntryTerm.translate`; owner ruling 2026-12-12): `let`,
+-- `let*` and lambda applications become CLOSED lambda applications, as
+-- ACL2's translate makes them (`translate11-let`, `make-lambda-term`). The
+-- evaluator has no `LET`; what the entry points evaluate, and what
+-- `World.step` stores as a `defun` body, is this translation.
+--
+-- Each expected term below is what the image returned on 2026-12-12 for
+--   (mv-let (erp val)
+--     (translate-cmp '<form> t nil nil 'top (w state) (default-state-vars t))
+--     (if erp (list :error) val))
+-- (the term `:trans` prints; this is translation with `stobjs-out` `t`, as
+-- for a theorem, and an independent review got the same terms with
+-- `'(nil)`, as for an executable form), fed to `ACL2_CUSTOMIZATION=NONE
+-- acl2/saved_acl2 --no-sysinit`. The forms use quoted constants and function names only,
+-- so that ACL2's translation differs from the form in nothing but the
+-- lambdas; they are open on purpose (the extra formals a closed lambda
+-- gets, and their ORDER, are the point), so `translate` is called without
+-- the static check, which would refuse a free variable. ===
+
+/-- Is the translation of the one form in `s` exactly the term `want`? -/
+private def transIs (s want : String) : Bool :=
+  match Parse.parseOne s, Parse.parseOne want with
+  | .ok form, .ok term =>
+      match translate form with
+      | .ok t => t == term
+      | .error _ => false
+  | _, _ => false
+
+#guard transIs "(let ((x '1)) x)" "((LAMBDA (X) X) '1)"
+#guard transIs "(let ((x '1) (y '2)) (cons x y))" "((LAMBDA (X Y) (CONS X Y)) '1 '2)"
+#guard transIs "(let ((x (cons a b))) (cons x (cons c (cons a d))))"
+  "((LAMBDA (X D A C) (CONS X (CONS C (CONS A D)))) (CONS A B) D A C)"
+#guard transIs "(let () (cons a b))" "((LAMBDA (B A) (CONS A B)) B A)"
+#guard transIs "(let () '5)" "((LAMBDA NIL '5))"
+#guard transIs "(let* () (cons a b))" "(CONS A B)"
+#guard transIs "(let* ((x (cons a 'nil)) (y (cons x b))) (cons y (cons x c)))"
+  "((LAMBDA (X C B) ((LAMBDA (Y C X) (CONS Y (CONS X C))) (CONS X B) C X)) (CONS A 'NIL) C B)"
+#guard transIs "(let* ((x '1) (x (cons x x))) x)" "((LAMBDA (X) ((LAMBDA (X) X) (CONS X X))) '1)"
+#guard transIs "(let* ((x a)) (cons x b))" "((LAMBDA (X B) (CONS X B)) A B)"
+#guard transIs "((lambda (x) (cons x y)) (cons z 'nil))"
+  "((LAMBDA (X Y) (CONS X Y)) (CONS Z 'NIL) Y)"
+#guard transIs "((lambda (x y) (cons x y)) y x)" "((LAMBDA (X Y) (CONS X Y)) Y X)"
+#guard transIs "((lambda () (cons a b)))" "((LAMBDA (B A) (CONS A B)) B A)"
+#guard transIs "(let ((x a)) (let ((y x)) (cons y (cons b x))))"
+  "((LAMBDA (X B) ((LAMBDA (Y X B) (CONS Y (CONS B X))) X X B)) A B)"
+#guard transIs "(if (let ((x a)) x) (let ((x b)) (cons x a)) 'nil)"
+  "(IF ((LAMBDA (X) X) A) ((LAMBDA (X A) (CONS X A)) B A) 'NIL)"
+#guard transIs "(let ((x a)) (if x (cons b c) (cons c b)))"
+  "((LAMBDA (X C B) (IF X (CONS B C) (CONS C B))) A C B)"
+#guard transIs "(let ((x '1)) (cons x '(a b)))" "((LAMBDA (X) (CONS X '(A B))) '1)"
+#guard transIs "(let ((x a) (y a)) (cons x (cons y (cons x a))))"
+  "((LAMBDA (X Y A) (CONS X (CONS Y (CONS X A)))) A A A)"
+#guard transIs "(cons (let ((x a)) x) (let ((a b)) (cons a c)))"
+  "(CONS ((LAMBDA (X) X) A) ((LAMBDA (A C) (CONS A C)) B C))"
+#guard transIs "(let ((x x)) x)" "((LAMBDA (X) X) X)"
+#guard transIs "(let ((x y) (y x)) (cons x y))" "((LAMBDA (X Y) (CONS X Y)) Y X)"
+#guard transIs "(let ((x a)) (let ((x (cons x b))) (cons x c)))"
+  "((LAMBDA (X C B) ((LAMBDA (X C) (CONS X C)) (CONS X B) C)) A C B)"
+#guard transIs "(let ((x (let ((y a)) (cons y b)))) (cons x c))"
+  "((LAMBDA (X C) (CONS X C)) ((LAMBDA (Y B) (CONS Y B)) A B) C)"
+#guard transIs "(let ((x a)) ((lambda (y) (cons x (cons y z))) b))"
+  "((LAMBDA (X Z B) ((LAMBDA (Y Z X) (CONS X (CONS Y Z))) B Z X)) A Z B)"
+#guard transIs "(let* ((x a) (y (let ((x (cons x x))) (cons x b)))) (cons x (cons y c)))"
+  "((LAMBDA (X C B) ((LAMBDA (Y C X) (CONS X (CONS Y C))) ((LAMBDA (X B) (CONS X B)) (CONS X X) B) C X)) A C B)"
+#guard transIs "(let ((x '(let ((y 1)) y))) (cons x (quote (lambda (z) z))))"
+  "((LAMBDA (X) (CONS X '(LAMBDA (Z) Z))) '(LET ((Y 1)) Y))"
+#guard transIs "(cons a (cons b (cons a (cons c b))))" "(CONS A (CONS B (CONS A (CONS C B))))"
+#guard transIs "(equal (car (cons a b)) a)" "(EQUAL (CAR (CONS A B)) A)"
+
+-- what is translated is a term of the evaluator with no `LET` left in it:
+-- the same value as before the evaluator's arms were removed
+#guard out "(let ((x '1) (y '2)) (cons x y))" = "(1 . 2)"
+#guard out "(let ((x '10)) (let ((x '1) (y x)) (cons x y)))" = "(1 . 10)"
+#guard out "(let ((x '10)) (cons x (let* ((x '1) (y x)) (cons x y))))" = "(10 1 . 1)"
+#guard out "(let* ((x '1) (y (cons x x)) (x (cons y x))) x)" = "((1 . 1) . 1)"
+-- a quoted `let` is data, not a form
+#guard out "(car '(let ((x 1)) x))" = "LET"
+-- malformed shapes are errors of `translate` too (the check refuses them first)
+#guard (Parse.parseOne "(let ((x '1)) x x)").toOption.map (fun f => (translate f).toOption.isNone)
+  = some true
+#guard (Parse.parseOne "(let ((x)) x)").toOption.map (fun f => (translate f).toOption.isNone)
+  = some true
+#guard (Parse.parseOne "((lambda (x x) x) '1 '2)").toOption.map
+  (fun f => (translate f).toOption.isNone) = some true
+#guard (Parse.parseOne "((lambda (x) x) '1 '2)").toOption.map
+  (fun f => (translate f).toOption.isNone) = some true
+-- a `defun` body is stored translated (ACL2's stored body is the same term)
+#guard (bookWorld "(defun f (a) (let ((x (cons a a))) (cons x a)))").toOption.map
+    (fun w => (w.defs.get? { name := "F" }).map fun d => toString d.2)
+  = some (some "((LAMBDA (X A) (CONS X A)) (CONS A A) A)")
+#guard (bookWorld "(defun f (a) (let ((x (cons a a))) (cons x a)))").toOption.map
+    (outIn · "(f '1)") = some "((1 . 1) . 1)"

@@ -677,9 +677,7 @@ theorem symbolName_call_none (hSN : w.defs.get? (mkSym "SYMBOL-NAME") = none) (n
   | succ m =>
     have hq : (mkSym "SYMBOL-NAME").isNamed "QUOTE" = false := by decide
     have hi : (mkSym "SYMBOL-NAME").isNamed "IF" = false := by decide
-    have hl : ((mkSym "SYMBOL-NAME").isNamed "LET" || (mkSym "SYMBOL-NAME").isNamed "LET*")
-        = false := by decide
-    simp only [Tm.toSExpr, evalOpt, evalOptStep_cons_symbol, hq, hi, hl, toList?_toSExprs_tm]
+    simp only [Tm.toSExpr, evalOpt, evalOptStep_cons_symbol, hq, hi, toList?_toSExprs_tm]
     cases (args.map Tm.toSExpr).mapM (evalOpt m w env) <;>
       simp [hSN, callBuiltinSym_of_acl2 (s := mkSym "SYMBOL-NAME") rfl, callBuiltin_SYMBOL_NAME]
 
@@ -718,10 +716,8 @@ theorem memberSymbolName_diverges (hSN : w.defs.get? (mkSym "SYMBOL-NAME") = non
       have hsn := symbolName_call_none w hSN j env [Tm.call "CAR" [Tm.var "L"]]
       have hq : (mkSym "EQUAL").isNamed "QUOTE" = false := by decide
       have hi : (mkSym "EQUAL").isNamed "IF" = false := by decide
-      have hl : ((mkSym "EQUAL").isNamed "LET" || (mkSym "EQUAL").isNamed "LET*")
-          = false := by decide
       rw [Tm.toSExpr]
-      simp only [evalOpt, evalOptStep_cons_symbol, hq, hi, hl, toList?_toSExprs_tm,
+      simp only [evalOpt, evalOptStep_cons_symbol, hq, hi, toList?_toSExprs_tm,
         List.map_cons, List.map_nil, List.mapM_cons]
       rw [hsn]
       cases evalOpt j w env (Tm.var "STR").toSExpr <;> simp

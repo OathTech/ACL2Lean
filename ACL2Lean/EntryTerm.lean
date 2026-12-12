@@ -11,11 +11,19 @@
   value wherever the offending part is not evaluated.
 
   `EntryTerm.vars` is the ONE check. It walks the whole form once, refuses
-  what ACL2's translate refuses on the forms the evaluator accepts, and
+  what ACL2's translate refuses on the forms of the entry language, and
   returns the form's free variables. It asks the evaluator's own notions:
-  `legalVariable` for a bare symbol, `lamFormals?` / `letBindersOk` for a
-  binder list, the world and `callBuiltinSym` for a call. It never changes
-  the form: what is evaluated is what was typed.
+  `legalVariable` for a bare symbol, `lamFormals?` for a lambda's formals,
+  the world and `callBuiltinSym` for a call; `letBindersOk` (here) for the
+  binders of a `let`. It never changes the form.
+
+  `EntryTerm.translate` then does the one thing ACL2's translate does to a
+  checked form of this language that changes it: a `let`, a `let*` and a
+  lambda application become CLOSED lambda applications (`translate11-let`,
+  `make-lambda-term`). The evaluator has no `LET` (owner ruling 2026-12-12:
+  it reads translated terms, as ACL2's own evaluator does), so what is
+  evaluated, and what `World.step` stores as a `defun` body, is the
+  translation.
 
   Terms from a proof log are NOT checked here: ACL2 translated them before
   logging them, and they are not surface terms (a translated theorem may
@@ -103,6 +111,20 @@ def callRefusal? (sc : Scope) (s : Symbol) (n : Nat) : Option String :=
 def addVar (s : Symbol) (acc : List Symbol) : List Symbol :=
   if acc.contains s then acc else s :: acc
 
+/-- Are the binders of a surface `let` (`sequential = false`) or `let*`
+    (`sequential = true`) acceptable? Each binding must be a `(var value)`
+    pair whose `var` is a legal variable (`legalVariable`); in a `let` no
+    variable may occur twice (ACL2 rejects it; observed 2026-12-11), while
+    `let*` may rebind (it is nested `let`s). (Until 2026-12-12 this was the
+    evaluator's own check, in its `LET` arm.) -/
+def letBindersOk (sequential : Bool) (bList : List SExpr) : Bool :=
+  match bList.mapM (fun b =>
+    match b.toList? with
+    | some [.atom (.symbol var), _] => some var
+    | _ => none) with
+  | some vars => vars.all legalVariable && (sequential || decide vars.Nodup)
+  | none => false
+
 /-- The variables bound by a checked binder list `((v₁ e₁) … (vₙ eₙ))`. -/
 def boundVars : SExpr → List Symbol
   | .cons (.cons (.atom (.symbol v)) _) rest => v :: boundVars rest
@@ -124,8 +146,8 @@ mutual
 
 /-- THE CHECK. `vars sc form acc` is `acc` extended by the free variables
     of `form`, or the reason `form` is not a term. Each case is one that
-    `translate11` (`acl2/translate.lisp`) branches on, for the forms
-    `evalOptStep` accepts:
+    `translate11` (`acl2/translate.lisp`) branches on, for the forms of
+    the entry language (what `evalOptStep` accepts, and `let` / `let*`):
 
     * an atom: `nil`, a number, string, character or keyword is a constant;
       a symbol is a variable if `legalVariable`, the constant `T` if it is
@@ -289,6 +311,151 @@ def closedRefusal? (w : World) (form : SExpr) : Option String :=
       some s!"global variables, such as {(v :: vs).reverse.map (·.name)}, are not allowed \
               (the form has free variables), in {repr form}"
 
+/-! ## Translation: `let`, `let*` and lambda applications to closed lambdas -/
+
+mutual
+
+/-- ACL2's `all-vars1` (`acl2/axioms.lisp`) on a TRANSLATED term: `acc`
+    with the variables of the term consed on in order of first occurrence
+    (`add-to-set-eq`), so `allVars1 t []` lists them in REVERSE print order.
+    A lambda application contributes its actuals only (`fargs`): a
+    translated lambda is closed. The constants ACL2's translation quotes
+    and this language may leave bare (`T`, a number, …) are not variables
+    either way. -/
+def allVars1 : SExpr → List Symbol → List Symbol
+  | .atom (.symbol s), acc => if legalVariable s then addVar s acc else acc
+  | .cons (.atom (.symbol q)) rest, acc =>
+      if q.isNamed "QUOTE" then acc else allVars1Lst rest acc
+  | .cons (.cons _ _) rest, acc => allVars1Lst rest acc
+  | .cons .nil _, acc => acc
+  | .cons (.atom (.number _)) _, acc => acc
+  | .cons (.atom (.string _)) _, acc => acc
+  | .cons (.atom (.keyword _)) _, acc => acc
+  | .cons (.atom (.char _)) _, acc => acc
+  | .nil, acc => acc
+  | .atom (.number _), acc => acc
+  | .atom (.string _), acc => acc
+  | .atom (.keyword _), acc => acc
+  | .atom (.char _), acc => acc
+
+/-- `all-vars1-lst`: `allVars1` over an argument list, left to right. -/
+def allVars1Lst : SExpr → List Symbol → List Symbol
+  | .cons a rest, acc => allVars1Lst rest (allVars1 a acc)
+  | .nil, acc => acc
+  | .atom _, acc => acc
+
+end
+
+/-- ACL2's `make-lambda-term` (`acl2/translate.lisp`): the application
+    `((LAMBDA formals body) . actuals)` made CLOSED. "body may have free
+    variables that do not belong to formals, and lambdas must be closed in
+    ACL2. We add the necessary extra variables to the end of formals and
+    actuals": the extra variables are `(set-difference-eq (all-vars body)
+    formals)`, in that order, each passed itself. -/
+def mkLambdaTerm (formals : List Symbol) (actuals : List SExpr) (tbody : SExpr) : SExpr :=
+  let extra := (allVars1 tbody []).filter (fun v => !formals.contains v)
+  let sy (s : Symbol) : SExpr := .atom (.symbol s)
+  .cons (SExpr.ofList [sy { name := "LAMBDA" }, SExpr.ofList ((formals ++ extra).map sy), tbody])
+    (SExpr.ofList (actuals ++ extra.map sy))
+
+mutual
+
+/-- THE TRANSLATION of a form `vars` has accepted: what ACL2's translate
+    (`translate11`) makes of it, for the forms of the entry language.
+
+    * `(let ((v e) …) body)` is `((LAMBDA (v … x …) body′) e′ … x …)`
+      (`translate11-let`): the values and the body translated, and the
+      lambda closed by `mkLambdaTerm`. `(let () body)` still makes a lambda,
+      over the body's variables;
+    * `(let* (b₁ … bₙ) body)` is the translation of `(let (b₁) (let* (b₂ … bₙ)
+      body))`, and `(let* () body)` that of `body` (`let*-macro`);
+    * a lambda application `((lambda (v …) body) a …)` is translated as the
+      `let` binding each `v` to its `a`, so an open lambda is closed too;
+    * `(quote x)`, a variable and a constant are themselves; any other call
+      has its arguments translated.
+
+    It does not do the rest of what ACL2's translate does (quote a bare
+    constant, expand a macro: the check has refused every macro but these,
+    and the evaluator reads `1` as it reads `'1`), so on a form that uses
+    only quoted constants the result is ACL2's translation exactly; that is
+    what `Tests/EntryTermTest.lean` pins against the image.
+
+    The check comes first: a shape `vars` refuses is an error here too
+    (never a guess), but with no reason worth showing. -/
+def translate : SExpr → Except String SExpr
+  | .nil => pure .nil
+  | .atom a => pure (.atom a)
+  | .cons (.atom (.symbol s)) argsE =>
+      let form := SExpr.cons (.atom (.symbol s)) argsE
+      if s.isNamed "QUOTE" then pure form
+      else if s.isNamed "LET" then
+        match argsE with
+        | .cons bindings (.cons body .nil) => do
+            let tbody ← translate body
+            let actuals ← translateVals form bindings
+            let bound := boundVars bindings
+            if bound.length = actuals.length then pure (mkLambdaTerm bound actuals tbody)
+            else throw s!"translate: a binding of {repr form} is not a (variable value) pair"
+        | _ => throw s!"translate: {repr form} is not (LET bindings body)"
+      else if s.isNamed "LET*" then
+        match argsE with
+        | .cons bindings (.cons body .nil) => do
+            let tbody ← translate body
+            translateLetStar form bindings tbody
+        | _ => throw s!"translate: {repr form} is not (LET* bindings body)"
+      else do
+        let targs ← translateList form argsE
+        pure (.cons (.atom (.symbol s)) (SExpr.ofList targs))
+  | .cons (.cons (.atom (.symbol lam)) (.cons formalsE (.cons body .nil))) argsE =>
+      let form :=
+        SExpr.cons (.cons (.atom (.symbol lam)) (.cons formalsE (.cons body .nil))) argsE
+      if lam.isNamed "LAMBDA" then
+        match lamFormals? formalsE with
+        | some formals => do
+            let tbody ← translate body
+            let actuals ← translateList form argsE
+            if formals.length = actuals.length then pure (mkLambdaTerm formals actuals tbody)
+            else throw s!"translate: the lambda of {repr form} is not passed as many \
+                          arguments as it has formals"
+        | none => throw s!"translate: the formals of the lambda in {repr form} are not a \
+                           list of distinct legal variables"
+      else throw s!"translate: {repr form} does not begin with a symbol or a LAMBDA expression"
+  | .cons head rest =>
+      throw s!"translate: {repr (SExpr.cons head rest)} does not begin with a symbol or a \
+               LAMBDA expression"
+
+/-- `translate` over the arguments of the call `form`, in order. -/
+def translateList (form : SExpr) : SExpr → Except String (List SExpr)
+  | .nil => pure []
+  | .cons a rest => do
+      let ta ← translate a
+      let trest ← translateList form rest
+      pure (ta :: trest)
+  | .atom _ => throw s!"translate: {repr form} does not end in NIL"
+
+/-- `translate` over the value forms of the bindings of the `LET` `form`. -/
+def translateVals (form : SExpr) : SExpr → Except String (List SExpr)
+  | .nil => pure []
+  | .cons (.cons _ (.cons val .nil)) rest => do
+      let tval ← translate val
+      let trest ← translateVals form rest
+      pure (tval :: trest)
+  | .cons _ _ => throw s!"translate: a binding of {repr form} is not a (variable value) pair"
+  | .atom _ => throw s!"translate: the bindings of {repr form} are not a list"
+
+/-- The translation of `(let* bindings BODY)`, given that of `BODY`: one
+    closed lambda per binding, the first outermost (`let*-macro`). -/
+def translateLetStar (form : SExpr) : SExpr → SExpr → Except String SExpr
+  | .nil, tbody => pure tbody
+  | .cons (.cons (.atom (.symbol v)) (.cons val .nil)) rest, tbody => do
+      let inner ← translateLetStar form rest tbody
+      let tval ← translate val
+      pure (mkLambdaTerm [v] [tval] inner)
+  | .cons _ _, _ => throw s!"translate: a binding of {repr form} is not a (variable value) pair"
+  | .atom _, _ => throw s!"translate: the bindings of {repr form} are not a list"
+
+end
+
 /-- What an entry point makes of one form. -/
 inductive Outcome
   /-- What was evaluated (the form, or the branches a top-level `if`
@@ -306,8 +473,22 @@ inductive Outcome
   | refused (why : String)
   deriving Repr
 
-/-- EVALUATE ONE FORM AT AN ENTRY POINT: refuse it unless it is a closed
-    term (`closedRefusal?`), then `evalOpt` it in the empty environment.
+/-- Check, translate and evaluate one CLOSED form, whole: refuse it unless
+    it is a closed term (`closedRefusal?`), then `evalOpt` its translation
+    (`translate`) in the empty environment. -/
+def evalClosed (fuel : Nat) (w : World) (form : SExpr) : Outcome :=
+  match closedRefusal? w form with
+  | some why => .refused why
+  | none =>
+      match translate form with
+      | .error why => .refused why
+      | .ok term =>
+          match evalOpt fuel w {} term with
+          | some v => .value v
+          | none => .stuck
+
+/-- EVALUATE ONE FORM AT AN ENTRY POINT: `evalClosed`, with ACL2's lazy
+    top-level `if`.
 
     ACL2's own exception is kept (`trans-eval0`): a TOP-LEVEL `(if c t e)`
     is not translated whole. Its test is translated and evaluated, and
@@ -319,24 +500,16 @@ inductive Outcome
     expands to `body`: `(let* () (if 'nil zz '2))` is 2. (`LET*` is the one
     macro of the entry language.) -/
 def evalTop (fuel : Nat) (w : World) (form : SExpr) : Outcome :=
-  let whole : Outcome :=
-    match closedRefusal? w form with
-    | some why => .refused why
-    | none =>
-        match evalOpt fuel w {} form with
-        | some v => .value v
-        | none => .stuck
+  let whole : Outcome := evalClosed fuel w form
   match form with
   | .cons (.atom (.symbol s)) (.cons a (.cons b rest)) =>
       if s.isNamed "IF" then
         match rest with
         | .cons e .nil =>
-            match closedRefusal? w a with
-            | some why => .refused why
-            | none =>
-                match evalOpt fuel w {} a with
-                | some cv => if Logic.toBool cv then evalTop fuel w b else evalTop fuel w e
-                | none => .stuck
+            match evalClosed fuel w a with
+            | .refused why => .refused why
+            | .stuck => .stuck
+            | .value cv => if Logic.toBool cv then evalTop fuel w b else evalTop fuel w e
         | _ => whole
       else if s.isNamed "LET*" then
         match a, rest with
@@ -473,7 +646,10 @@ def cliqueOf (events : List Event) : Except String (List (Symbol × Nat)) :=
     or a body with `pi` in a branch had a value wherever evaluation did not
     reach the fault. The body may call the function itself and the other
     members of its `mutual-recursion`, and functions the world already
-    holds; a forward reference is refused, as in ACL2. (The world is not
+    holds; a forward reference is refused, as in ACL2. What is installed is
+    the body's TRANSLATION (`EntryTerm.translate`; 2026-12-12), as in ACL2,
+    whose stored body has a closed lambda application for each `let`: the
+    evaluator has no `LET`. (The world is not
     always ACL2's: `local` and `encapsulate` are flattened here, so a
     definition ACL2 would have dropped at the end of its scope is still
     there to be called, BUG-048, and a name ACL2 itself defines is not
@@ -498,7 +674,10 @@ partial def stepIn (clique : List (Symbol × Nat)) (w : World) (event : Event) :
           let defining := if clique.isEmpty then [(name, formals.length)] else clique
           match EntryTerm.defunBodyRefusal? { world := w, defining } formals decls body with
           | some why => throw s!"defun {name.name}: {why}"
-          | none => pure { w with defs := w.defs.insert name (formals, body) }
+          | none =>
+              match EntryTerm.translate body with
+              | .error why => throw s!"defun {name.name}: {why}"
+              | .ok tbody => pure { w with defs := w.defs.insert name (formals, tbody) }
   | .defthm name info => pure { w with theorems := w.theorems.insert name info }
   | .defmacro name formals _ _ body =>
       pure { w with macros := w.macros.insert name (formals, body) }

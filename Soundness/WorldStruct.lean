@@ -98,11 +98,12 @@ def reservedNames : List String :=
       decidable condition: each such definition is ACL2's own
       (`KestrelCompat`).
 
-    The other special forms (`QUOTE`, `LET`, `LET*`, `LAMBDA`) need not be
-    excluded here: a definition under one of them gets a meaning in the
-    structure, and calls of them are outside the terms the evaluator
-    theorems cover (`special`). The log parser refuses all of these names
-    (`defunNameRefusal?`). -/
+    The other special forms (`QUOTE`, `LAMBDA`) need not be excluded here:
+    a definition under one of them gets a meaning in the structure, and
+    calls of them are outside the terms the evaluator theorems cover
+    (`special`). `LET` and `LET*` are not special forms (2026-12-12): a
+    function of that name is a function like any other. The log parser
+    refuses all four names (`defunNameRefusal?`). -/
 structure WorldOK (w : World) : Prop where
   noShadow : ∀ f vs v, callBuiltin f vs = some v → w.defs.get? (mkSym f) = none
   reserved : ∀ f ∈ reservedNames, w.defs.get? (mkSym f) = none

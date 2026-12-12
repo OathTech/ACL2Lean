@@ -54,8 +54,7 @@ theorem conv_if_split (w : World) (env : Env) (c t e vc : SExpr)
     argument's value) converge — ∃N∃v walk form. -/
 theorem conv_defn_1_ex (w : World) (env : Env) (s : Symbol) (formal : Symbol)
     (body arg av : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (harg : ∃ N, ∀ f ≥ N, evalOpt f w env arg = some av)
     (hbody : ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w (bindArgs [formal] [av]) body = some v) :
@@ -69,8 +68,7 @@ theorem conv_defn_1_ex (w : World) (env : Env) (s : Symbol) (formal : Symbol)
     argument values) converge — ∃N∃v walk form. -/
 theorem conv_defn_2_ex (w : World) (env : Env) (s : Symbol)
     (formal1 formal2 : Symbol) (body arg1 arg2 av1 av2 : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (h1 : ∃ N, ∀ f ≥ N, evalOpt f w env arg1 = some av1)
     (h2 : ∃ N, ∀ f ≥ N, evalOpt f w env arg2 = some av2)
@@ -230,8 +228,7 @@ theorem conv_if_split_ex (w : World) (env : Env) (c t e : SExpr)
     characterization (the dpUnary rfl lemma). -/
 theorem conv_builtin1_ex (w : World) (env : Env) (s : Symbol) (a : SExpr)
     (g : SExpr → SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_no : w.defs.get? s = none)
     (hg : ∀ v, callBuiltinSym s [v] = some (g v))
     (ha : ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env a = some v) :
@@ -244,8 +241,7 @@ theorem conv_builtin1_ex (w : World) (env : Env) (s : Symbol) (a : SExpr)
 /-- A 2-ary BUILTIN call converges when its arguments do (∃N∃v walk form). -/
 theorem conv_builtin2_ex (w : World) (env : Env) (s : Symbol) (a b : SExpr)
     (g : SExpr → SExpr → SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_no : w.defs.get? s = none)
     (hg : ∀ u v, callBuiltinSym s [u, v] = some (g u v))
     (ha : ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env a = some v)
@@ -263,8 +259,7 @@ theorem conv_builtin2_ex (w : World) (env : Env) (s : Symbol) (a b : SExpr)
     at every argument value — the capper the totality prover applies; the
     driver supplies `hbody` as the body walk λ-abstracted over the value. -/
 theorem totality_1_of_body (w : World) (s : Symbol) (formal : Symbol) (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal], body))
     (hbody : ∀ av : SExpr, ∃ N, ∃ v, ∀ f ≥ N,
       evalOpt f w (bindArgs [formal] [av]) body = some v) :
@@ -279,8 +274,7 @@ theorem totality_1_of_body (w : World) (s : Symbol) (formal : Symbol) (body : SE
 /-- TOTALITY of a NON-RECURSIVE 2-ary defined fn (see `totality_1_of_body`). -/
 theorem totality_2_of_body (w : World) (s : Symbol) (formal1 formal2 : Symbol)
     (body : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h_def : w.defs.get? s = some ([formal1, formal2], body))
     (hbody : ∀ av1 av2 : SExpr, ∃ N, ∃ v, ∀ f ≥ N,
       evalOpt f w (bindArgs [formal1, formal2] [av1, av2]) body = some v) :
@@ -471,8 +465,7 @@ theorem re_conv_consp (w : World) (env : Env) (a : SExpr)
     convergence at the `bindArgs` env (which mentions the obtained arg value `av`), so
     the driver needs no `Exists.elim` of its own. -/
 theorem re_unfold1_conv (w : World) (env : Env) (fn formal : Symbol) (body arg : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([formal], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [formal]) (hws : WellScoped body = true)
     (harg : ∃ N, ∃ av, ∀ f ≥ N, evalOpt f w env arg = some av)

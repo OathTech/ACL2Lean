@@ -52,8 +52,9 @@ end
 abbrev Oracle := String → List SExpr → Option SExpr
 
 /-- The names `evalOptStep` treats as special forms before it looks for a
-    function. -/
-def special (f : String) : Bool := f == "QUOTE" || f == "IF" || f == "LET" || f == "LET*"
+    function. (`LET` and `LET*` were two more until 2026-12-12; the
+    evaluator now reads a call of either as any other call.) -/
+def special (f : String) : Bool := f == "QUOTE" || f == "IF"
 
 mutual
   /-- Fuel-free evaluation of a `Tm`, calls answered by the oracle. Unbound
@@ -113,12 +114,10 @@ theorem evalOpt_call (n : Nat) (w : World) (env : Env) (f : String) (args : List
     (hargs : args.mapM (evalOpt n w env) = some vs) :
     evalOpt (n + 1) w env (.cons (.atom (.symbol (mkSym f))) argsE) = applyFn n w f vs := by
   simp only [special, Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq] at hsp
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := hsp
+  obtain ⟨h1, h2⟩ := hsp
   have hq : (mkSym f).isNamed "QUOTE" = false := by simp [Symbol.isNamed, h1]
   have hi : (mkSym f).isNamed "IF" = false := by simp [Symbol.isNamed, h2]
-  have hl : ((mkSym f).isNamed "LET" || (mkSym f).isNamed "LET*") = false := by
-    simp [Symbol.isNamed, h3, h4]
-  simp only [evalOpt, evalOptStep_cons_symbol, hq, hi, hl, hlist]
+  simp only [evalOpt, evalOptStep_cons_symbol, hq, hi, hlist]
   simp only [Bool.false_eq_true, ↓reduceIte]
   rw [hargs]
   simp only [applyFn, Option.bind_eq_bind, Option.bind_some]

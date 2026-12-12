@@ -243,7 +243,7 @@ EvaluableDefs t`, so builtin-only terms are covered in these worlds too; the
 empty-world theorems of item 5 are unchanged.
 
 Dispatch order matters to the statement and is handled, not assumed away:
-`evalOptStep` tries the special forms `QUOTE`/`IF`/`LET`/`LET*`, then the world
+`evalOptStep` tries the special forms `QUOTE`/`IF`, then the world
 definition, then `callBuiltin`, all by NAME; `ourFn` tries `IF`, then
 `callBuiltin`, then `defFn`. They agree on `EvaluableDefs` terms because the
 world shadows no builtin (`HasKestrelDefs.noShadow`) and none of the 15 names
@@ -288,8 +288,10 @@ there and the function is not `Total` (`memberSymbolName_not_total`); it
 therefore has no definitional
 axiom from the world, and the structure reads it as `Ext.memberSymbolName`
 (which satisfies the Kestrel axiom). The other special-form names (`QUOTE`,
-`LET`, `LET*`, `LAMBDA`) need not be excluded for the model statements;
-calls of them are outside the evaluator-form statements.
+`LAMBDA`) need not be excluded for the model statements; calls of them are
+outside the evaluator-form statements. (`LET` and `LET*` are not special
+forms since 2026-12-12: the evaluator has no arm for them, so `special`
+and the `Evaluable*` side conditions name only `IF` and `QUOTE`.)
 
 **Definitional axioms.** `Denotes w S b B`: under any valuation `ρ` and any
 environment binding `B`'s variables as `ρ` values them, `evalOpt` converges
@@ -312,7 +314,7 @@ Refused (`none`, never a stand-in): a bare symbol that is not a legal
 variable (bare `T` included: a logged term has `'T`); quoted symbols other
 than `T`/`NIL`
 and keywords (their Kestrel terms are `INTERN-IN-PACKAGE-OF-SYMBOL` calls;
-not done), rational and complex constants, `LET`/`LET*`, the variadic
+not done), rational and complex constants, the variadic
 builtin `LIST`, symbols outside the ACL2 package or with non-ASCII names, a
 lambda with an unused formal or a free variable, and calls of anything not
 listed. `defAxioms w tot : Finset KFormula` is the set of `f(xs) = B` for

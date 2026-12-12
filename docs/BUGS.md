@@ -652,6 +652,10 @@ while the LAMBDA arm's `bindArgsOver` is first-formal-wins
 (2026-07-25; the LET side is pre-S2, the lambda side widened it). Fix
 direction: refuse duplicate bound variables in both arms (`none`), matching
 translate — a well-formedness check, not a semantics choice.
+Since 2026-12-12 there is one arm: the evaluator has no surface `LET` /
+`LET*` arm, and the entry points translate a binding form to a lambda
+application (`EntryTerm.translate`), after the static pass has refused a
+duplicate binder.
 
 ## BUG-017 — builtin dispatch keys on symbol NAME only, dropping the package
 Status: fixed
@@ -1235,6 +1239,10 @@ over its formals (BUG-043). ACL2 rejects more, observed in
 `(defun f (x) (f x))` ("Translate failed to determine the output signature
 of F"), so a call of it has no value here (`<stuck>`) where ACL2 has no
 such function;
+`(defun let (x) x)` ("Symbols in the main Lisp package, such as LET, may
+not be defined or constrained"), refused here for `LET` and `LET*` since
+2026-12-12 (`translatedMacroNames`), as the builtin and special-form
+names already were;
 `(defun f (x y) (if (consp x) (f (cdr x) y) '0))` ("The second formal of F,
 Y, is irrelevant but not declared to be irrelevant"); and a differing
 redefinition (BUG-039). A `defthm` is stored unread, where ACL2 translates
@@ -1325,10 +1333,12 @@ by `(thm (equal (cdr (cons x y)) y))`, captured with the pinned image
 step, whose `:INPUTCLAUSE` is the `cdr` clause and whose `:REWRITES` begin
 with INH1's `(:REWRITE CAR-CONS)` step on `(CAR (CONS X Y))`; then the
 `thm`'s `(:QED)`. So the structured rewrite accumulator is not cleared when
-the step that would flush it is not printed, and INH1's block is closed by
-another proof. Before 2026-12-12 `buildDevelopment` took that block as
-INH1's proof, with the `cdr` clause as the replayed statement; it now
-refuses the log (the root clause is not INH1's `:TFORMULA`). Still open:
+the step that would flush it is not printed, and INH1's block is left to
+be closed by another proof. Neither log I could make this way loads: with
+a `thm` after it the parser stops at the prose line `thm` prints, and with
+a `defthm` after it `buildDevelopment` stops at INH1's missing `(:QED)`
+(both refusals are older than the root-clause check of 2026-12-12, which
+would also refuse a block closed by a proof of another statement). Open:
 the stale rewrite steps in the following step, and that a book inhibiting
 proof output cannot be captured. Fix direction: in the fork, emit
 structured events regardless of `inhibit-output-lst`, or refuse the capture.

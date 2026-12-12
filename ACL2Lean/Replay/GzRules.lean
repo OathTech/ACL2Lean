@@ -60,9 +60,7 @@ private def qT : SExpr :=
 /-- LEXORDER's head-symbol side conditions for `conv_builtin2`. -/
 private theorem lex_ns :
     (Symbol.isNamed { name := "LEXORDER" } "QUOTE" = false) ∧
-    (Symbol.isNamed { name := "LEXORDER" } "IF" = false) ∧
-    (Symbol.isNamed { name := "LEXORDER" } "LET" = false) ∧
-    (Symbol.isNamed { name := "LEXORDER" } "LET*" = false) := by decide
+    (Symbol.isNamed { name := "LEXORDER" } "IF" = false) := by decide
 
 /-- `(LEXORDER a b)` on VARIABLE arguments converges to the primitive's
     value on the env lookups (the builtin dispatch under no-shadow). -/
@@ -536,8 +534,7 @@ theorem gz_rule_equal_if_lift (w : World)
     driver's own pinned convergence for the emitted right-hand side. -/
 theorem gz_linear_defn_branch (w : World) (env : Env) (fn formal xv : Symbol)
     (body test rhs els tv rv : SExpr)
-    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false ∧
-           fn.isNamed "LET" = false ∧ fn.isNamed "LET*" = false)
+    (hns : fn.isNamed "QUOTE" = false ∧ fn.isNamed "IF" = false)
     (hdef : w.defs.get? fn = some ([formal], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [formal])
     (hws : WellScoped body = true)

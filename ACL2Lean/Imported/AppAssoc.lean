@@ -68,36 +68,25 @@ private theorem formula_decomp :
     app_assocFormula = equalOf (appOf (appOf aT bT) cT) (appOf aT (appOf bT cT)) := rfl
 
 private theorem app_not_special :
-    app_sym.isNamed "QUOTE" = false ∧ app_sym.isNamed "IF" = false ∧
-    app_sym.isNamed "LET" = false ∧ app_sym.isNamed "LET*" = false := by decide
+    app_sym.isNamed "QUOTE" = false ∧ app_sym.isNamed "IF" = false := by decide
 private theorem consp_not_special :
     ({ name := "CONSP" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CONSP" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CONSP" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CONSP" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CONSP" } : Symbol).isNamed "IF" = false := by decide
 private theorem equal_not_special :
     ({ name := "EQUAL" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "EQUAL" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "EQUAL" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "EQUAL" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "EQUAL" } : Symbol).isNamed "IF" = false := by decide
 
 private theorem car_not_special :
     ({ name := "CAR" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CAR" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CAR" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CAR" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CAR" } : Symbol).isNamed "IF" = false := by decide
 private theorem cdr_not_special :
     ({ name := "CDR" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CDR" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CDR" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CDR" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CDR" } : Symbol).isNamed "IF" = false := by decide
 private theorem cons_not_special :
     ({ name := "CONS" } : Symbol).isNamed "QUOTE" = false ∧
-    ({ name := "CONS" } : Symbol).isNamed "IF" = false ∧
-    ({ name := "CONS" } : Symbol).isNamed "LET" = false ∧
-    ({ name := "CONS" } : Symbol).isNamed "LET*" = false := by decide
+    ({ name := "CONS" } : Symbol).isNamed "IF" = false := by decide
 
-private theorem appBody_nolet : WellScoped appBody = true := by decide
+private theorem appBody_wellScoped : WellScoped appBody = true := by decide
 private theorem appBody_fv : ∀ s ∈ freeVars appBody, s ∈ [x_sym, y_sym] := by decide
 
 /-! ## Native-theorem bridge (append associativity → `List.append_assoc`)

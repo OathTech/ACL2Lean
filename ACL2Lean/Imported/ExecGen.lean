@@ -699,8 +699,7 @@ behind. -/
 
 theorem evalOpt_app1_args (f : Nat) (w : World) (env : Env)
     (s : Symbol) (a1 v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : evalOpt (f + 1) w env
       (.cons (.atom (.symbol s)) (.cons a1 .nil)) = some v) :
     ∃ u, evalOpt f w env a1 = some u := by
@@ -710,9 +709,9 @@ theorem evalOpt_app1_args (f : Nat) (w : World) (env : Env)
             (.cons (.atom (.symbol s)) (.cons a1 .nil)) from rfl] at h
   unfold evalOptStep at h
   simp only [Symbol.isNamed, SExpr.toList?] at h
-  obtain ⟨hq, hi, hl, hls⟩ := h_ns
-  simp only [Symbol.isNamed] at hq hi hl hls
-  simp only [hq, hi, hl, hls, Bool.or_eq_true, Bool.false_eq_true, or_self,
+  obtain ⟨hq, hi⟩ := h_ns
+  simp only [Symbol.isNamed] at hq hi
+  simp only [hq, hi, Bool.false_eq_true,
              ↓reduceIte] at h
   cases hu1 : evalOpt f w env a1 with
   | none => simp [List.mapM, List.mapM.loop, hu1] at h
@@ -720,8 +719,7 @@ theorem evalOpt_app1_args (f : Nat) (w : World) (env : Env)
 
 theorem conv_args1_of_conv_app (w : World) (env : Env) (s : Symbol)
     (a1 v : SExpr)
-    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false ∧
-            s.isNamed "LET" = false ∧ s.isNamed "LET*" = false)
+    (h_ns : s.isNamed "QUOTE" = false ∧ s.isNamed "IF" = false)
     (h : ∃ N, ∀ f ≥ N, evalOpt f w env
       (.cons (.atom (.symbol s)) (.cons a1 .nil)) = some v) :
     ∃ N, ∃ u, ∀ f ≥ N, evalOpt f w env a1 = some u := by

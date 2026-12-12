@@ -49,7 +49,6 @@ theorem fuelEq_fnalias_lift_const
     (σ : List (Symbol × List Symbol × SExpr)) (w w' : World)
     (hσdef : ∀ e ∈ σ, w'.defs.get? e.1 = some (e.2.1, e.2.2))
     (hσns : ∀ e ∈ σ, (e.1.isNamed "QUOTE" || e.1.isNamed "IF" ||
-      e.1.isNamed "LET" || e.1.isNamed "LET*" ||
       e.1.isNamed "LAMBDA") = false)
     (hσws : ∀ e ∈ σ, WellScoped e.2.2 = true)
     (hσcl : ∀ e ∈ σ, (freeVars e.2.2).all (fun x => e.2.1.contains x) = true)
@@ -95,7 +94,6 @@ theorem fuelEq_fnalias_lift
     (σ : List (Symbol × List Symbol × SExpr)) (w w' : World)
     (hσdef : ∀ e ∈ σ, w'.defs.get? e.1 = some (e.2.1, e.2.2))
     (hσns : ∀ e ∈ σ, (e.1.isNamed "QUOTE" || e.1.isNamed "IF" ||
-      e.1.isNamed "LET" || e.1.isNamed "LET*" ||
       e.1.isNamed "LAMBDA") = false)
     (hσws : ∀ e ∈ σ, WellScoped e.2.2 = true)
     (hσcl : ∀ e ∈ σ, (freeVars e.2.2).all (fun x => e.2.1.contains x) = true)
@@ -139,7 +137,6 @@ theorem conv_defcall (w : World) (env : Env) (s : Symbol)
     (argsExpr : SExpr) (args vals : List SExpr)
     (formals : List Symbol) (body : SExpr) (v : SExpr)
     (hq : s.isNamed "QUOTE" = false) (hif : s.isNamed "IF" = false)
-    (hlet : (s.isNamed "LET" || s.isNamed "LET*") = false)
     (hal : argsExpr.toList? = some args)
     (hget : w.defs.get? s = some (formals, body))
     (hlen : formals.length = vals.length)
@@ -157,9 +154,7 @@ theorem conv_defcall (w : World) (env : Env) (s : Symbol)
   show evalOptStep (evalOpt g) w env _ = some v
   simp only [evalOptStep_cons_symbol,
     ite_eq_right (by simp [hq] : ¬(s.isNamed "QUOTE" = true)),
-    ite_eq_right (by simp [hif] : ¬(s.isNamed "IF" = true)),
-    ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
-      ¬((s.isNamed "LET" || s.isNamed "LET*") = true)), hal]
+    ite_eq_right (by simp [hif] : ¬(s.isNamed "IF" = true)), hal]
   rw [hm g (by omega), hget]
   have hfin : (if formals.length = vals.length then
       evalOpt g w (bindArgs formals vals) body
@@ -176,7 +171,6 @@ theorem wrapper_total_1 (w : World) (fn g x : Symbol)
     (hdef : w.defs.get? fn = some ([x],
       .cons (.atom (.symbol g)) (.cons (.atom (.symbol x)) .nil)))
     (hq : fn.isNamed "QUOTE" = false) (hif : fn.isNamed "IF" = false)
-    (hlet : (fn.isNamed "LET" || fn.isNamed "LET*") = false)
     (hxlv : legalVariable x = true)
     (hg : ∀ (env : Env) (a : SExpr),
       (∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env a = some v) →
@@ -202,7 +196,7 @@ theorem wrapper_total_1 (w : World) (fn g x : Symbol)
   obtain ⟨Ng, vg, hgv⟩ := hg (bindArgs [x] [va]) (.atom (.symbol x)) hx
   obtain ⟨N', h'⟩ := conv_defcall w env fn (.cons a .nil) [a] [va] [x]
     (.cons (.atom (.symbol g)) (.cons (.atom (.symbol x)) .nil)) vg
-    hq hif hlet (by simp [SExpr.toList?]) hdef (by simp) (by simp)
+    hq hif (by simp [SExpr.toList?]) hdef (by simp) (by simp)
     (by
       intro p hp
       have : p = (a, va) := by simpa [List.zip_cons_cons] using hp
@@ -218,7 +212,6 @@ theorem defcall_body_inversion (w : World) (env : Env) (s : Symbol)
     (argsExpr : SExpr) (args : List SExpr)
     (formals : List Symbol) (body : SExpr) (v : SExpr)
     (hq : s.isNamed "QUOTE" = false) (hif : s.isNamed "IF" = false)
-    (hlet : (s.isNamed "LET" || s.isNamed "LET*") = false)
     (hal : argsExpr.toList? = some args)
     (hget : w.defs.get? s = some (formals, body))
     (hconv : ∃ N, ∀ f ≥ N,
@@ -234,9 +227,7 @@ theorem defcall_body_inversion (w : World) (env : Env) (s : Symbol)
     = evalOptStep (evalOpt N) w env _ from rfl] at h
   simp only [evalOptStep_cons_symbol,
     ite_eq_right (by simp [hq] : ¬(s.isNamed "QUOTE" = true)),
-    ite_eq_right (by simp [hif] : ¬(s.isNamed "IF" = true)),
-    ite_eq_right (by simp [Bool.or_eq_true] at hlet ⊢; exact hlet :
-      ¬((s.isNamed "LET" || s.isNamed "LET*") = true)), hal] at h
+    ite_eq_right (by simp [hif] : ¬(s.isNamed "IF" = true)), hal] at h
   revert h
   cases hmap : args.mapM (fun a => evalOpt N w env a) with
   | none => intro h; exact absurd h (by simp)
@@ -266,7 +257,6 @@ theorem total_fnalias_transport (names : List Symbol) (w w' : World)
     (hw : aliasFreeWorld names w = true)
     (fn x : Symbol) (body : SExpr)
     (hq : fn.isNamed "QUOTE" = false) (hif : fn.isNamed "IF" = false)
-    (hlet : (fn.isNamed "LET" || fn.isNamed "LET*") = false)
     (hget : w.defs.get? fn = some ([x], body))
     (hfnFree : names.contains fn = false)
     (hbodyFree : fnFreeTerm names body = true)
@@ -292,7 +282,7 @@ theorem total_fnalias_transport (names : List Symbol) (w w' : World)
     (.cons (.cons (.atom (.symbol { name := "QUOTE" }))
       (.cons va .nil)) .nil)
     [.cons (.atom (.symbol { name := "QUOTE" })) (.cons va .nil)]
-    [x] body v hq hif hlet (by simp [SExpr.toList?]) hget ⟨Nc, hc⟩
+    [x] body v hq hif (by simp [SExpr.toList?]) hget ⟨Nc, hc⟩
   -- the single bound value IS va (quote determinism)
   obtain ⟨u, rfl⟩ : ∃ u, vals = [u] := by
     match vals, hlen with
@@ -318,7 +308,7 @@ theorem total_fnalias_transport (names : List Symbol) (w w' : World)
       rw [evalOpt_fnfree_agree names w w' hagree hw f _ body hbodyFree]
       exact hb f hf
   obtain ⟨N', h'⟩ := conv_defcall w' env fn (.cons a .nil) [a] [u] [x]
-    body v hq hif hlet (by simp [SExpr.toList?])
+    body v hq hif (by simp [SExpr.toList?])
     (by rw [hagree fn hfnFree]; exact hget) (by simp) (by simp)
     (by
       intro p hp
