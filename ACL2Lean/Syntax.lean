@@ -868,8 +868,8 @@ instance : Inhabited World :=
 namespace World
 
 /-- The world with no definitions. (Installing events into a world,
-    `World.step` / `replay` / `extend`, is in `ACL2Lean/EvalOpt.lean`, beside
-    the evaluator whose names and binders a definition must respect.) -/
+    `World.step` / `replay` / `extend`, is in `ACL2Lean/EntryTerm.lean`,
+    beside the check a book's definitions must pass.) -/
 def empty : World := { package := {}, defs := {}, macros := {} }
 
 /-- A world that is just its function map (all other fields default/empty). `evalOpt`

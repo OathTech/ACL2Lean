@@ -53,43 +53,58 @@ private partial def readStdinBytes : IO ByteArray := do
   loop ByteArray.empty
 
 /-- Evaluate a STREAM of s-expression forms against a fixed world, printing one
-    value per form — the same "forms in → values out" interface ACL2 presents
+    outcome per form — the same "forms in → values out" interface ACL2 presents
     when you pipe forms to its stdin. This is what makes the Lean interpreter
     differentially comparable to ACL2 as a peer: feed both the same corpus of
-    forms, diff the two value streams. Each form's value is printed on its own
-    line (a form that fails to converge prints `<stuck>`), so line N of the
-    output corresponds to form N of the input. NOTE: this is a plain
-    interpreter capability (batch evaluation) — it carries NO test/expectation
-    logic; comparison lives entirely in the external differential manager. -/
+    forms, diff the two value streams. Line N of the output is the outcome of
+    form N of the input: its value; `<stuck>` (a closed term the evaluator
+    gave no value at the fuel); or `<refused>` (not a closed term of the entry
+    language: `EntryTerm.evalForm`, the static pass ACL2's translate makes
+    before it evaluates; the reason goes to stderr). The stream is always
+    read to its end, so the lines stay aligned; if any form was refused the
+    command then FAILS (exit status 1). NOTE: this is a plain interpreter
+    capability (batch evaluation) — it carries NO test/expectation logic;
+    comparison lives entirely in the external differential manager. -/
 private def evalFormStream (w : ACL2.World) (input : ByteArray) : IO Unit := do
   match ACL2.Parse.parseAllBytes input with
   | .error e => throw (IO.userError s!"Parse error: {e}")
   | .ok forms =>
       let fuel := 100000
+      let mut refused := 0
       for form in forms do
-        match ACL2.evalOpt fuel w {} form with
-        | none => putValueLine "<stuck>"
-        | some res => putValueLine s!"{repr res}"
+        match ACL2.EntryTerm.evalForm fuel w form with
+        | .value res => putValueLine s!"{repr res}"
+        | .stuck => putValueLine "<stuck>"
+        | .refused why =>
+            putValueLine "<refused>"
+            IO.eprintln s!"Refused: {why}"
+            refused := refused + 1
+      if refused > 0 then
+        throw (IO.userError s!"{refused} form(s) refused: not closed terms of the entry \
+                               language")
 
 /-- Evaluate the ONE expression in `exprStr` against `w` and print its
     value. The text must hold exactly one form (`Parse.parseOne`): until
     2026-12-11 everything after the first form was ignored, so
-    `eval "(car '(1 2)) junk ("` printed 1. A parse error, trailing input and
-    a term with no value each fail the command (exit status 1); the first
-    and last used to print to stderr and exit 0. -/
+    `eval "(car '(1 2)) junk ("` printed 1. A parse error, trailing input, a
+    form that is not a closed term (`EntryTerm.evalForm`; until 2026-12-12
+    `eval "(cons '1 (if 'nil zz '2))"` printed `(1 . 2)`) and a term with no
+    value each fail the command (exit status 1). -/
 private def evalOneForm (w : ACL2.World) (exprStr : String) : IO Unit := do
   match ACL2.Parse.parseOne exprStr with
   | .error e => throw (IO.userError s!"Parse error: {e}")
   | .ok sexpr =>
       let fuel := 100000
-      match ACL2.evalOpt fuel w {} sexpr with
-      | none => throw (IO.userError s!"Eval: no value at fuel {fuel} (a refused or \
-                                      unmodelled term, or one needing more fuel)")
-      | some res => putValueLine s!"{repr res}"
+      match ACL2.EntryTerm.evalForm fuel w sexpr with
+      | .refused why => throw (IO.userError s!"Refused: {why}")
+      | .stuck => throw (IO.userError s!"Eval: no value at fuel {fuel} (an unmodelled \
+                                         computation, or one needing more fuel)")
+      | .value res => putValueLine s!"{repr res}"
 
 /-- The world a book's events build, or a failed command: `World.replay`
     refuses a `defun` that redefines an evaluator builtin or special form,
-    or whose formals ACL2 rejects. -/
+    whose formals ACL2 rejects, or whose body is not a term over its
+    formals (`EntryTerm.defunBodyRefusal?`). -/
 private def loadWorld (evs : List ACL2.Event) : IO ACL2.World :=
   match ACL2.World.replay evs with
   | .ok w => pure w

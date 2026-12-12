@@ -74,12 +74,15 @@ converge) / `<refused>` (a read/translate/parse error). `<stuck>` and
 | `known-bug lean <outcome>` | KNOWN divergence: Lean's outcome (a value, or `<refused>`) differs from ACL2 | FAIL if Lean's outcome ≠ `<outcome>` (behavior changed — likely fixed → reclassify) |
 | `refuse`                   | ill-formed / rejected form; BOTH interpreters must decline         | FAIL if either produces a value (ACL2 not actually refusing, or Lean too permissive → known-bug) |
 
-`refuse` is a **both-decline** check, not a **same-reason** check: ACL2 refuses
-at translate time (arity/syntax) while Lean may decline as `<stuck>` (no rule /
-fuel) or `<refused>` (parse error) — the harness does not require the reasons to
-match, only that neither produces a value. Tightening this to reason-matching
-would need the Lean interpreter to distinguish "rejected" from "did not
-converge" per form (an interpreter change, deferred).
+`refuse` is a **both-decline** check, not a **same-reason** check: the harness
+does not require the reasons to match, only that neither produces a value.
+Since 2026-12-12 the Lean interpreter does tell the two apart per form: it
+prints `<refused>` for a form that is not a closed term of its entry language
+(the static pass ACL2's translate makes; `ACL2Lean/EntryTerm.lean`), with the
+reason on stderr, and `<stuck>` for a closed term the evaluator gave no value
+at its fuel. In batch mode it reads the stream to its end, so the lines stay
+aligned, and then exits non-zero if any form was refused. A parse error still
+aborts the stream (hence `;@isolate`).
 
 The gate stays **green** while `unsupported`/`known-bug`/`refuse` merely
 *document* the not-yet-faithful surface, but goes **red** on any *change* — a

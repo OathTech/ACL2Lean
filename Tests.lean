@@ -4,6 +4,7 @@ import Tests.TranslatorTest
 import Tests.SyntaxTest
 import Tests.WorldDefsTest
 import Tests.EvalOptTest
+import Tests.EntryTermTest
 import Tests.LogRefusalTests
 import Tests.CountTest
 import Tests.LexorderTest

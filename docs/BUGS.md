@@ -1106,9 +1106,19 @@ value). Found 2026-12-11, not fixed. The log path is not affected: it reads
 the `:BODY` ACL2 recorded. Direction: the last form is the body; anything
 before it that is neither a string nor a `declare` is a classify error.
 
-## BUG-042 — a form with a free variable is evaluated at the `eval` entry points (the variable reads as `NIL`); ACL2 rejects it
-Status: open
-Pinned-by: differential
+## BUG-042 — a form with a free variable was evaluated at the `eval` entry points (the variable read as `NIL`); ACL2 rejects it
+Status: fixed
+Pinned-by: none (fixed 2026-12-12 — the seven corpus entries reclassified to
+`refuse` in legal-variable.lisp, the top-level-`if` rows kept as `match`,
+more of both in entry-wellformed.lisp; unit guards in
+`Tests/EntryTermTest.lean`)
+**Fixed** 2026-12-12 (owner ruling of that date, `docs/DECISIONS.md`): the
+entry points (`eval`, `eval-in`; `Main.lean`) evaluate a form through
+`EntryTerm.evalForm` (`ACL2Lean/EntryTerm.lean`), which refuses it unless it
+is a closed term, before `evalOpt` sees it. `evalOpt` is unchanged: an
+unbound legal variable still reads as `NIL` there (an `Env` denotes a total
+valuation, the reading the `∀ env` form of every replayed statement relies
+on).
 At ACL2's prompt a form with a free variable is rejected ("Global
 variables, such as X, are not allowed"; observed in `acl2/saved_acl2`,
 2026-12-12, for `x`, `(cons x '1)`, `((lambda (x) x) y)` and
@@ -1121,58 +1131,102 @@ would not be taken is rejected as well: `(cons '1 (if 'nil zz '2))`,
 a TOP-LEVEL 4-element `if`: `trans-eval0` evaluates its test and continues
 with the chosen branch only, recursively ("lazy evaluation, in order to
 avoid translating the unnecessary branch"), so `(if 'nil zz '2)` is 2,
-`(if (consp '1) zz '3)` is 3 and `(if 't (if 'nil zz '3) zz)` is 3.
-`evalOpt` reads an unbound legal variable as `NIL`, where it is evaluated:
-an `Env` denotes a total valuation with default `NIL`, which is the reading
-the `∀ env` form of every replayed statement relies on, and it is ACL2's
-LOGICAL semantics (every variable has a value). The `eval` and `eval-in`
-commands (`Main.lean`, what `scripts/diff-test.sh` drives) evaluate each
-form in the empty environment, so `x` prints `NIL`, `(cons x '1)` prints
-`(NIL . 1)` and `(cons '1 (if 'nil zz '2))` prints `(1 . 2)`. Pinned
-`known-bug bug:BUG-042` in legal-variable.lisp (seven forms), with the
-three top-level-`if` forms as `match`.
-Not fixed 2026-12-12 (owner ruling of that date: `evalOpt`'s unbound case
-stays; the refusal belongs at the entry points). What would be ACL2's
-behaviour there: a static check, before evaluation, that the form has no
-free variable, descending through a top-level 4-element `if` as
-`trans-eval0` does (evaluate the test, check and evaluate only the chosen
-branch). That is exact, not an over-refusal. It needs a free-variable
-function over the surface syntax the entry points accept (`let`, `let*`,
-lambda applications, `quote`), which the core does not have (`freeVars` in
-`ACL2Lean/Replay/Lemmas/Steps.lean` covers translated terms only). The
-same pass could close BUG-043. Left for the owner.
+`(if (consp '1) zz '3)` is 3 and `(if 't (if 'nil zz '3) zz)` is 3; and it
+macroexpands the form first, so `(let* () (if 'nil zz '2))` is 2 as well.
+`evalForm` has both. Until the fix `x` printed `NIL`, `(cons x '1)` printed
+`(NIL . 1)` and `(cons '1 (if 'nil zz '2))` printed `(1 . 2)`.
 (An earlier version of this entry, in commit `21b5a2c`, said the refusal
 was dynamic and that a static check would over-refuse. That was wrong: it
 generalised from the two top-level-`if` forms. Corrected after an
 independent review, 2026-12-12.)
 
-## BUG-043 — a non-term in a branch that is not evaluated is accepted; ACL2's translate rejects the whole form
+## BUG-043 — a non-term in a branch that is not evaluated was accepted; ACL2's translate rejects the whole form
+Status: fixed
+Pinned-by: none (fixed 2026-12-12 — the four corpus entries reclassified to
+`refuse` in legal-variable.lisp; one row or more per class of check in
+entry-wellformed.lisp; unit guards in `Tests/EntryTermTest.lean`, which
+also hold the `defun`-body cases, a book having no differential stream)
+**Fixed** 2026-12-12 (owner ruling of that date): one static pass,
+`EntryTerm.vars` (`ACL2Lean/EntryTerm.lean`), reads the whole form before
+it is evaluated and refuses what ACL2's translate (`translate11`,
+`acl2/translate.lisp`) refuses on the forms the evaluator accepts. It runs
+at `eval` / `eval-in` (through `EntryTerm.evalForm`) and on every `defun`
+body a `.lisp` book loads (`World.step`, through
+`EntryTerm.defunBodyRefusal?`). The classes, each observed as an error in
+`acl2/saved_acl2` on 2026-12-12 with the fault in a branch that is not
+taken, and each with a value here (`(1 . 2)` for most) until the fix:
+a bare symbol that is neither a legal variable nor a constant (`pi`, `*zz*`,
+`&rest`); `(quote)` and `(quote 1 2)`; an `if` without three arguments; a
+`let` / `let*` whose bindings are not a list of `(variable value)` pairs of
+legal variables (distinct, in a `let`) or that has no body or two; a lambda
+application whose formals are not distinct legal variables, whose actuals
+do not match them in number, or whose lambda is not `(lambda formals
+body)`; a call of an undefined function, a call with the wrong number of
+arguments, a call that does not end in `NIL`, and a call whose head is
+neither a symbol nor a lambda; and a variable that a `let`, `let*` or
+lambda binds and does not use ("The variable X is not used in the body of
+the LET expression that binds X"), which ACL2 rejects taken or not, so
+`(let ((x '1)) '2)` and `((lambda (x) '2) '1)` evaluated to 2 here at top
+level too. For a `defun` body ACL2 has no lazy top-level `if`, knows the
+function being defined and the other members of its `mutual-recursion`
+(with their arities), rejects a forward reference, a free variable that is
+not a formal, and a formal that is neither used nor declared `IGNORE`d or
+`IGNORABLE`; `World.step` now does the same.
+As with BUG-042 a top-level 4-element `if` is ACL2's own exception
+(`trans-eval0` never translates the branch it does not take), which is why
+`(if 'nil pi '2)` is 2 and `(if 't '1 (1 2 3))` is 1 on both sides.
+The replay is not affected: the terms in a proof log have been through
+ACL2's translate, and the pass does not run on them. Found by an
+independent review, 2026-12-12. What the pass refuses and ACL2 accepts is
+BUG-044.
+
+## BUG-044 — the entry points refuse a form that MENTIONS something the evaluator does not model, even where it is not evaluated; ACL2 evaluates it
 Status: open
 Pinned-by: differential
-ACL2 translates a form before evaluating it, and translation fails if any
-part is not a term, taken or not. Observed in `acl2/saved_acl2`,
-2026-12-12, each an error in ACL2:
-`(cons '1 (if 'nil pi '2))` ("The symbol PI is being used as a variable or
-constant symbol but does not have the proper syntax"),
-`(let ((x '1)) (if 't x pi))` (the same),
-`(cons '1 (if 'nil (let ((pi '1)) pi) '2))` ("attempts to bind PI, which
-belongs to the list *common-lisp-specials-and-constants*"),
-`(cons '1 (if 'nil (let ((x '1) (x '2)) x) '2))` ("attempts to bind X,
-which occurs more than once"). `evalOpt` is dynamic: `legalVariable`, the
-binder checks (`lamFormals?`, `letBindersOk`), arity and every other
-refusal act only on the subterm being evaluated, so the four forms
-evaluate to `(1 . 2)`, `1`, `(1 . 2)` and `(1 . 2)`. As with BUG-042 a
-top-level 4-element `if` is ACL2's own exception (`trans-eval0` never
-translates the branch it does not take), which is why `(if 'nil pi '2)` is
-2 on both sides.
-The class predates the legal-variable change of 2026-12-12 (a dynamic
-evaluator against a static translate: the repeated-binder form behaved the
-same before); that change added the non-variable symbols to it. It is
-over-permissive only on NON-TERMS: a value where ACL2 has none, never a
-different value for a form ACL2 accepts. The replay is not affected: the
-terms in a proof log have been through ACL2's translate. Pinned
-`known-bug bug:BUG-043` in legal-variable.lisp. Faithful fix: one static
-well-formedness pass at the entry points (every bare symbol a constant or
-a legal variable, every binder list legal, plus the free-variable check of
-BUG-042, with `trans-eval0`'s top-level-`if` recursion), which would close
-both entries. Found by an independent review, 2026-12-12; not fixed.
+The static pass that closed BUG-042 and BUG-043 accepts the evaluator's own
+language and nothing else: a call must be of a function the world defines
+or an evaluator builtin, at its number of arguments, and a bare symbol must
+be a legal variable or `T`. ACL2's translate also accepts what the
+evaluator does not model: macros (`and`, `or`, `cond`, `case`, n-ary `+`,
+…), functions with no builtin (`binary-append`, `nth`, …), defined
+constants (`*standard-co*`), declarations in a `let` or a lambda, the stobj
+`state`. Where such a thing is EVALUATED there was no value here before the
+pass either (the `unsupported` rows of the corpus). Where it sits in a
+branch that is not taken the evaluator never looked at it, so
+`(cons '1 (if 'nil (and '1 '2) '3))` was `(1 . 3)`, as in ACL2 (observed
+2026-12-12), and is now refused; likewise `(cons '1 (if 'nil
+*standard-co* '2))` and `(cons '1 (if 'nil (binary-append '(1) '(2)) '3))`.
+Pinned `known-bug bug:BUG-044 lean <refused>` in entry-wellformed.lisp.
+The same holds for a book: `World.step` refuses a `defun` whose body uses
+`and`, where it used to install the body (and any call of the function
+that reached the macro had no value); `Tests/EntryTermTest.lean` pins that.
+A refusal, never a different value. It goes away as the evaluator's
+language grows (a macro layer at the entry points, more builtins); the
+alternative, accepting unknown heads the evaluator would not reach, would
+bring BUG-043 back for undefined functions, which ACL2 rejects.
+Also over-refused, not pinned: the pass applies ACL2's DEFAULT for unused
+bound variables and formals (`:ignore-ok nil`); a book that changes it
+(`set-ignore-ok`, which `Event.classify` does not recognise at all, or a
+`table acl2-defaults-table` event, which `World.step` stores unread) is
+read as if it had not. (After `(set-ignore-ok t)`, `(let ((x '1)) '2)` is 2
+in ACL2; observed 2026-12-12.)
+
+## BUG-045 — a `.lisp` book's `defun` is installed without ACL2's admission checks; `defthm` bodies are not translated
+Status: open
+Pinned-by: none (as BUG-039: book events are not forms of the differential
+stream)
+Since 2026-12-12 `World.step` refuses a `defun` whose body is not a term
+over its formals (BUG-043). ACL2 rejects more, observed in
+`acl2/saved_acl2` on 2026-12-12 and all still installed here:
+`(defun f (x) (f x))` ("Translate failed to determine the output signature
+of F"), so a call of it has no value here (`<stuck>`) where ACL2 has no
+such function;
+`(defun f (x y) (if (consp x) (f (cdr x) y) '0))` ("The second formal of F,
+Y, is irrelevant but not declared to be irrelevant"); and a differing
+redefinition (BUG-039). A `defthm` is stored unread, where ACL2 translates
+its body: `(defthm bad (equal (foo x) x))` is rejected ("The symbol FOO …
+has neither a function nor macro definition"). None of these gives a
+value ACL2 does not give for a book ACL2 accepts; each accepts a book ACL2
+rejects. The log path is not affected (its worlds hold what ACL2
+admitted). Found 2026-12-12 while establishing what the pass should check;
+not fixed (admission is outside translation).

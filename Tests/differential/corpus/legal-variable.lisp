@@ -303,30 +303,32 @@ nil
 ;@ refuse
 (let ((prin1 '1)) prin1)
 
-; FREE VARIABLE at the prompt (BUG-042, open). ACL2 rejects a form that has
-; a free variable ("Global variables, such as X, are not allowed"), and the
-; check is STATIC: `trans-eval1` (translate.lisp) asks for `(all-vars term)`
-; of the whole translated term before evaluating anything, so a free
-; variable in a branch that would not be taken is rejected too. The one
-; exception is a top-level 4-element `if`: `trans-eval0` evaluates its test
-; and goes on with the chosen branch alone, recursively. The evaluator
-; reads an unbound legal variable as NIL (the default of the total
-; valuation an environment denotes), only where it is evaluated, and the
-; `eval` entry points evaluate in the empty environment.
-;@ known-bug bug:BUG-042 lean NIL
+; FREE VARIABLE at the prompt (BUG-042, fixed 2026-12-12). ACL2 rejects a
+; form that has a free variable ("Global variables, such as X, are not
+; allowed"), and the check is STATIC: `trans-eval1` (translate.lisp) asks
+; for `(all-vars term)` of the whole translated term before evaluating
+; anything, so a free variable in a branch that would not be taken is
+; rejected too. The one exception is a top-level 4-element `if`:
+; `trans-eval0` evaluates its test and goes on with the chosen branch alone,
+; recursively. The entry points make the same check
+; (`EntryTerm.evalForm`, ACL2Lean/EntryTerm.lean). Until then the seven
+; `refuse` rows below had values here, the evaluator reading an unbound
+; variable as NIL where it met one: NIL, (NIL . 1), (1), (1 . 2), 1, 1,
+; (1 . 3).
+;@ refuse
 x
-;@ known-bug bug:BUG-042 lean (NIL . 1)
+;@ refuse
 (cons x '1)
-;@ known-bug bug:BUG-042 lean (1)
+;@ refuse
 (let ((x '1)) (cons x y))
 ; not at top level, in a branch that is not taken: ACL2 still rejects
-;@ known-bug bug:BUG-042 lean (1 . 2)
+;@ refuse
 (cons '1 (if 'nil zz '2))
-;@ known-bug bug:BUG-042 lean 1
+;@ refuse
 (let ((y '1)) (if 'nil x y))
-;@ known-bug bug:BUG-042 lean 1
+;@ refuse
 ((lambda (y) (if 'nil zz y)) '1)
-;@ known-bug bug:BUG-042 lean (1 . 3)
+;@ refuse
 (cons '1 (if (consp '1) zz '3))
 ; the top-level `if` special case: the untaken branch is never translated
 ;@ match
@@ -336,16 +338,19 @@ x
 ;@ match
 (if 't (if 'nil zz '3) zz)
 
-; A NON-TERM IN AN UNTAKEN BRANCH (BUG-043, open). ACL2's translate rejects
-; the whole form when any part of it is not a term: a symbol that is neither
-; a constant nor a legal variable, or an illegal binder. The evaluator looks
-; only at what it evaluates, so these have a value here. (`(if 'nil pi '2)`
-; above matches only through the top-level `if` special case.)
-;@ known-bug bug:BUG-043 lean (1 . 2)
+; A NON-TERM IN AN UNTAKEN BRANCH (BUG-043, fixed 2026-12-12). ACL2's
+; translate rejects the whole form when any part of it is not a term: a
+; symbol that is neither a constant nor a legal variable, or an illegal
+; binder. The entry points now check the whole form first
+; (`EntryTerm.vars`); until then these evaluated here, to (1 . 2), 1,
+; (1 . 2), (1 . 2). (`(if 'nil pi '2)` above has a value only through the
+; top-level `if` special case, on both sides.) The other classes of non-term
+; are in entry-wellformed.lisp.
+;@ refuse
 (cons '1 (if 'nil pi '2))
-;@ known-bug bug:BUG-043 lean 1
+;@ refuse
 (let ((x '1)) (if 't x pi))
-;@ known-bug bug:BUG-043 lean (1 . 2)
+;@ refuse
 (cons '1 (if 'nil (let ((pi '1)) pi) '2))
-;@ known-bug bug:BUG-043 lean (1 . 2)
+;@ refuse
 (cons '1 (if 'nil (let ((x '1) (x '2)) x) '2))

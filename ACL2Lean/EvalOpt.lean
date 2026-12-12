@@ -374,8 +374,8 @@ def specialFormNames : List String := ["QUOTE", "IF", "LET", "LET*", "LAMBDA"]
     of a function `callBuiltin` models (`LEN`, `NATP`, …): that is ACL2's own
     definition of the builtin, and `Development.toWorld` keeps it out of the
     world. Both ways of building a world consult this: the log parser
-    (`ProofLog.parseEvent`) and `World.step` (the `.lisp` path), each of
-    which fails on `some`. -/
+    (`ProofLog.parseEvent`) and `World.step` (the `.lisp` path,
+    `ACL2Lean/EntryTerm.lean`), each of which fails on `some`. -/
 def defunNameRefusal? (name : String) (groundZero : Bool) : Option String :=
   if specialFormNames.contains name then
     some "the name is a special form of the evaluator: it cannot be defined"
@@ -404,69 +404,6 @@ def formalsRefusal? (formals : List Symbol) : Option String :=
       if decide formals.Nodup then none
       else some s!"a formal occurs more than once in {formals.map (·.name)}"
 
-namespace World
-
-/-- Why `(defun name formals …)` must not be installed, if it must not: the
-    name (`defunNameRefusal?`, for an ACL2-package name; a like-named symbol
-    of another package is an ordinary function name, BUG-017) or the formals
-    (`formalsRefusal?`). A `.lisp` book has no ground-zero snapshots. -/
-def defunRefusal? (name : Symbol) (formals : List Symbol) : Option String :=
-  match (if name.package = "ACL2" then defunNameRefusal? name.name false else none) with
-  | some why => some why
-  | none => formalsRefusal? formals
-
-/-- Install an event, ignoring proof obligations. FAILS on a `defun` that
-    `defunRefusal?` refuses (owner ruling 2026-12-11): until then a book's
-    `(defun car (x) '42)` replaced the builtin for every later form, a
-    `(defun if …)` was installed and never called, and formals ACL2 rejects
-    (`(t)`, `(x x)`, `(*c*)`, `(&rest)`) were bound.
-
-    FAILS on a `defconst` too (2026-12-12): the evaluator has no constants,
-    and refuses a `*c*` name wherever one is read, so a world that recorded
-    the event could not honour it. Until then the event was stored in
-    `consts`, which nothing reads, and a later `*c*` evaluated as an unbound
-    variable, to `nil`. (A proof log's world is built by
-    `Development.toWorld`, not here; ACL2 has replaced each constant by its
-    value in the terms it logs.) -/
-partial def step (w : World) (event : Event) : Except String World :=
-  match event with
-  | .inPackage name => pure { w with package := { w.package with current := name } }
-  | .includeBook _ _ => pure w
-  | .defun name formals _ _ body =>
-      match defunRefusal? name formals with
-      | some why => throw s!"defun {name.name}: {why}"
-      | none => pure { w with defs := w.defs.insert name (formals, body) }
-  | .defthm name info => pure { w with theorems := w.theorems.insert name info }
-  | .defmacro name formals _ _ body =>
-      pure { w with macros := w.macros.insert name (formals, body) }
-  | .local e => step w e
-  | .inTheory expr => pure { w with theories := w.theories ++ [TheoryExpr.ofSExpr expr] }
-  | .mutualRecursion evs => evs.foldlM step w
-  | .encapsulate evs => evs.foldlM step w
-  | .makeEvent body =>
-      match Event.generatedEvents body with
-      | [] => pure w
-      | generated => generated.foldlM step w
-  | .defrec name fields => pure { w with recs := w.recs.insert name fields }
-  | .defconst name _ =>
-      throw s!"defconst {name.name}: constants are not modelled (the evaluator gives a \
-               name with the syntax of a constant no value)"
-  | .defstobj name fields => pure { w with stobjs := w.stobjs.insert name fields }
-  | .table name args => pure { w with tables := w.tables.insert name args }
-  | .skip _ => pure w
-
-/-- Replay a script of events starting from an empty world; fails at the
-    first event `step` refuses. -/
-def replay (events : List Event) : Except String World :=
-  events.foldlM step empty
-
-/-- Replay events extending an existing world; fails at the first event
-    `step` refuses. -/
-def extend (w : World) (events : List Event) : Except String World :=
-  events.foldlM step w
-
-end World
-
 /-- One step of the option-returning evaluator, parameterized by the
     recursive evaluator function. Factored out so that monotonicity
     can be proved about this non-recursive function directly.
@@ -485,7 +422,8 @@ end World
       that omits a theorem variable behaves as one binding it to `nil`),
       mirroring ACL2's logical semantics, in which every variable has a
       value. It is not ACL2's behaviour at a prompt, where a form with a
-      free variable is rejected before it is evaluated (BUG-042);
+      free variable is rejected before it is evaluated; the entry points
+      make that refusal (`EntryTerm.evalForm`, `ACL2Lean/EntryTerm.lean`);
     * the constant `T`: itself. The environment is NOT consulted, so an
       entry for `T` is never read. (Until 2026-12-12 the environment was
       asked first for every symbol, and an entry `T ↦ 0` made `T` evaluate
@@ -493,7 +431,8 @@ end World
     * anything else, which is REFUSED (`none`) WHEN THIS ARM IS REACHED
       (the evaluator is dynamic: such a symbol in a branch that is not
       taken is never looked at, where ACL2's translate rejects the whole
-      term; BUG-043): a name with the syntax of a
+      term; the entry points check the whole form first, `EntryTerm.vars`):
+      a name with the syntax of a
       constant (`*c*`; `defconst` is not modelled, so no such name has a
       value), a lambda keyword (`&rest`), a Common Lisp special or constant
       (`pi`), and a symbol atom named `NIL`. The last is not a term the

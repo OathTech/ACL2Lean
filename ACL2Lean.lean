@@ -18,6 +18,7 @@ import ACL2Lean.Parser
 import ACL2Lean.Import
 import ACL2Lean.Workbench
 import ACL2Lean.EvalOpt
+import ACL2Lean.EntryTerm
 import ACL2Lean.WorldGen
 import ACL2Lean.Translator
 import ACL2Lean.Logic

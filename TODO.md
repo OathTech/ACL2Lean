@@ -53,13 +53,19 @@ charter or the archive carry the record.
       `Soundness/SymNames.lean`; (c) the reader/evaluator refusal batch
       (approved 2026-12-11, `docs/DECISIONS.md`) is on `mdd/refusal-batch`
       with the package-prefix refusal the result relies on (BUG-034..037);
-      its two deferred parts remain: an unbound variable should refuse
-      at the `eval` entry points (BUG-042: ruled 2026-12-12 that `evalOpt`
-      keeps `NIL`; ACL2's check is static, so a static well-formedness
-      pass at the entry points would be faithful and would also close
-      BUG-043, non-terms in unevaluated branches; not built, needs the
-      owner), and
-      surface `LET` should go. A second batch is on `mdd/refusal-batch-2`
+      of its two deferred parts, the first is built on
+      `mdd/entry-wellformed` (2026-12-12): one static well-formedness pass
+      at the entry points (`ACL2Lean/EntryTerm.lean`; `eval`, `eval-in` and
+      the `defun` bodies a `.lisp` book loads), which closes BUG-042 and
+      BUG-043 and opens BUG-044 (what the evaluator does not model is
+      refused even where it is not evaluated) and BUG-045 (admission checks
+      a book's `defun` does not get). The second, removing the evaluator's
+      surface `LET` / `LET*` arms in favour of translation to lambda
+      applications at the entry points, was STOPPED before any change and
+      waits on the owner: the two arms' "not special" side condition is
+      written out 108 times in the lemma library and is built by the driver
+      (`docs/DECISIONS.md`, 2026-12-12, with the options). A second batch
+      is on `mdd/refusal-batch-2`
       (defun names and formals refused where a world is built, `*c*`/`&rest`
       binders, strict clause-id numerals, world-transport failures thrown,
       one-form `eval`). On `mdd/env-binds-t` (2026-12-12): one notion of
@@ -67,7 +73,7 @@ charter or the archive carry the record.
       `legal-variablep`; BUG-038 fixed), `T` no longer read from the
       environment, the soundness bridges restricted to terms whose
       variables are legal (`LegalVars`), `defconst` refused by
-      `World.step`. Left open: BUG-039..043; (d) quoted symbol
+      `World.step`. Left open: BUG-039..041, BUG-044, BUG-045; (d) quoted symbol
       constants are outside `Evaluable` and `translate`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.
       Details: `Soundness/README.md`.

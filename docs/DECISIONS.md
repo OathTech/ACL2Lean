@@ -12,6 +12,82 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [AGENT] Stage 2 of the entry-point ruling below (removing the
+  evaluator's surface `LET` / `LET*` arms) is STOPPED before any change,
+  under the ruling's own stop condition: it needs more than contained
+  proof repair. Facts (`mdd/entry-wellformed`): (a) no logged defun body
+  has a `LET` or `LET*` (1814 bodies, the 87 of 91 corpus logs that parse
+  and build; checked through `ProofLog.parse` / `buildDevelopment`), and
+  no proof-tree node of the three logs whose text has one; but the
+  untranslated `:FORMULA` of three logged theorems does (`PROBE-HIDE`,
+  `SITE2-PROBE-A`, `PROBE-IFFPRE2`, in `pattern-tests/p2-beta-*`), and the
+  parser reads `:FORMULA`, not `:TFORMULA`, into the development's
+  theorem goal (`ACL2Lean/ProofLog.lean`, the `DEFTHM` arm). (b) The arms
+  are named in the evaluator's two monotonicity proofs, in three proofs of
+  `Replay/Lemmas/Core.lean`, in `Steps.lean` (`WellScoped`), `FnAlias.lean`
+  and `FnAliasLift.lean`, and in `Soundness/` (`Conv.special`,
+  `Evaluable`, `Bridge`, `Agree`). (c) What blocks a removal: the side
+  condition "the head is not `QUOTE`, `IF`, `LET` or `LET*`" is written
+  out 108 times in 15 files of `ACL2Lean/` (the replay lemma library and
+  `Imported/`), as a hypothesis of a lemma statement or as a fact proved
+  to discharge one; its proof term is built by the
+  driver (`proveNotSpecial` in `Replay/Driver/Reflect.lean`, four sites in
+  `Replay/ParametricInstantiate.lean`, `Replay/DpLift.lean`), and its exact
+  shape is pinned by `Tests/DriverTests.lean`. Options for the owner:
+  (1) remove the arms and the two conjuncts everywhere, driver included (a
+  refactor of the lemma library's statements and of proof-term
+  construction, with the golden as the check); (2) remove the arms and
+  leave the conjuncts as dead hypotheses (every proof that rewrites with
+  them still has to be touched, and the lemmas keep saying `LET` is
+  special); (3) keep the arms and translate `let` / `let*` to lambda
+  applications at the entry points only, so that no entry point reaches
+  them. None was started. Also to settle with any of them: whether theorem
+  goals should come from `:TFORMULA`.
+- 2026-12-12 [AGENT] Carrying out stage 1 of the entry-point ruling below
+  (`mdd/entry-wellformed`): (a) one function, `EntryTerm.vars`
+  (`ACL2Lean/EntryTerm.lean`), checks a form and returns its free
+  variables; the cases are those `translate11` branches on for the forms
+  `evalOptStep` accepts, each observed in the image. It asks
+  `legalVariable`, `lamFormals?`, `letBindersOk`, the world and
+  `callBuiltinSym`; a builtin's arity is asked of `callBuiltinSym` on
+  placeholder arguments (there is no second table). (b) It includes ACL2's
+  rule that a variable bound by a `let`, `let*` or lambda must be used
+  (default `:ignore-ok nil`): ACL2 rejects such a form taken or not, and
+  the evaluator gave it a value. (c) What the evaluator does not model is
+  refused wherever it stands, which over-refuses forms ACL2 evaluates
+  (BUG-044), rather than letting unknown heads through where they are not
+  reached. (d) `EntryTerm.evalForm` is the entry points' evaluation, with
+  `trans-eval0`'s lazy top-level `if` and its macroexpansion of a
+  top-level `(let* () body)`. A refused form prints `<refused>` (reason on
+  stderr); stream mode reads on, so lines stay aligned, and exits non-zero
+  at the end. (e) `World.step` / `replay` / `extend` and
+  `World.defunRefusal?` move from `ACL2Lean/EvalOpt.lean` to the new module
+  (superseding where (b) of the 2026-12-11 entry put them) and check each
+  `defun` body against its formals; a body may call the function itself,
+  the members of its `mutual-recursion` and earlier definitions, not later
+  ones, and an unused formal must be declared `IGNORE`d or `IGNORABLE`, as
+  in ACL2. `evalOpt` is not changed. (f) The pass does NOT run on proof
+  logs. Tried on every logged defun body under a translated-term reading
+  (no `LET`, closed lambdas, quoted constants, unused formals allowed): 36
+  bodies in 11 logs fail, all on calls of functions the evaluator does not
+  model (`SYMBOL-PACKAGE-NAME`, `SYMBOL-NAME` and `BAD-ATOM<=` in the
+  ground-zero bodies of `SYMBOL<` and `ALPHORDER`; `MFC-RW-FN` and
+  `MFC-AP-FN` in seven arithmetic-book metafunctions); with those five
+  names supplied all 1814 pass. A check that real logs fail is not wired
+  in, and the reading was not kept. (g) Found and left open: BUG-045
+  (admission checks a book's `defun` does not get; `defthm` bodies unread).
+- 2026-12-12 [USER] The entry points get ONE static well-formedness pass
+  that mirrors what ACL2's translate checks, closing BUG-042 and BUG-043;
+  and the evaluator's surface `LET` / `LET*` is to be settled in the same
+  piece of work, so that the entry points have a defined input language.
+  Target for the second part: the entry points translate `let` / `let*` to
+  lambda applications as ACL2 does and the evaluator's two arms are
+  removed (a trusted-core change authorised for this purpose), provided no
+  replayed statement and not the golden changes and `Soundness/` needs no
+  more than contained repair; otherwise stop and report, without removing
+  half. A loud refusal is preferred to a made-up meaning, and designs are
+  fixed properly, not patched piecemeal. (The ruling reached the agent
+  through the coordinating session.)
 - 2026-12-12 [AGENT] Corrections after an independent review of `21b5a2c`
   (same day; no defect found in the code, three in the records; each
   re-checked against the image and `acl2/translate.lisp` before being

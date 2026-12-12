@@ -1,0 +1,470 @@
+/-
+  The static well-formedness pass of the ENTRY POINTS (owner ruling
+  2026-12-12; docs/BUGS.md BUG-042, BUG-043).
+
+  `evalOpt` is dynamic: it looks only at the subterm it is evaluating. ACL2
+  TRANSLATES a form before it evaluates it (`translate11`,
+  `acl2/translate.lisp`), and translation fails if any part of the form is
+  not a term, whether or not evaluation would reach it. A form typed at
+  `eval` / `eval-in`, or a `defun` body read from a `.lisp` book, has not
+  been through ACL2's translate, so without this pass a non-term gets a
+  value wherever the offending part is not evaluated.
+
+  `EntryTerm.vars` is the ONE check. It walks the whole form once, refuses
+  what ACL2's translate refuses on the forms the evaluator accepts, and
+  returns the form's free variables. It asks the evaluator's own notions:
+  `legalVariable` for a bare symbol, `lamFormals?` / `letBindersOk` for a
+  binder list, the world and `callBuiltinSym` for a call. It never changes
+  the form: what is evaluated is what was typed.
+
+  Terms from a proof log are NOT checked here: ACL2 translated them before
+  logging them, and they are not surface terms (a translated theorem may
+  bind a variable it does not use, and logged ground-zero bodies call ACL2
+  primitives the evaluator does not model: `docs/DECISIONS.md`, 2026-12-12).
+-/
+import ACL2Lean.EvalOpt
+
+namespace ACL2
+
+namespace EntryTerm
+
+/-- What a term may CALL: the definitions of a world, and the functions of
+    the `defun` (or `mutual-recursion` clique) being admitted, each with its
+    number of formals. ACL2 translates a `defun` body in a world that knows
+    the names being introduced and nothing later: a recursive call is a
+    term, a forward reference is not ("The symbol G6 … has neither a
+    function nor macro definition"; observed 2026-12-12). -/
+structure Scope where
+  world : World
+  defining : List (Symbol × Nat) := []
+
+/-- `n` arguments, in words. -/
+private def argCount (n : Nat) : String :=
+  if n = 1 then "1 argument" else s!"{n} arguments"
+
+/-- Why `(s a₁ … aₙ)` is not a call the evaluator has a meaning for, if it
+    is not. The order is the evaluator's (`evalOptStep`): a definition
+    (here: one being admitted, then the world's) is asked first, a builtin
+    otherwise. ACL2 (`translate11`, the `arity` arms): "CAR takes 1
+    argument but in the call (CAR '1 '2) it is given 2 arguments", "The
+    symbol FOO … has neither a function nor macro definition".
+
+    A builtin has no arity table: `callBuiltin` matches on the name and the
+    SHAPE of the argument list, and every arm but its last ("no such
+    builtin at this shape") returns `some`, so whether `n` arguments are
+    accepted is asked of `callBuiltinSym` itself, on `n` placeholder
+    arguments. (`LIST` accepts any number.)
+
+    There is no macro expansion on this path: a book's `defmacro` is stored
+    by `World.step` and never read, and `and`, `or`, `cond`, … have no
+    definition here, so a call of one is refused as any undefined function
+    is (BUG-044; ACL2 expands it). `LIST`, `+`, `-`, `*`, `1+` and `1-`,
+    macros in ACL2, are builtins of the evaluator at the arities
+    `callBuiltin` lists. -/
+def callRefusal? (sc : Scope) (s : Symbol) (n : Nat) : Option String :=
+  let wrong (k : Nat) : Option String :=
+    if k = n then none
+    else some s!"{repr s} takes {argCount k} but is given {argCount n}"
+  match sc.defining.lookup s with
+  | some k => wrong k
+  | none =>
+      match sc.world.defs.get? s with
+      | some (formals, _) => wrong formals.length
+      | none =>
+          if (callBuiltinSym s (List.replicate n SExpr.nil)).isSome then none
+          else if s.package = "ACL2" && builtinNames.contains s.name then
+            some s!"the evaluator's {s.name} is not a function of {argCount n}"
+          else
+            some s!"the symbol {repr s} has no definition in the world and is not a \
+                    function the evaluator models"
+
+/-- Add a variable to a set of variables. -/
+def addVar (s : Symbol) (acc : List Symbol) : List Symbol :=
+  if acc.contains s then acc else s :: acc
+
+/-- The variables bound by a checked binder list `((v₁ e₁) … (vₙ eₙ))`. -/
+def boundVars : SExpr → List Symbol
+  | .cons (.cons (.atom (.symbol v)) _) rest => v :: boundVars rest
+  | .cons _ rest => boundVars rest
+  | .nil => []
+  | .atom _ => []
+
+/-- The message for a bound variable that its body does not use. ACL2:
+    "The variable X is not used in the body of the LET expression that
+    binds X. But X is not declared IGNOREd or IGNORABLE" (`translate11-let`;
+    `:ignore-ok` is `nil` by default). A lambda application is read as a
+    `LET`, and `LET*` as nested `LET`s, so the rule covers all three. -/
+private def unusedMsg (unused : List Symbol) (form : SExpr) : String :=
+  s!"the variable {unused.map (·.name)} is bound but not used in the body, in {repr form} \
+     (ACL2 rejects a LET, LET* or lambda whose bound variable is unused and not declared \
+     ignored; declarations are not modelled)"
+
+mutual
+
+/-- THE CHECK. `vars sc form acc` is `acc` extended by the free variables
+    of `form`, or the reason `form` is not a term. Each case is one that
+    `translate11` (`acl2/translate.lisp`) branches on, for the forms
+    `evalOptStep` accepts:
+
+    * an atom: `nil`, a number, string, character or keyword is a constant;
+      a symbol is a variable if `legalVariable`, the constant `T` if it is
+      `T`, and otherwise refused ("The symbol PI is being used as a
+      variable or constant symbol but does not have the proper syntax"; a
+      `*c*` name: `defconst` is not modelled);
+    * `(quote x)`: exactly one argument ("The proper form of a quoted
+      constant is (quote x)");
+    * `(if c t e)`: exactly three arguments, each a term (`IF` is a function
+      of arity 3 to translate);
+    * `(let ((v e) …) body)`: the binders a list of doublets of distinct
+      legal variables (`letBindersOk`), each `e` a term in the OUTER scope,
+      `body` a term, every `v` used in `body`. Exactly one body form:
+      declarations are not modelled;
+    * `(let* ((v e) …) body)`: ACL2's macro for nested `LET`s, one per
+      binding, so a variable may be rebound, each `e` sees the earlier
+      bindings, and each `v` must be used in what follows it;
+    * `((lambda (v …) body) a …)`: formals distinct legal variables
+      (`lamFormals?`), as many actuals as formals, and then as the `LET` it
+      is read as;
+    * `(f a …)`: `f` a symbol with a definition or a builtin of that many
+      arguments (`callRefusal?`), the arguments a proper list of terms
+      ("Function (and macro) applications in ACL2 must end in NIL");
+    * anything else is refused ("… must begin with a symbol or LAMBDA
+      expression").
+
+    The result is a SET (its order means nothing). -/
+def vars (sc : Scope) : SExpr → List Symbol → Except String (List Symbol)
+  | .nil, acc => pure acc
+  | .atom (.number _), acc => pure acc
+  | .atom (.string _), acc => pure acc
+  | .atom (.keyword _), acc => pure acc
+  | .atom (.char _), acc => pure acc
+  | .atom (.symbol s), acc =>
+      if legalVariable s then pure (addVar s acc)
+      else if s.isNamed "T" then pure acc
+      else throw s!"the symbol {repr s} is neither a legal variable nor a constant the \
+                    evaluator has (it has the syntax of a constant, is a lambda keyword, or \
+                    is one of the Common Lisp specials and constants)"
+  | .cons (.atom (.symbol s)) argsE, acc =>
+      let form := SExpr.cons (.atom (.symbol s)) argsE
+      if s.isNamed "QUOTE" then
+        match argsE with
+        | .cons _ .nil => pure acc
+        | _ => throw s!"the proper form of a quoted constant is (quote x), but {repr form} is \
+                        not of this form"
+      else if s.isNamed "IF" then
+        match argsE with
+        | .cons c (.cons t (.cons e .nil)) => do
+            let acc ← vars sc c acc
+            let acc ← vars sc t acc
+            vars sc e acc
+        | _ => throw s!"IF takes 3 arguments, in {repr form}"
+      else if s.isNamed "LET" || s.isNamed "LET*" then
+        match argsE with
+        | .cons bindings (.cons body .nil) =>
+            match bindings.toList? with
+            | some bList =>
+                if letBindersOk (s.isNamed "LET*") bList then do
+                  let bodyVars ← vars sc body []
+                  if s.isNamed "LET*" then
+                    let inner ← letStarVars sc form bindings bodyVars
+                    pure (inner.foldl (fun a v => addVar v a) acc)
+                  else
+                    let bound := boundVars bindings
+                    let unused := bound.filter (fun v => !bodyVars.contains v)
+                    if unused.isEmpty then do
+                      let acc ← letVals sc form bindings acc
+                      pure ((bodyVars.filter (fun v => !bound.contains v)).foldl
+                        (fun a v => addVar v a) acc)
+                    else throw (unusedMsg unused form)
+                else throw s!"the bindings of {repr form} are not a list of (variable value) \
+                              pairs whose variables are legal variables\
+                              {if s.isNamed "LET*" then "" else ", none bound twice"}"
+            | none => throw s!"the bindings of {repr form} are not a list"
+        | _ => throw s!"the proper form of a {s.name} is ({s.name} bindings body), but \
+                        {repr form} is not of this form (declarations are not modelled)"
+      else
+        match argsE.toList? with
+        | some args =>
+            match callRefusal? sc s args.length with
+            | some why => throw s!"{why}, in the call {repr form}"
+            | none => varsList sc form argsE acc
+        | none => throw s!"function applications must end in NIL, but {repr form} does not"
+  | .cons (.cons (.atom (.symbol lam)) (.cons formalsE (.cons body .nil))) argsE, acc =>
+      let form :=
+        SExpr.cons (.cons (.atom (.symbol lam)) (.cons formalsE (.cons body .nil))) argsE
+      if lam.isNamed "LAMBDA" then
+        match lamFormals? formalsE, argsE.toList? with
+        | some formals, some args =>
+            if formals.length = args.length then do
+              let bodyVars ← vars sc body []
+              let unused := formals.filter (fun v => !bodyVars.contains v)
+              if unused.isEmpty then do
+                let acc ← varsList sc form argsE acc
+                pure ((bodyVars.filter (fun v => !formals.contains v)).foldl
+                  (fun a v => addVar v a) acc)
+              else throw (unusedMsg unused form)
+            else throw s!"the lambda of {repr form} takes {argCount formals.length} and is \
+                          passed {argCount args.length}"
+        | none, _ => throw s!"the formals of the lambda in {repr form} are not a list of \
+                              distinct legal variables"
+        | some _, none => throw s!"function applications must end in NIL, but {repr form} \
+                                   does not"
+      else throw s!"function applications must begin with a symbol or a LAMBDA expression, \
+                    but {repr form} does not"
+  | .cons head rest, _ =>
+      throw s!"function applications must begin with a symbol or a LAMBDA expression \
+               (lambda formals body), but {repr (SExpr.cons head rest)} does not"
+
+/-- `vars` over the arguments of the call `form`, in order. -/
+def varsList (sc : Scope) (form : SExpr) :
+    SExpr → List Symbol → Except String (List Symbol)
+  | .nil, acc => pure acc
+  | .cons a rest, acc => do
+      let acc ← vars sc a acc
+      varsList sc form rest acc
+  | .atom _, _ => throw s!"function applications must end in NIL, but {repr form} does not"
+
+/-- `vars` over the value forms of the bindings of the `LET` `form`. -/
+def letVals (sc : Scope) (form : SExpr) :
+    SExpr → List Symbol → Except String (List Symbol)
+  | .nil, acc => pure acc
+  | .cons (.cons _ (.cons val .nil)) rest, acc => do
+      let acc ← vars sc val acc
+      letVals sc form rest acc
+  | .cons _ _, _ => throw s!"a binding of {repr form} is not a (variable value) pair"
+  | .atom _, _ => throw s!"the bindings of {repr form} are not a list"
+
+/-- The free variables of `(let* bindings BODY)`, given those of `BODY`:
+    the binding list is read as ACL2's `let*-macro` expands it, the first
+    binding outermost. Each variable must be used in what it scopes over. -/
+def letStarVars (sc : Scope) (form : SExpr) :
+    SExpr → List Symbol → Except String (List Symbol)
+  | .nil, bodyVars => pure bodyVars
+  | .cons (.cons (.atom (.symbol v)) (.cons val .nil)) rest, bodyVars => do
+      let inner ← letStarVars sc form rest bodyVars
+      if inner.contains v then vars sc val (inner.filter (fun u => u != v))
+      else throw (unusedMsg [v] form)
+  | .cons _ _, _ => throw s!"a binding of {repr form} is not a (variable value) pair"
+  | .atom _, _ => throw s!"the bindings of {repr form} are not a list"
+
+end
+
+/-- Why `form` is not a CLOSED term a person may type, if it is not: it is
+    not a term (`vars`), or it has a free variable. ACL2 (`trans-eval1`)
+    refuses a form whose translation mentions a variable, before evaluating
+    it, wherever the variable is: "Global variables, such as ZZ, are not
+    allowed". -/
+def closedRefusal? (w : World) (form : SExpr) : Option String :=
+  match vars { world := w } form [] with
+  | .error why => some why
+  | .ok [] => none
+  | .ok (v :: vs) =>
+      some s!"global variables, such as {(v :: vs).reverse.map (·.name)}, are not allowed \
+              (the form has free variables), in {repr form}"
+
+/-- What an entry point makes of one form. -/
+inductive Outcome
+  /-- The form is a closed term and this is its value. -/
+  | value (v : SExpr)
+  /-- The form is a closed term and the evaluator gave no value at the fuel
+      it was given (the pass leaves no other cause). -/
+  | stuck
+  /-- The form is not a closed term of the entry language: it is not
+      evaluated. -/
+  | refused (why : String)
+  deriving Repr
+
+/-- EVALUATE ONE FORM AT AN ENTRY POINT: refuse it unless it is a closed
+    term (`closedRefusal?`), then `evalOpt` it in the empty environment.
+
+    ACL2's own exception is kept (`trans-eval0`): a TOP-LEVEL `(if c t e)`
+    is not translated whole. Its test is translated and evaluated, and
+    evaluation continues with the chosen branch only, recursively, "in
+    order to avoid translating the unnecessary branch"; the other branch is
+    never looked at, so `(if 'nil zz '2)` is 2 and `(if 't '1 (1 2 3))` is 1
+    in ACL2 (observed 2026-12-12). `trans-eval0` macroexpands the form
+    first, so the same holds under a top-level `(let* () body)`, which
+    expands to `body`: `(let* () (if 'nil zz '2))` is 2. (`LET*` is the one
+    macro of the entry language.) -/
+def evalForm (fuel : Nat) (w : World) (form : SExpr) : Outcome :=
+  let whole : Outcome :=
+    match closedRefusal? w form with
+    | some why => .refused why
+    | none =>
+        match evalOpt fuel w {} form with
+        | some v => .value v
+        | none => .stuck
+  match form with
+  | .cons (.atom (.symbol s)) (.cons a (.cons b rest)) =>
+      if s.isNamed "IF" then
+        match rest with
+        | .cons e .nil =>
+            match closedRefusal? w a with
+            | some why => .refused why
+            | none =>
+                match evalOpt fuel w {} a with
+                | some cv => if Logic.toBool cv then evalForm fuel w b else evalForm fuel w e
+                | none => .stuck
+        | _ => whole
+      else if s.isNamed "LET*" then
+        match a, rest with
+        | .nil, .nil => evalForm fuel w b
+        | _, _ => whole
+      else whole
+  | _ => whole
+
+/-- The variables a `defun`'s declarations name as `IGNORE`d and as
+    `IGNORABLE`, or the reason a declaration cannot be read. Each element of
+    `decls` is one `(declare d …)` form; a `d` is headed by one of the
+    declarations ACL2 accepts in a `defun` (`ignore`, `ignorable`,
+    `irrelevant`, `type`, `xargs`, `optimize`), of which only the first two
+    bear on the check. Anything else is refused, not skipped. -/
+def declaredIgnores (decls : List SExpr) : Except String (List Symbol × List Symbol) :=
+  decls.foldlM (init := ([], [])) fun acc decl =>
+    match decl.toList? with
+    | some (.atom (.symbol d) :: ds) =>
+        if d.isNamed "DECLARE" then
+          ds.foldlM (init := acc) fun (ign, ignb) dcl =>
+            match dcl.toList? with
+            | some (.atom (.symbol k) :: names) =>
+                let syms : Except String (List Symbol) := names.mapM fun
+                  | .atom (.symbol v) => pure v
+                  | other => throw s!"{repr other} is not a symbol, in the declaration {repr dcl}"
+                if k.isNamed "IGNORE" then do pure (ign ++ (← syms), ignb)
+                else if k.isNamed "IGNORABLE" then do pure (ign, ignb ++ (← syms))
+                else if k.isNamed "IRRELEVANT" || k.isNamed "TYPE" || k.isNamed "XARGS"
+                    || k.isNamed "OPTIMIZE" then pure (ign, ignb)
+                else throw s!"the declaration {repr dcl} is not one a defun may have"
+            | _ => throw s!"the declaration {repr dcl} is not a list headed by a symbol"
+        else throw s!"{repr decl} is not a DECLARE form"
+    | _ => throw s!"{repr decl} is not a DECLARE form"
+
+/-- Why the BODY of `(defun name formals decls… body)` must be refused, if
+    it must: it is not a term in the scope `sc` (`vars`, in full: a `defun` has no lazy top-level `if`), it has a free variable
+    that is not a formal ("The body of F4 contains a free occurrence of the
+    variable symbol Y"), a formal is declared `IGNORE`d and used, or a
+    formal is not used and not declared `IGNORE`d or `IGNORABLE` ("The
+    formal variable Y is not used in the definition of F5 …";
+    `chk-free-and-ignored-vars`, `acl2/history-management.lisp`; each
+    observed 2026-12-12). -/
+def defunBodyRefusal? (sc : Scope) (formals : List Symbol) (decls : List SExpr)
+    (body : SExpr) : Option String :=
+  match vars sc body [] with
+  | .error why => some s!"the body is not a term: {why}"
+  | .ok bodyVars =>
+      match bodyVars.filter (fun v => !formals.contains v) with
+      | v :: vs =>
+          some s!"the body contains a free occurrence of {(v :: vs).reverse.map (·.name)}"
+      | [] =>
+          match declaredIgnores decls with
+          | .error why => some why
+          | .ok (ign, ignb) =>
+              match ign.filter (fun v => bodyVars.contains v) with
+              | v :: vs =>
+                  some s!"{(v :: vs).map (·.name)} is declared IGNOREd and used in the body"
+              | [] =>
+                  match formals.filter (fun v =>
+                    !bodyVars.contains v && !ign.contains v && !ignb.contains v) with
+                  | v :: vs =>
+                      some s!"the formal {(v :: vs).map (·.name)} is not used in the body and \
+                              is not declared IGNOREd or IGNORABLE"
+                  | [] => none
+
+end EntryTerm
+
+namespace World
+
+/-- Why `(defun name formals …)` must not be installed, if it must not: the
+    name (`defunNameRefusal?`, for an ACL2-package name; a like-named symbol
+    of another package is an ordinary function name, BUG-017) or the formals
+    (`formalsRefusal?`). A `.lisp` book has no ground-zero snapshots. -/
+def defunRefusal? (name : Symbol) (formals : List Symbol) : Option String :=
+  match (if name.package = "ACL2" then defunNameRefusal? name.name false else none) with
+  | some why => some why
+  | none => formalsRefusal? formals
+
+/-- The `(name, number of formals)` of each member of a `mutual-recursion`,
+    which ACL2 requires to be `defun`s. -/
+def cliqueOf (events : List Event) : Except String (List (Symbol × Nat)) :=
+  events.mapM fun
+    | .defun name formals _ _ _ => pure (name, formals.length)
+    | .inPackage _ | .includeBook _ _ | .defthm _ _ | .defmacro _ _ _ _ _
+    | .mutualRecursion _ | .local _ | .inTheory _ | .encapsulate _ | .makeEvent _
+    | .defrec _ _ | .defconst _ _ | .defstobj _ _ | .table _ _ | .skip _ =>
+        throw "mutual-recursion: every member must be a defun"
+
+/-- Install an event, ignoring proof obligations. `clique` is the functions
+    of the `mutual-recursion` the event is a member of (empty otherwise).
+
+    FAILS on a `defun` that `defunRefusal?` refuses (owner ruling
+    2026-12-11): until then a book's `(defun car (x) '42)` replaced the
+    builtin for every later form, a `(defun if …)` was installed and never
+    called, and formals ACL2 rejects (`(t)`, `(x x)`, `(*c*)`, `(&rest)`)
+    were bound.
+
+    FAILS on a `defun` whose BODY is not a term over its formals (owner
+    ruling 2026-12-12; `EntryTerm.defunBodyRefusal?`), as ACL2 rejects it:
+    until then the body was installed unread, and `(defun f (x) (cons x y))`
+    or a body with `pi` in a branch had a value wherever evaluation did not
+    reach the fault. The body may call the function itself and the other
+    members of its `mutual-recursion`, and functions defined EARLIER; a
+    forward reference is refused, as in ACL2.
+
+    FAILS on a `defconst` too (2026-12-12): the evaluator has no constants,
+    and refuses a `*c*` name wherever one is read, so a world that recorded
+    the event could not honour it. Until then the event was stored in
+    `consts`, which nothing reads, and a later `*c*` evaluated as an unbound
+    variable, to `nil`. (A proof log's world is built by
+    `Development.toWorld`, not here; ACL2 has replaced each constant by its
+    value in the terms it logs.) -/
+partial def stepIn (clique : List (Symbol × Nat)) (w : World) (event : Event) :
+    Except String World :=
+  match event with
+  | .inPackage name => pure { w with package := { w.package with current := name } }
+  | .includeBook _ _ => pure w
+  | .defun name formals _ decls body =>
+      match defunRefusal? name formals with
+      | some why => throw s!"defun {name.name}: {why}"
+      | none =>
+          let defining := if clique.isEmpty then [(name, formals.length)] else clique
+          match EntryTerm.defunBodyRefusal? { world := w, defining } formals decls body with
+          | some why => throw s!"defun {name.name}: {why}"
+          | none => pure { w with defs := w.defs.insert name (formals, body) }
+  | .defthm name info => pure { w with theorems := w.theorems.insert name info }
+  | .defmacro name formals _ _ body =>
+      pure { w with macros := w.macros.insert name (formals, body) }
+  | .local e => stepIn [] w e
+  | .inTheory expr => pure { w with theories := w.theories ++ [TheoryExpr.ofSExpr expr] }
+  | .mutualRecursion evs => do
+      let clique ← cliqueOf evs
+      evs.foldlM (stepIn clique) w
+  | .encapsulate evs => evs.foldlM (stepIn []) w
+  | .makeEvent body =>
+      match Event.generatedEvents body with
+      | [] => pure w
+      | generated => generated.foldlM (stepIn []) w
+  | .defrec name fields => pure { w with recs := w.recs.insert name fields }
+  | .defconst name _ =>
+      throw s!"defconst {name.name}: constants are not modelled (the evaluator gives a \
+               name with the syntax of a constant no value)"
+  | .defstobj name fields => pure { w with stobjs := w.stobjs.insert name fields }
+  | .table name args => pure { w with tables := w.tables.insert name args }
+  | .skip _ => pure w
+
+/-- Install a top-level event (`stepIn` outside any `mutual-recursion`). -/
+def step (w : World) (event : Event) : Except String World :=
+  stepIn [] w event
+
+/-- Replay a script of events starting from an empty world; fails at the
+    first event `step` refuses. -/
+def replay (events : List Event) : Except String World :=
+  events.foldlM step empty
+
+/-- Replay events extending an existing world; fails at the first event
+    `step` refuses. -/
+def extend (w : World) (events : List Event) : Except String World :=
+  events.foldlM step w
+
+end World
+
+end ACL2

@@ -292,8 +292,17 @@ just diff-test                          # differential-test the interpreter agai
 lake exe acl2lean dump-proof-tree <f>   # inspect a reconstructed proof tree
 lake exe acl2lean parse-proof-log <f>   # parse/display a raw proof log
 lake exe acl2lean gen-world <file>      # generate World + theorem stubs from .lisp
-lake exe acl2lean eval "<expr>"         # evaluate an s-expression
+lake exe acl2lean eval "<expr>"         # evaluate one closed term (refused otherwise)
 ```
+
+`eval` and `eval-in <book.lisp>` take forms a person types, which have not been
+through ACL2's translate. Each form is checked whole before it is evaluated
+(`ACL2Lean/EntryTerm.lean`): it must be a closed term of the evaluator's
+language, as ACL2's translate would require, or it is refused with a non-zero
+exit; so is a book whose `defun` body is not a term over its formals. What the
+evaluator does not model (macros such as `and` and `cond`, most ACL2
+functions) is refused as well (`docs/BUGS.md` BUG-044). Terms from a proof log
+do not pass through this check: ACL2 translated them.
 
 `just validate-products` re-checks the mirror products through the external
 comparator + nanoda kernels (see *Trust model*; red at v4.35.0, status in

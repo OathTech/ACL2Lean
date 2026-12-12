@@ -1,4 +1,4 @@
-import ACL2Lean.EvalOpt
+import ACL2Lean.EntryTerm
 
 open ACL2
 
@@ -184,8 +184,13 @@ private def stepRefused (ev : Event) (needle : String) : Bool :=
 
 private def X : Symbol := { name := "X" }
 private def Y : Symbol := { name := "Y" }
+/-- `(defun name formals (list formals…))`: a body that is a term over
+    exactly its formals, so that only the name or the formals can be the
+    reason the event is refused (`World.step` checks the body too, since
+    2026-12-12; `Tests/EntryTermTest.lean`). -/
 private def dfn (name : String) (formals : List Symbol) : Event :=
-  .defun { name := name } formals none [] (sym "X")
+  .defun { name := name } formals none []
+    (SExpr.ofList (sym "LIST" :: formals.map fun f => .atom (.symbol f)))
 
 -- a NAME the evaluator already gives a meaning to: a builtin ("The name CAR
 -- is in use as a function") or a special form. The builtin's definition
