@@ -235,7 +235,7 @@ Common Lisp (SBCL is what the build uses) to build the instrumented ACL2.
 **Clone with the submodule** (the `acl2/` fork is required):
 
 ```sh
-git clone --recursive https://github.com/OathTech/ACL2Lean.git
+git clone --recursive git@github.com:OathTech/ACL2Lean.git
 # or, in an existing clone:  git submodule update --init --recursive
 ```
 
