@@ -1027,7 +1027,13 @@ as the name, which the 2026-12-11 package ruling made possible without an
 import table: every name in the list is imported by the ACL2 package, and
 the model stores an imported symbol with package field `"ACL2"`, so an
 `"ACL2"`-package symbol with such a name IS the main-Lisp symbol, while
-`ACL2-PC::PI` is a different symbol and a legal variable, as in ACL2. A
+`ACL2-PC::PI` (a package that does not import `PI`) is a different symbol
+and a legal variable, as in ACL2. Not covered: a package that does import
+the name. `ACL2-USER::PI` is `COMMON-LISP::PI` in ACL2, so
+`(legal-variablep 'acl2-user::pi)` is `NIL` (observed 2026-12-12), while
+`legalVariable` accepts a `Symbol` with package field `"ACL2-USER"` and
+name `"PI"`; that is the missing import table (BUG-013), and no such
+symbol comes from the reader (BUG-035). A
 symbol whose package field is `"COMMON-LISP"` is not a legal variable here
 (the reader produces none, BUG-035; ACL2 allows the ones its ACL2 package
 imports and that are not in the list, which the model spells with package
@@ -1100,29 +1106,73 @@ value). Found 2026-12-11, not fixed. The log path is not affected: it reads
 the `:BODY` ACL2 recorded. Direction: the last form is the body; anything
 before it that is neither a string nor a `declare` is a classify error.
 
-## BUG-042 — an unbound variable evaluates to `NIL` at the `eval` entry points; ACL2 has no value for it
+## BUG-042 — a form with a free variable is evaluated at the `eval` entry points (the variable reads as `NIL`); ACL2 rejects it
 Status: open
 Pinned-by: differential
-At ACL2's prompt, evaluating a variable nothing binds is an error ("Global
+At ACL2's prompt a form with a free variable is rejected ("Global
 variables, such as X, are not allowed"; observed in `acl2/saved_acl2`,
 2026-12-12, for `x`, `(cons x '1)`, `((lambda (x) x) y)` and
-`(let ((x '1)) (cons x y))`). The error is raised when the variable is
-EVALUATED, not when the form is read: `(if 'nil zz '2)` is 2 and
-`(if (consp '1) zz '3)` is 3. `evalOpt` reads an unbound legal variable as
-`NIL`: an `Env` denotes a total valuation with default `NIL`, which is the
-reading the `∀ env` form of every replayed statement relies on, and it is
-ACL2's LOGICAL semantics (every variable has a value). The `eval` and
-`eval-in` commands (`Main.lean`, what `scripts/diff-test.sh` drives)
-evaluate each form in the empty environment, so `x` prints `NIL` and
-`(cons x '1)` prints `(NIL . 1)`. Pinned `known-bug bug:BUG-042` in
-legal-variable.lisp, with the two untaken-branch forms as `match`.
-Not fixed 2026-12-12: the owner asked for a refusal at the entry points
-without changing `evalOpt`'s unbound case, and the two candidates there
-are not clean. (a) Refuse a form that has a free variable: simple, but it
-refuses `(if 'nil zz '2)`, which ACL2 evaluates, so it trades this bug for
-an over-refusal and needs a free-variable function for surface `let`/`let*`
-that the core does not have. (b) Refuse exactly when an unbound variable is
-read: that is ACL2's behaviour, but it cannot be observed from outside the
-evaluator; it needs a second evaluation mode (or a second evaluator) whose
-unbound case is `none`, proved to agree with `evalOpt` whenever it answers.
-Raised with the owner.
+`(let ((x '1)) (cons x y))`). The check is STATIC: `trans-eval1`
+(`acl2/translate.lisp`) takes `(all-vars term)` of the whole translated
+term and refuses before evaluating, so a free variable in a branch that
+would not be taken is rejected as well: `(cons '1 (if 'nil zz '2))`,
+`(let ((y '1)) (if 'nil x y))`, `((lambda (y) (if 'nil zz y)) '1)` and
+`(cons '1 (if (consp '1) zz '3))` all give the error. The one exception is
+a TOP-LEVEL 4-element `if`: `trans-eval0` evaluates its test and continues
+with the chosen branch only, recursively ("lazy evaluation, in order to
+avoid translating the unnecessary branch"), so `(if 'nil zz '2)` is 2,
+`(if (consp '1) zz '3)` is 3 and `(if 't (if 'nil zz '3) zz)` is 3.
+`evalOpt` reads an unbound legal variable as `NIL`, where it is evaluated:
+an `Env` denotes a total valuation with default `NIL`, which is the reading
+the `∀ env` form of every replayed statement relies on, and it is ACL2's
+LOGICAL semantics (every variable has a value). The `eval` and `eval-in`
+commands (`Main.lean`, what `scripts/diff-test.sh` drives) evaluate each
+form in the empty environment, so `x` prints `NIL`, `(cons x '1)` prints
+`(NIL . 1)` and `(cons '1 (if 'nil zz '2))` prints `(1 . 2)`. Pinned
+`known-bug bug:BUG-042` in legal-variable.lisp (seven forms), with the
+three top-level-`if` forms as `match`.
+Not fixed 2026-12-12 (owner ruling of that date: `evalOpt`'s unbound case
+stays; the refusal belongs at the entry points). What would be ACL2's
+behaviour there: a static check, before evaluation, that the form has no
+free variable, descending through a top-level 4-element `if` as
+`trans-eval0` does (evaluate the test, check and evaluate only the chosen
+branch). That is exact, not an over-refusal. It needs a free-variable
+function over the surface syntax the entry points accept (`let`, `let*`,
+lambda applications, `quote`), which the core does not have (`freeVars` in
+`ACL2Lean/Replay/Lemmas/Steps.lean` covers translated terms only). The
+same pass could close BUG-043. Left for the owner.
+(An earlier version of this entry, in commit `21b5a2c`, said the refusal
+was dynamic and that a static check would over-refuse. That was wrong: it
+generalised from the two top-level-`if` forms. Corrected after an
+independent review, 2026-12-12.)
+
+## BUG-043 — a non-term in a branch that is not evaluated is accepted; ACL2's translate rejects the whole form
+Status: open
+Pinned-by: differential
+ACL2 translates a form before evaluating it, and translation fails if any
+part is not a term, taken or not. Observed in `acl2/saved_acl2`,
+2026-12-12, each an error in ACL2:
+`(cons '1 (if 'nil pi '2))` ("The symbol PI is being used as a variable or
+constant symbol but does not have the proper syntax"),
+`(let ((x '1)) (if 't x pi))` (the same),
+`(cons '1 (if 'nil (let ((pi '1)) pi) '2))` ("attempts to bind PI, which
+belongs to the list *common-lisp-specials-and-constants*"),
+`(cons '1 (if 'nil (let ((x '1) (x '2)) x) '2))` ("attempts to bind X,
+which occurs more than once"). `evalOpt` is dynamic: `legalVariable`, the
+binder checks (`lamFormals?`, `letBindersOk`), arity and every other
+refusal act only on the subterm being evaluated, so the four forms
+evaluate to `(1 . 2)`, `1`, `(1 . 2)` and `(1 . 2)`. As with BUG-042 a
+top-level 4-element `if` is ACL2's own exception (`trans-eval0` never
+translates the branch it does not take), which is why `(if 'nil pi '2)` is
+2 on both sides.
+The class predates the legal-variable change of 2026-12-12 (a dynamic
+evaluator against a static translate: the repeated-binder form behaved the
+same before); that change added the non-variable symbols to it. It is
+over-permissive only on NON-TERMS: a value where ACL2 has none, never a
+different value for a form ACL2 accepts. The replay is not affected: the
+terms in a proof log have been through ACL2's translate. Pinned
+`known-bug bug:BUG-043` in legal-variable.lisp. Faithful fix: one static
+well-formedness pass at the entry points (every bare symbol a constant or
+a legal variable, every binder list legal, plus the free-variable check of
+BUG-042, with `trans-eval0`'s top-level-`if` recursion), which would close
+both entries. Found by an independent review, 2026-12-12; not fixed.

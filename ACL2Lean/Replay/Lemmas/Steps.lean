@@ -1,13 +1,20 @@
 /-
   Proof rules for ACL2 proof replay: the evaluator-step layers.
 
-  Split out of `Lemmas/Core.lean` on 2026-12-12 (module-size cap), with no
-  change to any statement: fuel infrastructure, `evalOpt`'s atomic steps,
-  arity-specific congruence, free-variable congruence (`freeVars`,
-  `WellScoped`), the lambda-application shape lemmas and the convergence
-  combinators. `Lemmas/Core.lean` imports this file and holds the
-  term-substitution layer and everything built on it; its header states
-  the discipline both files follow.
+  Split out of `Lemmas/Core.lean` on 2026-12-12 (module-size cap): fuel
+  infrastructure, `evalOpt`'s atomic steps, arity-specific congruence,
+  free-variable congruence (`freeVars`, `WellScoped`), the
+  lambda-application shape lemmas and the convergence combinators.
+  `Lemmas/Core.lean` imports this file and holds the term-substitution
+  layer and everything built on it; its header states the discipline both
+  files follow.
+
+  The split itself moved text without editing it, but it was made in the
+  same commit as the legal-variable change, so this file differs from the
+  old first half of `Core.lean` in four places: `evalOpt_var` and
+  `evalOpt_var_unbound` take `legalVariable s = true` (the latter in place
+  of `s.isNamed "T" = false`), and `evalOpt_symbol_not_var` and
+  `evalOpt_symbol_of_bind` are new.
 -/
 import ACL2Lean.EvalOpt
 import ACL2Lean.Count

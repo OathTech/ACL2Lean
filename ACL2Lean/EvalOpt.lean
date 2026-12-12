@@ -201,8 +201,13 @@ def specialNameChars : List (List Char) :=
     not import; neither is a variable here (the reader produces neither,
     BUG-035). A `"KEYWORD"`-package `Symbol` cannot be built (`canonSym`)
     and keywords are `Atom.keyword`; the test is kept to follow the source.
-    A like-named symbol of another package (`ACL2-PC::PI`) is a variable,
-    as in ACL2.
+    A like-named symbol of a package that does NOT import the name
+    (`ACL2-PC::PI`) is a variable, as in ACL2. For a package that does
+    import it the model is wrong: `ACL2-USER::PI` is `COMMON-LISP::PI` in
+    ACL2 (`(legal-variablep 'acl2-user::pi)` is `NIL`; observed
+    2026-12-12), but a `Symbol` with package field `"ACL2-USER"` and name
+    `"PI"` passes this test. That is the missing import table (BUG-013);
+    the reader produces no such symbol (BUG-035).
 
     Observed in `acl2/saved_acl2` 2026-12-12: `legal-variablep` is `T` for
     `x`, `car`, `rest`, `max`, `x*`, `*x`, `x&`, `acl2-pc::pi` and `NIL` for
@@ -479,13 +484,16 @@ end World
       the `∀ env` form of a replayed statement relies on (an environment
       that omits a theorem variable behaves as one binding it to `nil`),
       mirroring ACL2's logical semantics, in which every variable has a
-      value. It is not ACL2's behaviour at a prompt, where reading a
-      variable nothing binds is an error (BUG-042);
+      value. It is not ACL2's behaviour at a prompt, where a form with a
+      free variable is rejected before it is evaluated (BUG-042);
     * the constant `T`: itself. The environment is NOT consulted, so an
       entry for `T` is never read. (Until 2026-12-12 the environment was
       asked first for every symbol, and an entry `T ↦ 0` made `T` evaluate
       to 0.) The other constant, `NIL`, is the term `SExpr.nil`;
-    * anything else, which is REFUSED (`none`): a name with the syntax of a
+    * anything else, which is REFUSED (`none`) WHEN THIS ARM IS REACHED
+      (the evaluator is dynamic: such a symbol in a branch that is not
+      taken is never looked at, where ACL2's translate rejects the whole
+      term; BUG-043): a name with the syntax of a
       constant (`*c*`; `defconst` is not modelled, so no such name has a
       value), a lambda keyword (`&rest`), a Common Lisp special or constant
       (`pi`), and a symbol atom named `NIL`. The last is not a term the
@@ -495,10 +503,14 @@ end World
       symbol PI is being used as a variable or constant symbol but does not
       have the proper syntax"; observed 2026-12-12).
 
-    Binding and lookup share `legalVariable`, so every entry a `let`, a
-    lambda or a call adds is for a symbol this arm reads from the
-    environment, and no environment is ill-formed: an entry for any other
-    symbol is simply never read. -/
+    Binding and lookup share `legalVariable`: every entry a `let` or a
+    lambda adds is for a symbol this arm reads from the environment. The
+    CALL arm binds a world definition's formals with no check of its own
+    (`bindArgs`); their legality is enforced where a world is built
+    (`formalsRefusal?`, in `World.step` and log parsing), and a `World`
+    value built by hand is not checked. Either way no environment is
+    ill-formed: an entry for a symbol that is not a legal variable is
+    simply never read. -/
 def evalOptStep (rec : World → Env → SExpr → Option SExpr)
     (w : World) (env : Env) (term : SExpr) : Option SExpr :=
   match term with

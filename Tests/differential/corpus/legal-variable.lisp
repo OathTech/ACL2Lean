@@ -29,7 +29,10 @@ most-positive-fixnum
 (cons '1 pi)
 ;@ refuse
 (if 't *c* '2)
-; ... but not when the symbol is not evaluated
+; ... except in the untaken branch of a TOP-LEVEL `if`. This row matches
+; only because of a special case in ACL2: `trans-eval0` (translate.lisp)
+; evaluates the test of a top-level 4-element `if` and translates only the
+; chosen branch. Anywhere else ACL2 rejects the whole term (BUG-043, below).
 ;@ match
 (if 'nil pi '2)
 ;@ match
@@ -300,19 +303,49 @@ nil
 ;@ refuse
 (let ((prin1 '1)) prin1)
 
-; UNBOUND VARIABLE at the prompt (BUG-042, open). ACL2 has no value for a
-; variable nothing binds ("Global variables, such as X, are not allowed"),
-; but only when it is EVALUATED: the third form is 2 in both. The evaluator
-; reads an unbound legal variable as NIL, the default of the total valuation
-; an environment denotes, and the `eval` entry points evaluate in the empty
-; environment.
+; FREE VARIABLE at the prompt (BUG-042, open). ACL2 rejects a form that has
+; a free variable ("Global variables, such as X, are not allowed"), and the
+; check is STATIC: `trans-eval1` (translate.lisp) asks for `(all-vars term)`
+; of the whole translated term before evaluating anything, so a free
+; variable in a branch that would not be taken is rejected too. The one
+; exception is a top-level 4-element `if`: `trans-eval0` evaluates its test
+; and goes on with the chosen branch alone, recursively. The evaluator
+; reads an unbound legal variable as NIL (the default of the total
+; valuation an environment denotes), only where it is evaluated, and the
+; `eval` entry points evaluate in the empty environment.
 ;@ known-bug bug:BUG-042 lean NIL
 x
 ;@ known-bug bug:BUG-042 lean (NIL . 1)
 (cons x '1)
+;@ known-bug bug:BUG-042 lean (1)
+(let ((x '1)) (cons x y))
+; not at top level, in a branch that is not taken: ACL2 still rejects
+;@ known-bug bug:BUG-042 lean (1 . 2)
+(cons '1 (if 'nil zz '2))
+;@ known-bug bug:BUG-042 lean 1
+(let ((y '1)) (if 'nil x y))
+;@ known-bug bug:BUG-042 lean 1
+((lambda (y) (if 'nil zz y)) '1)
+;@ known-bug bug:BUG-042 lean (1 . 3)
+(cons '1 (if (consp '1) zz '3))
+; the top-level `if` special case: the untaken branch is never translated
 ;@ match
 (if 'nil zz '2)
 ;@ match
 (if (consp '1) zz '3)
-;@ known-bug bug:BUG-042 lean (1)
-(let ((x '1)) (cons x y))
+;@ match
+(if 't (if 'nil zz '3) zz)
+
+; A NON-TERM IN AN UNTAKEN BRANCH (BUG-043, open). ACL2's translate rejects
+; the whole form when any part of it is not a term: a symbol that is neither
+; a constant nor a legal variable, or an illegal binder. The evaluator looks
+; only at what it evaluates, so these have a value here. (`(if 'nil pi '2)`
+; above matches only through the top-level `if` special case.)
+;@ known-bug bug:BUG-043 lean (1 . 2)
+(cons '1 (if 'nil pi '2))
+;@ known-bug bug:BUG-043 lean 1
+(let ((x '1)) (if 't x pi))
+;@ known-bug bug:BUG-043 lean (1 . 2)
+(cons '1 (if 'nil (let ((pi '1)) pi) '2))
+;@ known-bug bug:BUG-043 lean (1 . 2)
+(cons '1 (if 'nil (let ((x '1) (x '2)) x) '2))

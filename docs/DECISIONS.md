@@ -12,6 +12,29 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [AGENT] Corrections after an independent review of `21b5a2c`
+  (same day; no defect found in the code, three in the records; each
+  re-checked against the image and `acl2/translate.lisp` before being
+  written down). (a) Item (h) of the entry below is WRONG where it calls
+  ACL2's refusal of an unbound variable dynamic: `trans-eval1` checks the
+  free variables of the whole translated term before evaluating, and only
+  a top-level 4-element `if` escapes, because `trans-eval0` translates the
+  chosen branch alone. So a static free-variable check at the entry
+  points, with that recursion, is ACL2's behaviour and not an
+  over-refusal; BUG-042 is rewritten, still open, still for the owner.
+  (b) New BUG-043: a non-term (a non-variable symbol, an illegal binder)
+  in a branch that is not evaluated has a value here; ACL2's translate
+  rejects the whole form. (c) The claim that a like-named symbol of
+  another package is a legal variable "as in ACL2" holds for a package
+  that does not import the name; for one that does (`ACL2-USER::PI`) the
+  model is wrong, by the missing import table (BUG-013). (d) The commit
+  message of `21b5a2c` (now `e0da5ae`) and the header of `Lemmas/Steps.lean`
+  said the moved layers were unchanged; `evalOpt_var` and
+  `evalOpt_var_unbound` changed hypotheses and two lemmas were added
+  there in that commit. (e) The evaluator's docstring said every
+  environment entry is for a legal variable; the call arm binds a world
+  definition's formals unchecked, legality being enforced where a world
+  is built. No behaviour changed in this round.
 - 2026-12-12 [USER] The evaluator is to have ONE notion of legal variable,
   shared by every place a variable is bound and by variable lookup,
   modelled on ACL2's `legal-variablep`; the piecemeal binder checks of

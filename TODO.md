@@ -55,8 +55,10 @@ charter or the archive carry the record.
       with the package-prefix refusal the result relies on (BUG-034..037);
       its two deferred parts remain: an unbound variable should refuse
       at the `eval` entry points (BUG-042: ruled 2026-12-12 that `evalOpt`
-      keeps `NIL`; no clean entry-point check found, options in the bug
-      entry, needs the owner), and
+      keeps `NIL`; ACL2's check is static, so a static well-formedness
+      pass at the entry points would be faithful and would also close
+      BUG-043, non-terms in unevaluated branches; not built, needs the
+      owner), and
       surface `LET` should go. A second batch is on `mdd/refusal-batch-2`
       (defun names and formals refused where a world is built, `*c*`/`&rest`
       binders, strict clause-id numerals, world-transport failures thrown,
@@ -65,7 +67,7 @@ charter or the archive carry the record.
       `legal-variablep`; BUG-038 fixed), `T` no longer read from the
       environment, the soundness bridges restricted to terms whose
       variables are legal (`LegalVars`), `defconst` refused by
-      `World.step`. Left open: BUG-039..042; (d) quoted symbol
+      `World.step`. Left open: BUG-039..043; (d) quoted symbol
       constants are outside `Evaluable` and `translate`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.
       Details: `Soundness/README.md`.
