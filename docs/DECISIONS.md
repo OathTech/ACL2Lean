@@ -12,6 +12,30 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [AGENT] After an independent review of `be0b332` (same day;
+  each finding re-run against the image before acting on it). Fixed in the
+  pass: (a) a variable that names a stobj (`state`; at the prompt, a stobj
+  a loaded book declares) is refused wherever it occurs:
+  `(let ((state '1)) state)` was 1 here and is an error in ACL2, the
+  stobj branch of `translate11-let`, which the entry below wrongly left
+  out of "the cases `translate11` branches on"; (b) a name declared
+  `IGNORE`d or `IGNORABLE` in a `defun` must be a formal; (c) a keyword
+  standing as a form is refused (to ACL2's `ld` it is a keyword command;
+  BUG-046). Logged, not fixed, all older than the pass and all on the
+  `.lisp` path: BUG-047 (a book may define a name ACL2 already defines,
+  and the call then has the book's value), BUG-048 (`local` definitions
+  stay in the world), and additions to BUG-041 (a `defun` with no body
+  form gets the body `NIL`) and BUG-045 (`xargs` terms unread).
+  Corrected records: the count in the stage 2 entry below is of lines
+  matching `isNamed "LET*" = false` under `ACL2Lean/` (108 in 15 files);
+  every mention of `isNamed "LET*"` there outside the evaluator and the
+  new module is 140 lines in 17 files. `Outcome.stuck` no longer says
+  fuel is the only cause (a redefinition with another arity, BUG-039,
+  leaves a stored body the evaluator refuses).
+  Stage 1 as committed in `be0b332` had the full gate on its own:
+  `just claim-gate` TRUE_EXIT=0 (`.gate-runs/be0b332-20261212T053014Z.log`,
+  coverage 116/116, golden unchanged) and `just diff-test` 653 match, 141
+  unsupported, 37 known-bug, 271 refuse, 0 FAIL.
 - 2026-12-12 [AGENT] Stage 2 of the entry-point ruling below (removing the
   evaluator's surface `LET` / `LET*` arms) is STOPPED before any change,
   under the ruling's own stop condition: it needs more than contained

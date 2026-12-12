@@ -184,7 +184,7 @@
 ; --- REFUSED HERE, EVALUATED BY ACL2 (BUG-044). The pass refuses a form that
 ; mentions something the evaluator does not model (a macro, a function, a
 ; defined constant), whether or not the mention is evaluated: such a form is
-; not in the entry language. Until 2026-12-12 the first two had ACL2's value
+; not in the entry language. Until 2026-12-12 these three had ACL2's value
 ; here, by never being looked at. ---
 ;@ known-bug bug:BUG-044 lean <refused>
 (cons '1 (if 'nil (and '1 '2) '3))
@@ -203,6 +203,34 @@
 ;@ unsupported
 state
 ; ACL2 rejects `state` where an ordinary object is expected ((NIL . 1) here
-; until 2026-12-12)
+; until 2026-12-12), and an ordinary object where `state` is: binding it
+; ("The ordinary object '1 is being used where the single-threaded object
+; STATE was expected"; each of these was 1 here until the review of
+; 2026-12-12, `state` being a legal variable)
 ;@ refuse
 (cons state '1)
+;@ refuse
+(let ((x state)) x)
+;@ refuse
+(let ((state '1)) state)
+;@ refuse
+((lambda (state) state) '1)
+;@ refuse
+(let* ((state '1)) state)
+;@ refuse
+(cons '1 (if 'nil (let ((state '1)) state) '2))
+; `let*` with a declaration and no bindings still expands to its body in ACL2
+;@ unsupported
+(let* () (declare (ignorable)) (if 'nil zz '2))
+
+; --- A KEYWORD AS A FORM is a keyword COMMAND to ACL2's `ld`, not a term:
+; "Unrecognized keyword command :K". It printed :K here until 2026-12-12
+; (BUG-046: a command that exists, such as `:cons 1 2`, reads the following
+; forms as its arguments, which no row can hold). Inside a form, and in the
+; branch a top-level `if` chooses, a keyword is the constant. ---
+;@ refuse
+:k
+;@ match
+(if 't :k '2)
+;@ match
+(cons :k '1)

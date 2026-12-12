@@ -37,6 +37,27 @@ namespace EntryTerm
 structure Scope where
   world : World
   defining : List (Symbol × Nat) := []
+  /-- Is the term typed at the prompt (as opposed to being a `defun`
+      body)? There the name of every stobj the world declares denotes the
+      stobj (`trans-eval0` translates with all stobjs known); in a `defun`
+      body a user stobj that is not declared `:stobjs` is an ordinary
+      variable (`(defstobj st fld)` then `(defun f (st) st)` is admitted;
+      observed 2026-12-12). -/
+  atPrompt : Bool := false
+
+/-- Does the variable `s` name a SINGLE-THREADED OBJECT in this scope:
+    `STATE`, or at the prompt a stobj the world declares? The evaluator has
+    no stobjs, and ACL2 does not treat such a name as an ordinary variable:
+    `(let ((state '1)) state)` is rejected ("The ordinary object '1 is being
+    used where the single-threaded object STATE was expected"), as are
+    `(cons state '1)` ("A single-threaded object, namely STATE, is being
+    used where an ordinary object is expected") and `(defun f (state)
+    state)`; alone at the prompt, `state` prints `<state>` (each observed
+    2026-12-12). So every occurrence of such a name as a variable is
+    refused: mostly ACL2's own refusal, and otherwise a use of stobjs,
+    which are not modelled (BUG-044). -/
+def Scope.stobj (sc : Scope) (s : Symbol) : Bool :=
+  s.isNamed "STATE" || (sc.atPrompt && sc.world.stobjs.contains s)
 
 /-- `n` arguments, in words. -/
 private def argCount (n : Nat) : String :=
@@ -110,7 +131,10 @@ mutual
       a symbol is a variable if `legalVariable`, the constant `T` if it is
       `T`, and otherwise refused ("The symbol PI is being used as a
       variable or constant symbol but does not have the proper syntax"; a
-      `*c*` name: `defconst` is not modelled);
+      `*c*` name: `defconst` is not modelled). A variable that names a
+      stobj (`Scope.stobj`: `state`) is refused wherever it is read, bound
+      or not; a binder of one that does not read it falls to the
+      unused-variable rule;
     * `(quote x)`: exactly one argument ("The proper form of a quoted
       constant is (quote x)");
     * `(if c t e)`: exactly three arguments, each a term (`IF` is a function
@@ -139,7 +163,10 @@ def vars (sc : Scope) : SExpr → List Symbol → Except String (List Symbol)
   | .atom (.keyword _), acc => pure acc
   | .atom (.char _), acc => pure acc
   | .atom (.symbol s), acc =>
-      if legalVariable s then pure (addVar s acc)
+      if sc.stobj s then
+        throw s!"{repr s} names a single-threaded object, not an ordinary variable \
+                 (stobjs are not modelled)"
+      else if legalVariable s then pure (addVar s acc)
       else if s.isNamed "T" then pure acc
       else throw s!"the symbol {repr s} is neither a legal variable nor a constant the \
                     evaluator has (it has the syntax of a constant, is a lambda keyword, or \
@@ -255,7 +282,7 @@ end
     it, wherever the variable is: "Global variables, such as ZZ, are not
     allowed". -/
 def closedRefusal? (w : World) (form : SExpr) : Option String :=
-  match vars { world := w } form [] with
+  match vars { world := w, atPrompt := true } form [] with
   | .error why => some why
   | .ok [] => none
   | .ok (v :: vs) =>
@@ -264,10 +291,15 @@ def closedRefusal? (w : World) (form : SExpr) : Option String :=
 
 /-- What an entry point makes of one form. -/
 inductive Outcome
-  /-- The form is a closed term and this is its value. -/
+  /-- What was evaluated (the form, or the branches a top-level `if`
+      chose) is a closed term, and this is its value. -/
   | value (v : SExpr)
-  /-- The form is a closed term and the evaluator gave no value at the fuel
-      it was given (the pass leaves no other cause). -/
+  /-- What was evaluated is a closed term and the evaluator gave no value:
+      it ran out of the fuel it was given, or it met a call the world
+      cannot answer. The pass rules the second out for the form itself,
+      not for the bodies already in the world: a book that redefines a
+      function with another arity (BUG-039) leaves earlier callers with a
+      call the evaluator refuses. -/
   | stuck
   /-- The form is not a closed term of the entry language: it is not
       evaluated. -/
@@ -286,7 +318,7 @@ inductive Outcome
     first, so the same holds under a top-level `(let* () body)`, which
     expands to `body`: `(let* () (if 'nil zz '2))` is 2. (`LET*` is the one
     macro of the entry language.) -/
-def evalForm (fuel : Nat) (w : World) (form : SExpr) : Outcome :=
+def evalTop (fuel : Nat) (w : World) (form : SExpr) : Outcome :=
   let whole : Outcome :=
     match closedRefusal? w form with
     | some why => .refused why
@@ -303,15 +335,32 @@ def evalForm (fuel : Nat) (w : World) (form : SExpr) : Outcome :=
             | some why => .refused why
             | none =>
                 match evalOpt fuel w {} a with
-                | some cv => if Logic.toBool cv then evalForm fuel w b else evalForm fuel w e
+                | some cv => if Logic.toBool cv then evalTop fuel w b else evalTop fuel w e
                 | none => .stuck
         | _ => whole
       else if s.isNamed "LET*" then
         match a, rest with
-        | .nil, .nil => evalForm fuel w b
+        | .nil, .nil => evalTop fuel w b
         | _, _ => whole
       else whole
   | _ => whole
+
+/-- What an entry point makes of ONE FORM OF ITS INPUT: `evalTop`, except
+    that a KEYWORD standing as a form is refused. ACL2's read-eval-print
+    loop (`ld`) does not evaluate such a form: it reads it as a keyword
+    COMMAND, so `:k` is an error ("Unrecognized keyword command :K") and
+    `:cons 1 2` reads the next two forms as arguments and prints `(1 . 2)`
+    (observed 2026-12-12). Keyword commands are not modelled (BUG-046);
+    until 2026-12-12 `:k` printed `:K` here. Only the form itself is so
+    read: inside it, and in the branch a top-level `if` chooses, a keyword
+    is the constant (`(if 't :k '2)` is `:K` in ACL2). -/
+def evalForm (fuel : Nat) (w : World) (form : SExpr) : Outcome :=
+  match form with
+  | .atom (.keyword k) =>
+      .refused s!"the keyword :{k} stands as a form: ACL2 reads it as a keyword command, \
+                  which is not modelled"
+  | .nil | .atom (.symbol _) | .atom (.string _) | .atom (.number _) | .atom (.char _)
+  | .cons _ _ => evalTop fuel w form
 
 /-- The variables a `defun`'s declarations name as `IGNORE`d and as
     `IGNORABLE`, or the reason a declaration cannot be read. Each element of
@@ -340,35 +389,51 @@ def declaredIgnores (decls : List SExpr) : Except String (List Symbol × List Sy
     | _ => throw s!"{repr decl} is not a DECLARE form"
 
 /-- Why the BODY of `(defun name formals decls… body)` must be refused, if
-    it must: it is not a term in the scope `sc` (`vars`, in full: a `defun` has no lazy top-level `if`), it has a free variable
-    that is not a formal ("The body of F4 contains a free occurrence of the
-    variable symbol Y"), a formal is declared `IGNORE`d and used, or a
-    formal is not used and not declared `IGNORE`d or `IGNORABLE` ("The
-    formal variable Y is not used in the definition of F5 …";
-    `chk-free-and-ignored-vars`, `acl2/history-management.lisp`; each
-    observed 2026-12-12). -/
+    it must (`chk-free-and-ignored-vars`, `acl2/history-management.lisp`,
+    after translation; each case observed 2026-12-12):
+
+    * a formal names a stobj (`Scope.stobj`; "The variable symbol STATE
+      should not be used as a formal parameter …");
+    * the body is not a term in the scope `sc` (`vars`, in full: a `defun`
+      has no lazy top-level `if`);
+    * the body has a free variable that is not a formal ("The body of F4
+      contains a free occurrence of the variable symbol Y");
+    * a declaration names as `IGNORE`d or `IGNORABLE` something that is not
+      a formal ("The variables of an IGNORE declaration must be introduced
+      in the immediately superior lexical environment");
+    * a formal is declared `IGNORE`d and used;
+    * a formal is not used and not declared `IGNORE`d or `IGNORABLE` ("The
+      formal variable Y is not used in the definition of F5 …").
+
+    The guard and measure terms of an `xargs` declaration are not read
+    (BUG-045). -/
 def defunBodyRefusal? (sc : Scope) (formals : List Symbol) (decls : List SExpr)
     (body : SExpr) : Option String :=
-  match vars sc body [] with
-  | .error why => some s!"the body is not a term: {why}"
-  | .ok bodyVars =>
-      match bodyVars.filter (fun v => !formals.contains v) with
-      | v :: vs =>
-          some s!"the body contains a free occurrence of {(v :: vs).reverse.map (·.name)}"
-      | [] =>
-          match declaredIgnores decls with
-          | .error why => some why
-          | .ok (ign, ignb) =>
-              match ign.filter (fun v => bodyVars.contains v) with
-              | v :: vs =>
-                  some s!"{(v :: vs).map (·.name)} is declared IGNOREd and used in the body"
-              | [] =>
-                  match formals.filter (fun v =>
-                    !bodyVars.contains v && !ign.contains v && !ignb.contains v) with
-                  | v :: vs =>
-                      some s!"the formal {(v :: vs).map (·.name)} is not used in the body and \
-                              is not declared IGNOREd or IGNORABLE"
-                  | [] => none
+  let names (vs : List Symbol) : List String := vs.map (·.name)
+  let check : Except String Unit := do
+    let stobjs := formals.filter sc.stobj
+    unless stobjs.isEmpty do
+      throw s!"the formal {names stobjs} names a single-threaded object (stobjs are not \
+               modelled)"
+    let bodyVars ← (vars sc body []).mapError (s!"the body is not a term: {·}")
+    let free := bodyVars.filter (fun v => !formals.contains v)
+    unless free.isEmpty do
+      throw s!"the body contains a free occurrence of {names free.reverse}"
+    let (ign, ignb) ← declaredIgnores decls
+    let strangers := (ign ++ ignb).filter (fun v => !formals.contains v)
+    unless strangers.isEmpty do
+      throw s!"{names strangers} is declared IGNOREd or IGNORABLE and is not a formal"
+    let usedIgnored := ign.filter (fun v => bodyVars.contains v)
+    unless usedIgnored.isEmpty do
+      throw s!"{names usedIgnored} is declared IGNOREd and used in the body"
+    let unused := formals.filter (fun v =>
+      !bodyVars.contains v && !ign.contains v && !ignb.contains v)
+    unless unused.isEmpty do
+      throw s!"the formal {names unused} is not used in the body and is not declared \
+               IGNOREd or IGNORABLE"
+  match check with
+  | .ok () => none
+  | .error why => some why
 
 end EntryTerm
 
@@ -407,8 +472,12 @@ def cliqueOf (events : List Event) : Except String (List (Symbol × Nat)) :=
     until then the body was installed unread, and `(defun f (x) (cons x y))`
     or a body with `pi` in a branch had a value wherever evaluation did not
     reach the fault. The body may call the function itself and the other
-    members of its `mutual-recursion`, and functions defined EARLIER; a
-    forward reference is refused, as in ACL2.
+    members of its `mutual-recursion`, and functions the world already
+    holds; a forward reference is refused, as in ACL2. (The world is not
+    always ACL2's: `local` and `encapsulate` are flattened here, so a
+    definition ACL2 would have dropped at the end of its scope is still
+    there to be called, BUG-048, and a name ACL2 itself defines is not
+    known unless it is an evaluator builtin, BUG-047.)
 
     FAILS on a `defconst` too (2026-12-12): the evaluator has no constants,
     and refuses a `*c*` name wherever one is read, so a world that recorded

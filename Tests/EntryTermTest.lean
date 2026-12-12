@@ -187,7 +187,7 @@ private def refused (s needle : String) : Bool := refusedIn World.empty s needle
 #guard refused "(cons '1 (if 'nil *standard-co* '2))" "the symbol *STANDARD-CO*"
 #guard refused "(let ((x '1)) (declare (ignore x)) '2)" "declarations are not modelled"
 #guard refused "((lambda (x) (declare (ignore x)) '2) '1)" "must begin with a symbol or a LAMBDA"
-#guard refused "state" "global variables, such as [STATE]"
+#guard refused "state" "STATE names a single-threaded object"
 
 -- === `defun` bodies loaded from a `.lisp` book (`World.step`) ===
 private def bookWorld (src : String) : Except String World := do
@@ -251,3 +251,35 @@ private def bookOk (src : String) : Bool := (bookWorld src).toOption.isSome
   = some "<refused>"
 #guard (bookWorld "(defun g6 (x) x)").toOption.map (outIn · "(cons '1 (if 'nil (g7 '1) '2))")
   = some "<refused>"
+
+-- --- STOBJ NAMES (review of 2026-12-12). `state` is not an ordinary
+-- variable anywhere; a stobj a book declares is not one at the prompt
+-- (ACL2 admits `(defstobj st fld) (defun f32 (st) st)`: in a `defun` body
+-- an undeclared user stobj is an ordinary variable). ---
+#guard refused "(let ((state '1)) state)" "STATE names a single-threaded object"
+#guard refused "((lambda (state) state) '1)" "STATE names a single-threaded object"
+#guard refused "(let* ((state '1)) state)" "STATE names a single-threaded object"
+#guard refused "(let ((x state)) x)" "STATE names a single-threaded object"
+#guard refused "(cons '1 (if 'nil (let ((state '1)) state) '2))" "single-threaded object"
+#guard bookRefused "(defun f (state) state)" "defun F: the formal [STATE] names a single-threaded object"
+#guard bookRefused "(defun f (x) (let ((state x)) state))" "single-threaded object"
+#guard bookOk "(defstobj st fld) (defun f32 (st) st)"
+#guard (bookWorld "(defstobj st fld)").toOption.map (outIn · "(let ((st '1)) st)")
+  = some "<refused>"
+#guard (bookWorld "(defstobj st fld)").toOption.map (outIn · "st") = some "<refused>"
+#guard out "(let ((st '1)) st)" = "1"
+
+-- --- IGNORE / IGNORABLE must name formals (ACL2: "The variables of an
+-- IGNORE declaration must be introduced in the immediately superior
+-- lexical environment") ---
+#guard bookRefused "(defun f (x) (declare (ignore y)) x)"
+  "defun F: [Y] is declared IGNOREd or IGNORABLE and is not a formal"
+#guard bookRefused "(defun f (x) (declare (ignorable y)) x)" "is not a formal"
+#guard bookOk "(defun f (x y) (declare (ignorable y)) x)"
+
+-- --- A KEYWORD AS A FORM is a keyword command of ACL2's `ld` (BUG-046);
+-- inside a form, and in the branch a top-level `if` chooses, it is the
+-- constant ---
+#guard refused ":k" "the keyword :K stands as a form"
+#guard out "(if 't :k '2)" = ":K"
+#guard out "(cons :k '1)" = "(:K . 1)"

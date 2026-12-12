@@ -1105,6 +1105,15 @@ the first function's body is the empty list and `(f)` is `NIL` under
 value). Found 2026-12-11, not fixed. The log path is not affected: it reads
 the `:BODY` ACL2 recorded. Direction: the last form is the body; anything
 before it that is neither a string nor a `declare` is a classify error.
+Since 2026-12-12 the several-forms case no longer loads: `World.step`
+checks the body, and the list `((CAR X) (CDR X))` is not a term (BUG-043's
+pass), so the book is refused, as in ACL2 though for another reason. The
+lone-string case stands, and the same peeling gives a `defun` with NO body
+form the body `NIL`: `(defun f ())` and `(defun f (x) (declare (ignore
+x)))` load and `(f)` / `(f '1)` are `NIL`, where ACL2 rejects both ("A
+definition must be given three or more arguments"; "It is illegal to use
+DECLARE as a function symbol"; observed 2026-12-12, found by an
+independent review).
 
 ## BUG-042 — a form with a free variable was evaluated at the `eval` entry points (the variable read as `NIL`); ACL2 rejects it
 Status: fixed
@@ -1204,6 +1213,11 @@ A refusal, never a different value. It goes away as the evaluator's
 language grows (a macro layer at the entry points, more builtins); the
 alternative, accepting unknown heads the evaluator would not reach, would
 bring BUG-043 back for undefined functions, which ACL2 rejects.
+Stobjs are in the same class: a variable that names one (`state`; at the
+prompt, a stobj a loaded book declares) is refused wherever it occurs.
+ACL2 rejects most such forms itself (`(cons state '1)`,
+`(let ((state '1)) state)`, `(defun f (state) state)`), but `state` alone
+prints `<state>` (pinned `unsupported`).
 Also over-refused, not pinned: the pass applies ACL2's DEFAULT for unused
 bound variables and formals (`:ignore-ok nil`); a book that changes it
 (`set-ignore-ok`, which `Event.classify` does not recognise at all, or a
@@ -1225,8 +1239,77 @@ such function;
 Y, is irrelevant but not declared to be irrelevant"); and a differing
 redefinition (BUG-039). A `defthm` is stored unread, where ACL2 translates
 its body: `(defthm bad (equal (foo x) x))` is rejected ("The symbol FOO …
-has neither a function nor macro definition"). None of these gives a
-value ACL2 does not give for a book ACL2 accepts; each accepts a book ACL2
-rejects. The log path is not affected (its worlds hold what ACL2
-admitted). Found 2026-12-12 while establishing what the pass should check;
-not fixed (admission is outside translation).
+has neither a function nor macro definition"). The guard and measure
+terms of a `defun`'s `xargs` declaration are not read either:
+`(declare (xargs :guard (foo x)))` is accepted, where ACL2 rejects the
+undefined `FOO`. Each of these accepts a book ACL2 rejects; none of them
+gives a value ACL2 does not give for a book ACL2 accepts (BUG-047 and
+BUG-048, on the same path, do). The log path is not affected (its worlds
+hold what ACL2 admitted). Found 2026-12-12 while establishing what the
+pass should check, the `xargs` case by an independent review; not fixed
+(admission is outside translation).
+
+## BUG-046 — a keyword at the top of the input is not a keyword command; `:k` printed `:K`
+Status: open
+Pinned-by: none (the remaining divergence is one of alignment: ACL2 reads
+the forms after a keyword command as its arguments, so the two streams
+have different numbers of lines and no corpus row can hold it; the
+refusal of a lone keyword is a `refuse` row in entry-wellformed.lisp and
+a unit guard in `Tests/EntryTermTest.lean`)
+ACL2's read-eval-print loop (`ld`) does not evaluate a keyword that stands
+as a form: it reads it as a keyword COMMAND. `:k` is an error
+("Unrecognized keyword command :K"); `:cons 1 2` reads the next two forms
+as arguments and prints `(1 . 2)`, and `:car (7 8)` prints 7 (observed in
+`acl2/saved_acl2`, 2026-12-12). Inside a form, and in the branch a
+top-level `if` chooses, a keyword is the constant: `(if 't :k '2)` is
+`:K`. Until 2026-12-12 the `eval` entry points evaluated a top-level
+keyword as the constant, so `:k` printed `:K`. Since then
+`EntryTerm.evalForm` refuses a keyword that stands as a form (keyword
+commands are not modelled), which agrees with ACL2 for a keyword that is
+not a command and is a refusal where ACL2 runs one; the forms ACL2 would
+have read as the command's arguments are still evaluated here as forms of
+their own. Found by an independent review, 2026-12-12.
+
+## BUG-047 — a `.lisp` book may define a name ACL2 already defines; the call then has the book's meaning
+Status: open
+Pinned-by: none (as BUG-039: book events are not forms of the differential
+stream)
+`World.defunRefusal?` (`ACL2Lean/EntryTerm.lean`) refuses a `defun` named
+as an evaluator builtin or special form. ACL2 refuses far more: every name
+its ground-zero world defines ("The name NTH is in use as a function";
+likewise `binary-append`) and every symbol of the main Lisp package
+("Symbols in the main Lisp package, such as AND, may not be defined";
+likewise `pi`). Here `(defun nth (n l) (cons n l))` loads and
+`(nth '0 '(5 6))` is `(0 5 6)` under `eval-in`, where ACL2, which rejects
+the book, has 5; `(defun binary-append (x y) (cons x y))` gives
+`((1) 2)` for `(binary-append '(1) '(2))` against `(1 2)`; `(defun and
+(x y) (cons x y))` gives `(1 . 2)` for `(and '1 '2)` against 2 (observed
+2026-12-12). A different VALUE, for a book ACL2 rejects. It predates the
+entry-point pass, which takes the world's definitions as the functions a
+form may call. The log path is not affected (ACL2 admitted what a log
+records). Faithful fix: the list of names ACL2's ground-zero world
+defines, which the model does not have (the main-Lisp-package half is
+`Logic.commonLispSymbolNames`). Found by an independent review,
+2026-12-12; not fixed.
+
+## BUG-048 — a `.lisp` book's `local` definitions stay in the world
+Status: open
+Pinned-by: none (as BUG-039: book events are not forms of the differential
+stream)
+`World.step` installs the event inside a `local` and the events of an
+`encapsulate` as if they stood at top level. In ACL2 a `local` definition
+inside an `encapsulate` is gone when the `encapsulate` ends, and a function
+the `encapsulate` constrains has no executable definition. Observed in
+`acl2/saved_acl2`, 2026-12-12, for books ACL2 ACCEPTS:
+`(encapsulate ((g (x) t)) (local (defun g (x) x)))` then `(g '1)` is an
+error ("ACL2 cannot ev the call of non-executable function"), and here it
+is 1 (the witness); `(encapsulate () (local (defun h (x) x)) (defun k (x)
+(cons x x)))` then `(h '1)` is an error ("The symbol H … has neither a
+function nor macro definition"), and here it is 1. So the entry-point pass
+checks calls against a world that holds names ACL2's world does not, and a
+later `defun` that calls such a name loads here and is rejected by ACL2.
+The same flattening is why a differing redefinition cannot simply be
+refused (BUG-039). For proof logs this was BUG-019, fixed there (a
+witness is scoped); this is the `.lisp` path. Found by an independent
+review, 2026-12-12; not fixed. Faithful fix: model `local` and
+`encapsulate` scope in `World.step`.

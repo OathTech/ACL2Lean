@@ -299,7 +299,9 @@ lake exe acl2lean eval "<expr>"         # evaluate one closed term (refused othe
 through ACL2's translate. Each form is checked whole before it is evaluated
 (`ACL2Lean/EntryTerm.lean`): it must be a closed term of the evaluator's
 language, as ACL2's translate would require, or it is refused with a non-zero
-exit; so is a book whose `defun` body is not a term over its formals. What the
+exit; so is a book whose `defun` body is not a term over its formals. (One
+exception, which is ACL2's own: of a top-level `(if c t e)` only the test and
+the branch it chooses are checked and evaluated.) What the
 evaluator does not model (macros such as `and` and `cond`, most ACL2
 functions) is refused as well (`docs/BUGS.md` BUG-044). Terms from a proof log
 do not pass through this check: ACL2 translated them.

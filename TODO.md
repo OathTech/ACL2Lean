@@ -58,8 +58,11 @@ charter or the archive carry the record.
       at the entry points (`ACL2Lean/EntryTerm.lean`; `eval`, `eval-in` and
       the `defun` bodies a `.lisp` book loads), which closes BUG-042 and
       BUG-043 and opens BUG-044 (what the evaluator does not model is
-      refused even where it is not evaluated) and BUG-045 (admission checks
-      a book's `defun` does not get). The second, removing the evaluator's
+      refused even where it is not evaluated), BUG-045 (admission checks
+      a book's `defun` does not get), BUG-046 (keyword commands) and, on
+      the `.lisp` book path and older than the pass, BUG-047 (a book may
+      define a name ACL2 already defines) and BUG-048 (`local` definitions
+      stay in the world). The second, removing the evaluator's
       surface `LET` / `LET*` arms in favour of translation to lambda
       applications at the entry points, was STOPPED before any change and
       waits on the owner: the two arms' "not special" side condition is
@@ -73,7 +76,7 @@ charter or the archive carry the record.
       `legal-variablep`; BUG-038 fixed), `T` no longer read from the
       environment, the soundness bridges restricted to terms whose
       variables are legal (`LegalVars`), `defconst` refused by
-      `World.step`. Left open: BUG-039..041, BUG-044, BUG-045; (d) quoted symbol
+      `World.step`. Left open: BUG-039..041, BUG-044..048; (d) quoted symbol
       constants are outside `Evaluable` and `translate`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.
       Details: `Soundness/README.md`.
