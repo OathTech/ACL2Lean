@@ -176,13 +176,15 @@ theorem consp_toBool_of_atom_nil {v : SExpr}
   cases v <;> simp_all [Logic.atom, Logic.consp, Logic.toBool]
 
 /-- Value-characterized convergence of a VARIABLE from a concrete env-get
-    fact (the formals of a `bindArgs` env during the totality walk). -/
+    fact (the formals of a `bindArgs` env during the totality walk). The
+    legal-variable side condition is decided where the symbol is a literal
+    (the default); a caller with a symbol variable passes it. -/
 theorem re_val_var_get (w : World) (env : Env) (s : Symbol) (v : SExpr)
-    (h : env.get? s = some v) :
+    (h : env.get? s = some v) (hlv : legalVariable s = true := by decide) :
     ∃ N, ∀ f ≥ N, evalOpt f w env (.atom (.symbol s)) = some v :=
   ⟨1, fun f hf => by
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    exact evalOpt_var g w env s v h⟩
+    exact evalOpt_var g w env s v h hlv⟩
 
 /-- Eliminate a derived ∃N∃v convergence into a continuation expecting the
     value and its v-fixed convergence — the DP-leaf harness consumes
@@ -324,17 +326,17 @@ theorem re_conv_quote (w : World) (env : Env) (v : SExpr) :
     exact evalOpt_quote g w env v⟩
 
 /-- Convergence (v-fixed) of a VARIABLE: `(var s)` converges to its binding (or `nil`
-    if unbound, provided `s` is not the constant `t`) in ANY environment — the
+    if unbound, provided `s` is a legal variable) in ANY environment — the
     variable-convergence fact the replayed statement's `∀ env` quantification needs. -/
-theorem re_conv_var (w : World) (env : Env) (s : Symbol) (h_not_t : s.isNamed "T" = false) :
+theorem re_conv_var (w : World) (env : Env) (s : Symbol) (hlv : legalVariable s = true) :
     ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env (.atom (.symbol s)) = some v := by
   match h : env.get? s with
   | some v => exact ⟨1, v, fun f _ => by
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-      exact evalOpt_var g w env s v h⟩
+      exact evalOpt_var g w env s v h hlv⟩
   | none => exact ⟨1, .nil, fun f _ => by
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-      exact evalOpt_var_unbound g w env s h h_not_t⟩
+      exact evalOpt_var_unbound g w env s h hlv⟩
 
 /-- equal-self, fuel-robust closing form: if `A` converges (v-fixed) and `equal` is
     not shadowed, then `(equal A A)` converges to `t`. The driver supplies only `A`'s

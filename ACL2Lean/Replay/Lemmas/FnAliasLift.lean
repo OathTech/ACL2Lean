@@ -177,6 +177,7 @@ theorem wrapper_total_1 (w : World) (fn g x : Symbol)
       .cons (.atom (.symbol g)) (.cons (.atom (.symbol x)) .nil)))
     (hq : fn.isNamed "QUOTE" = false) (hif : fn.isNamed "IF" = false)
     (hlet : (fn.isNamed "LET" || fn.isNamed "LET*") = false)
+    (hxlv : legalVariable x = true)
     (hg : ∀ (env : Env) (a : SExpr),
       (∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env a = some v) →
       (∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env
@@ -196,7 +197,8 @@ theorem wrapper_total_1 (w : World) (fn g x : Symbol)
       show ((bindArgs [] []).insert x va).get? x = some va
       rw [Env.get?_insert]
       simp
-    rw [this]
+    rw [this, hxlv]
+    rfl
   obtain ⟨Ng, vg, hgv⟩ := hg (bindArgs [x] [va]) (.atom (.symbol x)) hx
   obtain ⟨N', h'⟩ := conv_defcall w env fn (.cons a .nil) [a] [va] [x]
     (.cons (.atom (.symbol g)) (.cons (.atom (.symbol x)) .nil)) vg
@@ -342,19 +344,13 @@ theorem fuelEq_fnfree_cross (names : List Symbol) (w w' : World)
     evalOpt_fnfree_agree names w w' hagree hw f env rhs hfR]
   exact hN f hf
 
-/-- A variable atom converges (to its lookup or the total-env default) —
-    in the ∃N ∃v packing the totality hypotheses consume. -/
-theorem var_conv_ex (w : World) (env : Env) (x : Symbol) :
-    ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env (.atom (.symbol x)) = some v := by
-  refine ⟨1, (match env.get? x with
-    | some u => u
-    | none => if x.isNamed "T" then SExpr.t else .nil), fun f hf => ?_⟩
-  obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-  show evalOptStep (evalOpt g) w env _ = _
-  simp only [evalOptStep]
-  cases env.get? x with
-  | some u => rfl
-  | none => cases x.isNamed "T" <;> rfl
+/-- A variable atom (a legal variable) converges, to its lookup or the
+    total-env default — in the ∃N ∃v packing the totality hypotheses
+    consume. -/
+theorem var_conv_ex (w : World) (env : Env) (x : Symbol)
+    (hlv : legalVariable x = true) :
+    ∃ N, ∃ v, ∀ f ≥ N, evalOpt f w env (.atom (.symbol x)) = some v :=
+  re_conv_var w env x hlv
 
 /-- Repack `∃N ∃v ∀f` convergence into the `∃v ∃N ∀f` order
     `fuelEq_fnalias_lift` consumes. -/

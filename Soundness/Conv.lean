@@ -57,9 +57,11 @@ def special (f : String) : Bool := f == "QUOTE" || f == "IF" || f == "LET" || f 
 
 mutual
   /-- Fuel-free evaluation of a `Tm`, calls answered by the oracle. Unbound
-      variables and special-form names used as functions give `none`. -/
+      variables, variables that are not legal variables (`legalVariable`:
+      `evalOpt` does not read those from the environment) and special-form
+      names used as functions give `none`. -/
   def evT (I : Oracle) (env : Env) : Tm → Option SExpr
-    | .var x => env.get? (mkSym x)
+    | .var x => if legalVariable (mkSym x) then env.get? (mkSym x) else none
     | .quote v => some v
     | .ite c t e =>
       match evT I env c with
@@ -133,7 +135,10 @@ mutual
       refine ⟨1, fun n hn => ?_⟩
       obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
       simp only [evT] at h
-      simp [evalOpt, evalOptStep, Tm.toSExpr, h]
+      split at h
+      · rename_i hlv
+        simp [evalOpt, evalOptStep, Tm.toSExpr, h, hlv]
+      · cases h
     | .quote u, v, h => by
       refine ⟨1, fun n hn => ?_⟩
       obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩

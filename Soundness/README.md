@@ -81,9 +81,30 @@ result); each should read
 5. **`bridge`** (`Soundness/Bridge.lean`) and its corollaries
    **`provable_evalOpt`** (no hypothesis on any interpretation),
    **`full_provable_evalOpt`**, **`fragment_provable_evalOpt`** — the link
-   to the project's evaluator: if the logic proves `t ≠ NIL` and `t` is
-   `Evaluable`, then `evalOpt` converges on `t` to a non-`NIL` value in the
-   empty world, in every environment binding `t`'s variables.
+   to the project's evaluator: if the logic proves `t ≠ NIL`, `t` is
+   `Evaluable` and its variables are legal variables (`LegalVars t`, below),
+   then `evalOpt` converges on `t` to a non-`NIL` value in the empty world,
+   in every environment binding `t`'s variables.
+
+   **Legal variables.** `LegalVars t`: every variable `x` of `t` maps to a
+   symbol the evaluator treats as a variable, `legalVariable (toSym x)`
+   (`ACL2Lean/EvalOpt.lean`; ACL2's `legal-variablep`: not `T`, `NIL`, a
+   `*c*` name, an `&` name, or one of the Common Lisp specials and
+   constants). It is a premise of `bridge`, `bridge_defs`, `bridge_world`
+   and of every `provable_evalOpt*` / `*_provable_evalOpt*` corollary, and
+   of nothing else: no statement about `Valid` or `Provable` alone has it.
+   This is the concrete-syntax restriction the Kestrel formalisation defers:
+   its `Syntax.lean` puts "no syntactic restrictions on function and
+   variable symbols", leaving them to the concrete syntax, so a Kestrel
+   term may have a variable named `T`. The evaluator has ACL2's concrete
+   syntax, in which `T` is a constant; it reads only a legal variable from
+   the environment (owner ruling 2026-12-12; before it, the environment was
+   asked first for every symbol, and the bridge held for a variable named
+   `T` only because an environment could override the constant). The
+   premise is decidable for a given term. `translate` produces only legal
+   variables (it refuses any other bare symbol), so the statements about
+   translated terms (`translate_denotes`, `provable_evalOpt_translate`,
+   `replayed_not_refutable`) do not carry it.
 6. **The 15 agreement theorems** (`Soundness/Agree.lean`: `agree_<fn>`,
    `evalOpt_<fn>`, together `defined_agree`) — for 15 of the 16 functions the
    Kestrel logic DEFINES and the evaluator has no builtin for, `evalOpt`
@@ -214,8 +235,8 @@ outside `bridge_defs`.
 
 **Lifted bridge.** `EvaluableDefs t`: every call in `t` is a 3-argument `IF`, a
 `callBuiltin` entry at that arity, or one of the 15 functions at its arity
-(`definedSig`). `bridge_defs`: for such `t` and any `HasKestrelDefs` world,
-`evalOpt` converges to the Tarski value. `provable_evalOpt_defs`: if
+(`definedSig`). `bridge_defs`: for such `t` with `LegalVars t` and any
+`HasKestrelDefs` world, `evalOpt` converges to the Tarski value. `provable_evalOpt_defs`: if
 the Kestrel logic proves `t ≠ NIL`, then `evalOpt`
 converges on `t` to a non-`NIL` value in that world. `Evaluable t →
 EvaluableDefs t`, so builtin-only terms are covered in these worlds too; the
@@ -282,11 +303,14 @@ denotes, total in `w`, `B` having no variable outside `xs`.
 (translated) ACL2 term `b`, `tot` listing the world functions, with
 arities, that may be called; `translate_denotes`: if it returns `B`, the
 world is `WorldOK` and the listed functions are total, then `B` denotes `b`.
-Covered: variables; `NIL`, integers, strings, characters (bare or quoted)
+Covered: variables (legal variables only, `legalVariable`); `NIL`,
+integers, strings, characters (bare or quoted)
 and quoted `T`, and quoted conses of these; `IF`; evaluator builtins at
 fixed arity; listed world functions; lambda applications whose body uses
 exactly its formals (substituted away: the Kestrel syntax has no binder).
-Refused (`none`, never a stand-in): quoted symbols other than `T`/`NIL`
+Refused (`none`, never a stand-in): a bare symbol that is not a legal
+variable (bare `T` included: a logged term has `'T`); quoted symbols other
+than `T`/`NIL`
 and keywords (their Kestrel terms are `INTERN-IN-PACKAGE-OF-SYMBOL` calls;
 not done), rational and complex constants, `LET`/`LET*`, the variadic
 builtin `LIST`, symbols outside the ACL2 package or with non-ASCII names, a
@@ -319,7 +343,7 @@ the three assumptions, and `soundness_world_interp` for every reading
 one valuation has no refutation from the definitional axioms.
 `provable_evalOpt_world`: a provable `t ≠ NIL` with `t` in `EvaluableIn w`
 (calls: 3-argument `IF`, builtins, functions `w` defines that are total)
-evaluates to non-`NIL` under `evalOpt` in `w`; `EvaluableDefs.toIn` shows
+and `LegalVars t` evaluates to non-`NIL` under `evalOpt` in `w`; `EvaluableDefs.toIn` shows
 this class contains `EvaluableDefs` in a `HasKestrelDefs` world, so it
 generalises `provable_evalOpt_defs`. `provable_evalOpt_translate`: the same
 for a logged term and its translation. `valid_of_evTrue`: if `evalOpt`
@@ -331,8 +355,10 @@ holds, neither `B = NIL` nor `¬ (B ≠ NIL)` is provable from
 `defAxioms w tot`. The two halves are one fact (validity plus soundness);
 the content is in `valid_of_evTrue` and `soundness_world_defAxioms`. The
 "every environment" hypothesis is satisfiable only because the evaluator
-reads an unbound variable as `NIL`; if that is changed to a refusal
-(`TODO.md`), it and the replayed statements must change together.
+reads an unbound legal variable as `NIL` (an `Env` denotes a total
+valuation with that default; kept by the 2026-12-12 ruling); if that is
+ever changed to a refusal, it and the replayed statements must change
+together.
 
 **Totality** is a hypothesis of all of these. For a pipeline world it is
 discharged by the replay driver's own proofs: `world_total% dev world "FN"`

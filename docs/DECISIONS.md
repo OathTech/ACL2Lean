@@ -12,6 +12,57 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [USER] The evaluator is to have ONE notion of legal variable,
+  shared by every place a variable is bound and by variable lookup,
+  modelled on ACL2's `legal-variablep`; the piecemeal binder checks of
+  2026-12-11 are folded into it. Constants are never read from the
+  environment: `T` is the constant `T`, a legal variable is looked up, any
+  other bare symbol is refused, so no environment is ill-formed and no
+  well-formedness premise on environments appears anywhere. An unbound
+  legal variable keeps its value `NIL` in `evalOpt` (an `Env` denotes a
+  total valuation); the `eval` entry points should refuse an open form if
+  that can be done cleanly without touching that case. The soundness
+  bridges gain the premise that the term's variables are legal variables,
+  the concrete-syntax restriction Kestrel defers; statements about `Valid`
+  / `Provable` alone do not change. A `defconst` the world cannot honour
+  is not to be accepted silently. (This supersedes an earlier ruling of
+  the same day, "refuse when the environment binds `T`", which was not
+  built. The ruling reached the agent through the coordinating session.)
+- 2026-12-12 [AGENT] Carrying out the legal-variable ruling
+  (`mdd/env-binds-t`): (a) `legalVariable` (`ACL2Lean/EvalOpt.lean`) follows
+  `legal-variable-or-constant-namep` case by case and holds ACL2's list
+  `*common-lisp-specials-and-constants*` (122 names, as the image prints
+  it), which closes BUG-038. The list is spelled as character lists, not
+  strings: membership then costs the replay's `decide` proofs about a tenth
+  as much; a unit guard ties it to the names as strings and the
+  differential corpus checks every name against the image. (b) Packages: an
+  `"ACL2"`-package symbol is special exactly when its name is in the list
+  (every listed name is imported); a `"COMMON-LISP"`-package symbol is not
+  a legal variable in the model (the reader produces none); any other
+  package's symbol is one unless its name has constant or `&` syntax.
+  (c) `binderOk` is deleted; `constantNameSyntax` and `lambdaKeywordSyntax`
+  remain only as two clauses of `legalVariable`; `lamFormals?`,
+  `letBindersOk` and `formalsRefusal?` remain as the binding-site checks
+  (they also check shape and repeats) and call `legalVariable`. (d) A
+  symbol atom named `NIL` is refused, not read as `NIL`: the reader turns
+  every spelling of `nil` into `SExpr.nil` and ACL2 has no second such
+  object, so the atom is not a term of the logic. (e) Replay side: the
+  variable lemmas take `legalVariable s = true` where they took
+  `s.isNamed "T" = false`; `substTerm` substitutes at legal variables only
+  (so its lemmas keep their statements); `simpleArg` accepts a bare symbol
+  only if it is a legal variable or `T`. No replayed statement changed.
+  (f) Soundness: `LegalVars t` (`Soundness/Bridge.lean`) is a premise of
+  the three bridges and their `provable_evalOpt` corollaries; `Denotes` is
+  unchanged, and `translate` refuses any bare symbol that is not a legal
+  variable, so the statements about translated terms, including
+  `replayed_not_refutable`, are unchanged. Bare `T` could be translated as
+  the constant and is still refused. (g) `World.step` throws on `defconst`
+  (it stored the event in a field nothing reads). (h) NOT done: refusing
+  open forms at the `eval` entry points. ACL2's refusal there is dynamic
+  (an unbound variable in an untaken branch is not an error), so a static
+  free-variable check over-refuses and an exact one needs a second
+  evaluation mode; logged as BUG-042 with the options, raised with the
+  owner.
 - 2026-12-11 [AGENT] Carrying out the second refusal batch
   (`mdd/refusal-batch-2`): (a) a defun's formals and name are checked where
   a world is BUILT (log parsing and `World.step`, through

@@ -11,7 +11,8 @@ given `WorldOK w` and that the functions listed in `tot` are total in `w`.
 
 Covered:
 
-* variables (ACL2-package symbols with ASCII names, other than `T`/`NIL`);
+* variables: legal variables of the evaluator (`legalVariable`) that are
+  ACL2-package symbols with ASCII names;
 * `NIL`, integers, strings and characters, bare or quoted; quoted `T`;
   quoted conses of these;
 * `(IF c a b)`;
@@ -26,6 +27,10 @@ Refused (the result is `none`, never a stand-in term):
 * quoted symbols other than `T` and `NIL`, and keywords: their Kestrel
   terms are calls of `INTERN-IN-PACKAGE-OF-SYMBOL`, whose value depends on
   the reading of the symbol/package primitives;
+* a bare symbol that is not a legal variable: `T` (the evaluator gives it
+  the value `T`, and it could be translated as the constant; it does not
+  occur bare in a logged term, which has `'T`), and the symbols the
+  evaluator itself refuses (`*c*`, `&rest`, `pi`, …);
 * rational and complex constants;
 * `LET`/`LET*` (surface forms; logged bodies have lambdas), the variadic
   builtin `LIST`, and symbols outside the ACL2 package or with a non-ASCII
@@ -366,7 +371,7 @@ def transLam (rec : SExpr → Option KTerm) (formalsE body argsE : SExpr) : Opti
 def transStep (w : World) (tot : List (String × Nat)) (rec : SExpr → Option KTerm) :
     SExpr → Option KTerm
   | .nil => some constNil
-  | .atom (.symbol s) => if binderOk s = true then (ksymOf? s).map .var else none
+  | .atom (.symbol s) => if legalVariable s = true then (ksymOf? s).map .var else none
   | .atom (.number n) => transQ (.atom (.number n))
   | .atom (.string s) => transQ (.atom (.string s))
   | .atom (.char c) => transQ (.atom (.char c))
@@ -546,13 +551,13 @@ theorem transStep_denotes (b : SExpr) (B : KTerm) (h : transStep w tot rec b = s
   · split at h
     swap
     · cases h
-    rename_i s _
+    rename_i s hlv
     cases hk : ksymOf? s with
     | none => simp [hk] at h
     | some k =>
       simp only [hk, Option.map_some, Option.some.injEq] at h
       subst h
-      have := denotes_var (w := w) (worldStruct w sym) k
+      have := denotes_var (w := w) (worldStruct w sym) k (by rw [toSym_ksymOf hk]; exact hlv)
       rwa [toSym_ksymOf hk] at this
   · intro ρ env _
     rw [show evalTerm (worldStruct w sym) ρ B = _ from transQ_eval (worldSym w sym) ρ _ _ h]

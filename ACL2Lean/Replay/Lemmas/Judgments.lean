@@ -747,11 +747,11 @@ theorem tp_cond_integerp_t (v X : SExpr)
   | .cons _ _ => simp [Logic.integerp, Logic.toBool, SExpr.t] at h
 
 /-- A variable's value at an `insert`-updated env (the IH instantiation env). -/
-theorem re_val_var_insert (w : World) (env : Env) (s : Symbol) (v : SExpr) :
+theorem re_val_var_insert (w : World) (env : Env) (s : Symbol) (v : SExpr)
+    (hlv : legalVariable s = true := by decide) :
     ∃ N, ∀ f ≥ N, evalOpt f w (env.insert s v) (.atom (.symbol s)) = some v :=
   ⟨1, fun f hf => by
-    obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    exact evalOpt_var g w _ s v (by simp)⟩
+    obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩; exact evalOpt_var g w _ s v (by simp) hlv⟩
 
 /-- Two value characterizations across an eval-equality pin the SAME value (the
     spine's bridge from a literal's pre-rewrite falsity to its post-rewrite form). -/

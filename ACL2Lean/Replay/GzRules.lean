@@ -67,7 +67,7 @@ private theorem lex_ns :
 /-- `(LEXORDER a b)` on VARIABLE arguments converges to the primitive's
     value on the env lookups (the builtin dispatch under no-shadow). -/
 private theorem lex_var_conv (w : World) (env : Env) (sa sb : Symbol)
-    (hna : sa.isNamed "T" = false) (hnb : sb.isNamed "T" = false)
+    (hna : legalVariable sa = true) (hnb : legalVariable sb = true)
     (hno : w.defs.get? ({ name := "LEXORDER" } : Symbol) = none) :
     ∃ N, ∀ f ≥ N,
       evalOpt f w env (lexApp (.atom (.symbol sa)) (.atom (.symbol sb)))
@@ -375,9 +375,10 @@ private theorem gz_conv_equal (w : World) (env : Env) (a b av bv : SExpr)
   conv_builtin2 w env { name := "EQUAL" } a b av bv _ (by decide) hno
     ha hb (callBuiltin_equal _ _)
 
-/-- A rule variable converges (unbound reads nil; none is `T`). -/
+/-- A rule variable converges (unbound reads nil; each is a legal
+    variable). -/
 private theorem gz_conv_var (w : World) (env : Env) (s : Symbol)
-    (h : s.isNamed "T" = false) :
+    (h : legalVariable s = true) :
     ∃ v, ∃ N, ∀ f ≥ N, evalOpt f w env (.atom (.symbol s)) = some v :=
   ⟨_, re_val_var w env s h⟩
 
@@ -540,7 +541,8 @@ theorem gz_linear_defn_branch (w : World) (env : Env) (fn formal xv : Symbol)
     (hdef : w.defs.get? fn = some ([formal], body))
     (hclosed : ∀ s ∈ freeVars body, s ∈ [formal])
     (hws : WellScoped body = true)
-    (hxvT : xv.isNamed "T" = false)
+    (hformalLv : legalVariable formal = true)
+    (hxvLv : legalVariable xv = true)
     (hsubst : substTerm [formal] [.atom (.symbol xv)] body
       = .cons (.atom (.symbol { name := "IF" }))
           (.cons test (.cons rhs (.cons els .nil))))
@@ -557,12 +559,12 @@ theorem gz_linear_defn_branch (w : World) (env : Env) (fn formal xv : Symbol)
         (.cons (.cons (.atom (.symbol fn)) (.cons (.atom (.symbol xv)) .nil))
           (.cons rhs .nil))) := by
   -- the argument variable's value in the ambient env
-  have hxv := re_val_var w env xv hxvT
+  have hxv := re_val_var w env xv hxvLv
   -- the BODY converges at the formal binding: the fn's totality at the
   -- bound-argument env, read back through the defn equation
   have hself := re_val_var_get w (bindArgs [formal] [(env.get? xv).getD .nil])
     formal ((env.get? xv).getD .nil)
-    (bindArgs_single_get_self formal ((env.get? xv).getD .nil))
+    (bindArgs_single_get_self formal ((env.get? xv).getD .nil)) hformalLv
   obtain ⟨_, u, hcall⟩ := htot (bindArgs [formal] [(env.get? xv).getD .nil])
     (.atom (.symbol formal)) (conv_ex_of_vfix hself)
   have hbody := re_body_conv1 w (bindArgs [formal] [(env.get? xv).getD .nil])

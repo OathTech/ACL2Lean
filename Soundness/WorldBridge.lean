@@ -34,10 +34,10 @@ theorem conv_of_step {env : Env} {t v : SExpr}
     obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
     exact h m⟩
 
-/-- A bound variable evaluates to its binding. -/
-theorem conv_var {env : Env} {s : Symbol} {v : SExpr} (h : env.get? s = some v) :
-    Conv w env (.atom (.symbol s)) v :=
-  conv_of_step fun m => by simp [evalOpt, evalOptStep, h]
+/-- A bound legal variable evaluates to its binding. -/
+theorem conv_var {env : Env} {s : Symbol} {v : SExpr} (h : env.get? s = some v)
+    (hlv : legalVariable s = true) : Conv w env (.atom (.symbol s)) v :=
+  conv_of_step fun m => by simp [evalOpt, evalOptStep, h, hlv]
 
 theorem conv_nil (env : Env) : Conv w env .nil .nil :=
   conv_of_step fun m => by simp [evalOpt, evalOptStep]
@@ -146,12 +146,14 @@ theorem denotes_args {S : KStruct SExpr} {ρ : Valuation SExpr} {env : Env} :
     exact List.Forall₂.cons (hb ρ env (fun x hx => henv x (by simp [termsVars, hx])))
       (denotes_args hbs (fun x hx => henv x (by simp [termsVars, hx])))
 
-/-- A variable denotes the evaluator symbol it is mapped to. -/
-theorem denotes_var (S : KStruct SExpr) (k : KSymbol) :
+/-- A variable denotes the evaluator symbol it is mapped to, when that
+    symbol is a legal variable (the evaluator reads no other symbol from the
+    environment). -/
+theorem denotes_var (S : KStruct SExpr) (k : KSymbol) (hlv : legalVariable (toSym k) = true) :
     Denotes w S (.atom (.symbol (toSym k))) (.var k) := by
   intro ρ env henv
   rw [evalTerm_var]
-  exact conv_var (henv k (by simp [termVars]))
+  exact conv_var (henv k (by simp [termVars])) hlv
 
 /-- A function call denotes, when its arguments do and the function
     converges, on every argument list of that length, to the structure's
@@ -294,19 +296,20 @@ end
 
 mutual
   theorem bridge_world_term (hw : WorldOK w) (sym : SymPrims) : ∀ t : KTerm,
-      EvaluableIn w t → Denotes w (worldStruct w sym) (toSExpr t) t
-    | .var x, _ => denotes_var _ x
-    | .const c, _ => by
+      EvaluableIn w t → LegalVars t → Denotes w (worldStruct w sym) (toSExpr t) t
+    | .var x, _, hlv => denotes_var _ x (hlv x (by simp [termVars]))
+    | .const c, _, _ => by
       intro ρ env _
       cases c
       · exact conv_number env _
       · exact conv_number env _
       · exact conv_nil env
       · exact conv_quote env _
-    | .call fn args, hev => by
+    | .call fn args, hev, hlv => by
       simp only [EvaluableIn] at hev
       obtain ⟨hall, hshape⟩ := hev
       have hargs := bridge_world_terms hw sym args hall
+        (by simpa [LegalVars, termVars] using hlv)
       have hl := toList?_toSExprs args
       rcases hshape with ⟨hif, hlen⟩ | ⟨hnot, hbuiltin⟩ | ⟨hsp, hdef, htot⟩
       · obtain ⟨c, a, b, rfl⟩ : ∃ c a b, args = [c, a, b] := by
@@ -323,22 +326,25 @@ mutual
           (callOK_builtin hw sym h1 hbuiltin)
       · exact denotes_call hsp hl hargs (callOK_total hw sym hdef htot)
   theorem bridge_world_terms (hw : WorldOK w) (sym : SymPrims) : ∀ ts : List KTerm,
-      EvaluableInAll w ts → List.Forall₂ (Denotes w (worldStruct w sym)) (ts.map toSExpr) ts
-    | [], _ => List.Forall₂.nil
-    | t :: ts, hev => by
+      EvaluableInAll w ts → (∀ x ∈ termsVars ts, legalVariable (toSym x) = true) →
+      List.Forall₂ (Denotes w (worldStruct w sym)) (ts.map toSExpr) ts
+    | [], _, _ => List.Forall₂.nil
+    | t :: ts, hev, hlv => by
       simp only [EvaluableInAll] at hev
-      exact List.Forall₂.cons (bridge_world_term hw sym t hev.1)
-        (bridge_world_terms hw sym ts hev.2)
+      exact List.Forall₂.cons
+        (bridge_world_term hw sym t hev.1 (fun x hx => hlv x (by simp [termsVars, hx])))
+        (bridge_world_terms hw sym ts hev.2 (fun x hx => hlv x (by simp [termsVars, hx])))
 end
 
-/-- On an `EvaluableIn w` term, the project's evaluator converges in `w` to
-    the value the Tarski semantics of `worldStruct w sym` assigns, for any
-    environment that binds the term's variables as `ρ` does. The world's own
-    functions are run by `evalOpt` from the world's definitions. -/
+/-- On an `EvaluableIn w` term whose variables are legal variables
+    (`LegalVars`), the project's evaluator converges in `w` to the value the
+    Tarski semantics of `worldStruct w sym` assigns, for any environment
+    that binds the term's variables as `ρ` does. The world's own functions
+    are run by `evalOpt` from the world's definitions. -/
 theorem bridge_world (hw : WorldOK w) (sym : SymPrims) (t : KTerm) (ht : EvaluableIn w t)
-    (ρ : Valuation SExpr) (env : Env)
+    (hlv : LegalVars t) (ρ : Valuation SExpr) (env : Env)
     (henv : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x)) :
     ∃ N, ∀ f ≥ N, evalOpt f w env (toSExpr t) = some (evalTerm (worldStruct w sym) ρ t) :=
-  bridge_world_term hw sym t ht ρ env henv
+  bridge_world_term hw sym t ht hlv ρ env henv
 
 end ACL2.Soundness

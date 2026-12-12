@@ -133,9 +133,10 @@ private def stepRefused (ev : Event) (needle : String) : Bool :=
 #guard stepOk (.defthm { name := "bar" } { body := .nil })
   fun w => w.theorems.contains { name := "bar" }
 
--- defconst populates consts
-#guard stepOk (.defconst { name := "*c*" } (int 42))
-  fun w => w.consts.contains { name := "*c*" }
+-- defconst is REFUSED (2026-12-12): the evaluator has no constants and
+-- gives a `*c*` name no value, so the event cannot be honoured. Until then
+-- it was stored in `consts`, which nothing reads.
+#guard stepRefused (.defconst { name := "*c*" } (int 42)) "defconst *c*: constants are not modelled"
 
 -- in-package updates package
 #guard stepOk (.inPackage "MY-PKG") fun w => w.package.current = "MY-PKG"

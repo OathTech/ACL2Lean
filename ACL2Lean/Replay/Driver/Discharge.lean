@@ -837,8 +837,8 @@ def mkDpLiftBundle (cfg : ReplayConfig) (envExpr : Expr)
   let varEntries ← vars.mapM fun sym => do
     let vE ← dpConcVar envExpr sym
     let pairE ← mkAppM ``Prod.mk #[reflectSymbol sym, vE]
-    let hNotT ← proveIsNamedFalse sym "T"
-    let h ← mkAppM ``re_val_var #[cfg.worldExpr, envExpr, reflectSymbol sym, hNotT]
+    let hlv ← proveLegalVariable sym
+    let h ← mkAppM ``re_val_var #[cfg.worldExpr, envExpr, reflectSymbol sym, hlv]
     return (pairE, h)
   let varP ← withLocalDeclD `q varPairTy fun qV => do
     let fst ← mkAppM ``Prod.fst #[qV]

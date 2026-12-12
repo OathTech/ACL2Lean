@@ -63,22 +63,24 @@ end
 variable (w : World) (sym : SymPrims) (ρ : Valuation SExpr) (env : Env)
 
 mutual
-  theorem bridge_defs_term [HasKestrelDefs w] : ∀ t : KTerm, EvaluableDefs t →
+  theorem bridge_defs_term [HasKestrelDefs w] : ∀ t : KTerm, EvaluableDefs t → LegalVars t →
       (∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x)) →
       ∃ N, ∀ f ≥ N, evalOpt f w env (toSExpr t) = some (evalTerm (ourStruct sym) ρ t)
-    | .var x, _, henv => by
+    | .var x, _, hlv, henv => by
       refine ⟨1, fun f hf => ?_⟩
       obtain ⟨n, rfl⟩ : ∃ n, f = n + 1 := ⟨f - 1, by omega⟩
       have h := henv x (by simp [termVars])
-      simp [evalOpt, evalOptStep, toSExpr, h]
-    | .const c, _, _ => by
+      have hl := hlv x (by simp [termVars])
+      simp [evalOpt, evalOptStep, toSExpr, h, hl]
+    | .const c, _, _, _ => by
       refine ⟨1, fun f hf => ?_⟩
       obtain ⟨n, rfl⟩ : ∃ n, f = n + 1 := ⟨f - 1, by omega⟩
       cases c <;> simp [evalOpt, evalOptStep, toSExpr, ourStruct, ourConst, Symbol.isNamed]
-    | .call fn args, hev, henv => by
+    | .call fn args, hev, hlv, henv => by
       simp only [EvaluableDefs] at hev
       obtain ⟨hall, hshape⟩ := hev
-      obtain ⟨N, hN⟩ := bridge_defs_terms args hall (by simpa [termVars] using henv)
+      obtain ⟨N, hN⟩ := bridge_defs_terms args hall
+        (by simpa [LegalVars, termVars] using hlv) (by simpa [termVars] using henv)
       have hname : (toSym fn).name = kname fn := rfl
       have hpkg : (toSym fn).package = "ACL2" := rfl
       rcases hshape with ⟨hif, hlen⟩ | ⟨hnot, hbuiltin⟩ | hdef
@@ -145,14 +147,18 @@ mutual
         rw [evalOpt_call n w env (kname fn) _ _ _ hsp (toList?_toSExprs args) hmap]
         exact hNf n (by omega)
   theorem bridge_defs_terms [HasKestrelDefs w] : ∀ ts : List KTerm, EvaluableDefsAll ts →
+      (∀ x ∈ termsVars ts, legalVariable (toSym x) = true) →
       (∀ x ∈ termsVars ts, env.get? (toSym x) = some (ρ x)) →
       ∃ N, ∀ f ≥ N, ∀ t ∈ ts, evalOpt f w env (toSExpr t) =
         some (evalTerm (ourStruct sym) ρ t)
-    | [], _, _ => ⟨0, by simp⟩
-    | t :: ts, hev, henv => by
+    | [], _, _, _ => ⟨0, by simp⟩
+    | t :: ts, hev, hlv, henv => by
       simp only [EvaluableDefsAll] at hev
-      obtain ⟨N1, h1⟩ := bridge_defs_term t hev.1 (fun x hx => henv x (by simp [termsVars, hx]))
-      obtain ⟨N2, h2⟩ := bridge_defs_terms ts hev.2 (fun x hx => henv x (by simp [termsVars, hx]))
+      obtain ⟨N1, h1⟩ := bridge_defs_term t hev.1 (fun x hx => hlv x (by simp [termsVars, hx]))
+        (fun x hx => henv x (by simp [termsVars, hx]))
+      obtain ⟨N2, h2⟩ := bridge_defs_terms ts hev.2
+        (fun x hx => hlv x (by simp [termsVars, hx]))
+        (fun x hx => henv x (by simp [termsVars, hx]))
       refine ⟨max N1 N2, fun f hf u hu => ?_⟩
       rcases List.mem_cons.mp hu with rfl | hu
       · exact h1 f (by omega)
@@ -163,11 +169,12 @@ end
     the Kestrel-defined functions, the project's evaluator (running those
     definitions for the 15 functions of `definedSig`) converges to the value
     the Tarski semantics assigns, for any environment that binds the term's
-    variables as `ρ` does. -/
+    variables as `ρ` does. The term's variables must be legal variables
+    (`LegalVars`), as in `bridge`. -/
 theorem bridge_defs (w : World) [HasKestrelDefs w] (sym : SymPrims) (t : KTerm)
-    (ht : EvaluableDefs t) (ρ : Valuation SExpr) (env : Env)
+    (ht : EvaluableDefs t) (hlv : LegalVars t) (ρ : Valuation SExpr) (env : Env)
     (henv : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x)) :
     ∃ N, ∀ f ≥ N, evalOpt f w env (toSExpr t) = some (evalTerm (ourStruct sym) ρ t) :=
-  bridge_defs_term w sym ρ env t ht henv
+  bridge_defs_term w sym ρ env t ht hlv henv
 
 end ACL2.Soundness

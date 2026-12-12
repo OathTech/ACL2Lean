@@ -818,9 +818,11 @@ alias body ignores lets the image converge while the original's step
 ever apply constrained fns to VARIABLES (`(ORDEREDP (SSORTFN1 X))`),
 so a decidable shape condition covers the use. -/
 
-/-- A term is a trivially-converging argument: a variable atom or a
-    quoted constant. -/
+/-- A term is a trivially-converging argument: a variable atom (a legal
+    variable; any other bare symbol but `T` has no value), a self-evaluating
+    atom or a quoted constant. -/
 def simpleArg : SExpr → Bool
+  | .atom (.symbol s) => legalVariable s || s.isNamed "T"
   | .atom _ => true
   | .nil => true
   | .cons (.atom (.symbol q)) (.cons _ .nil) => q.isNamed "QUOTE"
@@ -902,16 +904,17 @@ theorem simpleArg_conv (σ : List (Symbol × List Symbol × SExpr))
   | .atom (.char c), _ => ⟨rfl, _, fun f hf => by
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
       rfl⟩
-  | .atom (.symbol x), _ => by
-    refine ⟨rfl, (match env.get? x with
-      | some u => u
-      | none => if x.isNamed "T" then SExpr.t else .nil), fun f hf => ?_⟩
+  | .atom (.symbol x), h => by
+    refine ⟨rfl, (if legalVariable x then (env.get? x).getD .nil else SExpr.t),
+      fun f hf => ?_⟩
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
     show evalOptStep (evalOpt g) w env (.atom (.symbol x)) = _
     simp only [evalOptStep]
-    cases env.get? x with
-    | some u => rfl
-    | none => cases x.isNamed "T" <;> rfl
+    cases hlv : legalVariable x with
+    | true => cases env.get? x <;> rfl
+    | false =>
+      have hT : x.isNamed "T" = true := by simpa [simpleArg, hlv] using h
+      simp [hT]
   | .cons (.atom (.symbol q)) (.cons u .nil), h => by
     have hq : (q.isNamed "QUOTE") = true := by simpa [simpleArg] using h
     refine ⟨by rw [substFnCalls, ite_eq_left hq], u, fun f hf => ?_⟩

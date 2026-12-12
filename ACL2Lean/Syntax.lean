@@ -886,7 +886,13 @@ end World
     executable-counterpart replay re-checks ACL2's computations by reduction;
     `Std.HashMap`'s string hashing is opaque to the kernel). `insert` prepends,
     so `get?` (first match) sees the newest binding — observationally the
-    hash-map `insert`/`get?` semantics. -/
+    hash-map `insert`/`get?` semantics.
+
+    READING. An `Env` denotes a TOTAL valuation of the variables: a legal
+    variable (`legalVariable`, `ACL2Lean/EvalOpt.lean`) with no entry has
+    the value `NIL`. Entries for symbols that are not legal variables (`T`,
+    `*c*`, `&rest`, `pi`, …) are never read by the evaluator, so they do
+    not change what the environment denotes and no `Env` is ill-formed. -/
 structure Env where
   entries : List (Symbol × SExpr)
   deriving Repr

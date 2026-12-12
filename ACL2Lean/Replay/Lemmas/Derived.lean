@@ -839,7 +839,7 @@ theorem re_unfold1_var (w : World) (env : Env) (fn formal : Symbol) (av body v :
   rw [evalOpt_freevar_congr w f env (bindArgs [formal] [av]) body hws (fun s hs => ?_)]
   · exact hb f hf
   · rw [hclosed s hs]
-    exact (hbind 0).trans (evalOpt_var 0 w _ formal av (bindArgs_single_get_self formal av)).symm
+    exact evalOpt_symbol_of_bind w _ _ formal av (hbind 0) (bindArgs_single_get_self formal av)
 
 /-- RUNE `:DEFINITION fn` on two VARIABLE arguments: `(fn x y) ⇒ body`. -/
 theorem re_unfold2_var (w : World) (env : Env) (fn f1 f2 : Symbol) (av1 av2 body v : SExpr)
@@ -865,10 +865,10 @@ theorem re_unfold2_var (w : World) (env : Env) (fn f1 f2 : Symbol) (av1 av2 body
   rw [evalOpt_freevar_congr w f env (bindArgs [f1, f2] [av1, av2]) body hws (fun s hs => ?_)]
   · exact hb f hf
   · rcases hclosed s hs with h | h
-    · rw [h]; exact (hbind1 0).trans
-        (evalOpt_var 0 w _ f1 av1 (bindArgs_pair_get_fst f1 f2 av1 av2)).symm
-    · rw [h]; exact (hbind2 0).trans
-        (evalOpt_var 0 w _ f2 av2 (bindArgs_pair_get_snd f1 f2 av1 av2 hne)).symm
+    · rw [h]; exact evalOpt_symbol_of_bind w _ _ f1 av1 (hbind1 0)
+        (bindArgs_pair_get_fst f1 f2 av1 av2)
+    · rw [h]; exact evalOpt_symbol_of_bind w _ _ f2 av2 (hbind2 0)
+        (bindArgs_pair_get_snd f1 f2 av1 av2 hne)
 
 /-! ## Induction principles (T10) -/
 

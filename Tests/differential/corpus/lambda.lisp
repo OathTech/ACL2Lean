@@ -89,7 +89,7 @@
 ; `**`) or of a LAMBDA KEYWORD (`&…`) (FIXED 2026-12-11, second batch): ACL2
 ; refuses ("attempts to bind *C*, which has the syntax of a constant";
 ; "attempts to bind &REST, which is a lambda keyword"). We bound them: each
-; of these was 1. The evaluator now returns nothing (`binderOk`).
+; of these was 1. The evaluator now returns nothing (`legalVariable`).
 ;@ refuse
 (let ((*c* '1)) *c*)
 ;@ refuse
@@ -124,16 +124,16 @@
 (let ((a*b '1) (a&b '2) (x& '3)) (cons a*b (cons a&b x&)))
 ;@ match
 ((lambda (*x x*) (cons *x x*)) '1 '2)
-; BUG-038 (open): ACL2 also refuses a binder from its list of Common Lisp
-; specials and constants ("attempts to bind PI, which belongs to the list
-; *common-lisp-specials-and-constants* of symbols from the main Lisp
-; package"). The model has no import table to say which symbols those are,
-; so it binds them.
-;@ known-bug bug:BUG-038 lean 1
+; BUG-038 (FIXED 2026-12-12): ACL2 also refuses a binder from its list of
+; Common Lisp specials and constants ("attempts to bind PI, which belongs to
+; the list *common-lisp-specials-and-constants* of symbols from the main Lisp
+; package"). Each of these was 1 here; the evaluator now returns nothing
+; (`legalVariable`). The whole list is in legal-variable.lisp.
+;@ refuse
 (let ((pi '1)) pi)
-;@ known-bug bug:BUG-038 lean 1
+;@ refuse
 ((lambda (pi) pi) '1)
-;@ known-bug bug:BUG-038 lean 1
+;@ refuse
 (let ((most-positive-fixnum '1)) most-positive-fixnum)
 
 ; ARITY of a lambda application (pinned 2026-12-11): the wrong number of

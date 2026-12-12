@@ -22,6 +22,14 @@ Kestrel defining axiom is tabulated in `Soundness/README.md`.
 
 namespace ACL2.Soundness
 
+/-! The five variables of the captured bodies are legal variables: what
+`evT` and `evalOpt` ask before reading one from the environment. -/
+@[simp] theorem legalVariable_X : legalVariable { name := "X" } = true := by decide
+@[simp] theorem legalVariable_Y : legalVariable { name := "Y" } = true := by decide
+@[simp] theorem legalVariable_L : legalVariable { name := "L" } = true := by decide
+@[simp] theorem legalVariable_LST : legalVariable { name := "LST" } = true := by decide
+@[simp] theorem legalVariable_STR : legalVariable { name := "STR" } = true := by decide
+
 namespace Body
 
 private abbrev X : Tm := .var "X"

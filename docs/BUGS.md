@@ -629,7 +629,17 @@ which was accepted here: `(let ((t '5)) t)` evaluated to 5. Extended the
 same day (second batch): `binderOk` also refuses a name with the syntax of a
 constant (`*c*`) or of a lambda keyword (`&rest`), and a defun's formals are
 checked where a world is built (`formalsRefusal?`, in log parsing and
-`World.step`). Still not covered: the Common Lisp specials (BUG-038).
+`World.step`). Reworked 2026-12-12 (owner ruling of that date): the separate
+binder test (`binderOk`) is gone; every binding site and the evaluator's
+variable lookup share one predicate, `legalVariable`, ACL2's
+`legal-variablep`, which also covers the Common Lisp specials (BUG-038,
+fixed). Lookup had no such notion before: the bare-symbol arm asked the
+environment first for every symbol, so an environment built directly with
+an entry for `T` changed what `T` evaluates to, and `*c*`, `&rest` and `pi`
+were read as unbound variables (`NIL`). Now `T` is the constant and the
+environment is not consulted for it; a legal variable is looked up; any
+other bare symbol has no value. Pins: `Tests/EvalOptTest.lean` ("One notion
+of legal variable") and `Tests/differential/corpus/legal-variable.lisp`.
 Real ACL2's translate REJECTS a duplicate bound variable — `(let ((x '1)
 (x '2)) x)` and its translated form `((lambda (x x) x) '1 '2)` both give
 "improper let expression because it attempts to bind X, which occurs more
@@ -1003,9 +1013,25 @@ has a value; like BUG-032 it follows the host Lisp's reader, not ACL2
 source. Pinned `known-bug bug:BUG-037 lean <refused>` in
 reader-refusals.lisp; the rows ACL2 rejects are `refuse` there.
 
-## BUG-038 — binding a Common Lisp special or constant (`PI`, `+`, …) is accepted
-Status: open
-Pinned-by: differential
+## BUG-038 — binding a Common Lisp special or constant (`PI`, `+`, …) was accepted
+Status: fixed
+Pinned-by: none (fixed 2026-12-12 — corpus entries reclassified to `refuse`
+in lambda.lisp; every name of the list is a `refuse` entry in
+legal-variable.lisp; unit guards in `Tests/EvalOptTest.lean`)
+**Fixed** 2026-12-12 (owner ruling of that date, `docs/DECISIONS.md`):
+`legalVariable` (`ACL2Lean/EvalOpt.lean`), the evaluator's one notion of
+variable, is ACL2's `legal-variablep` and holds the list
+(`specialNameChars`, 122 names, pinned against the image's
+`*common-lisp-specials-and-constants*`). It is keyed on the package as well
+as the name, which the 2026-12-11 package ruling made possible without an
+import table: every name in the list is imported by the ACL2 package, and
+the model stores an imported symbol with package field `"ACL2"`, so an
+`"ACL2"`-package symbol with such a name IS the main-Lisp symbol, while
+`ACL2-PC::PI` is a different symbol and a legal variable, as in ACL2. A
+symbol whose package field is `"COMMON-LISP"` is not a legal variable here
+(the reader produces none, BUG-035; ACL2 allows the ones its ACL2 package
+imports and that are not in the list, which the model spells with package
+`"ACL2"`).
 ACL2 will not bind a symbol of its list `*common-lisp-specials-and-constants*`
 (axioms.lisp): `(let ((pi '1)) pi)`, `((lambda (pi) pi) '1)` and
 `(defun f (pi) pi)` are rejected ("attempts to bind PI, which belongs to the
@@ -1014,15 +1040,10 @@ package"; observed in `acl2/saved_acl2`, 2026-12-11). The list holds
 names of the main Lisp package, among them `PI`, `+`, `-`, `/`, `*`,
 `MOST-POSITIVE-FIXNUM`, `REPLACE`, `FILL`, `CHARACTER`, `=`, `BREAK`,
 `PRIN1`; `legal-variable-or-constant-namep` (basis-a.lisp) also rejects any
-main-Lisp-package symbol the ACL2 package does not import. Our `binderOk`
-(`ACL2Lean/EvalOpt.lean`) refuses `T`, `NIL`, names with the syntax of a
-constant (`*c*`) and lambda keywords (`&rest`), which are tests on the name
-alone; it has no package-import table (BUG-013) to say which symbols belong
-to the main Lisp package, so it binds these: both forms above evaluate to 1.
-Over-permissive, where ACL2 has no value. Pinned
-`known-bug bug:BUG-038 lean 1` in lambda.lisp. Faithful fix: the import
-table, then the list. (A name list keyed on the name alone would be a
-partial fix: it would also refuse `ACL2-PC::PI`, which ACL2 allows.)
+main-Lisp-package symbol the ACL2 package does not import. Until 2026-12-12
+the binder test refused `T`, `NIL`, names with the syntax of a constant
+(`*c*`) and lambda keywords (`&rest`) only, so both forms above evaluated
+to 1.
 
 ## BUG-039 — a `.lisp` book may redefine its own function; ACL2 rejects it
 Status: open
@@ -1079,3 +1100,29 @@ value). Found 2026-12-11, not fixed. The log path is not affected: it reads
 the `:BODY` ACL2 recorded. Direction: the last form is the body; anything
 before it that is neither a string nor a `declare` is a classify error.
 
+## BUG-042 — an unbound variable evaluates to `NIL` at the `eval` entry points; ACL2 has no value for it
+Status: open
+Pinned-by: differential
+At ACL2's prompt, evaluating a variable nothing binds is an error ("Global
+variables, such as X, are not allowed"; observed in `acl2/saved_acl2`,
+2026-12-12, for `x`, `(cons x '1)`, `((lambda (x) x) y)` and
+`(let ((x '1)) (cons x y))`). The error is raised when the variable is
+EVALUATED, not when the form is read: `(if 'nil zz '2)` is 2 and
+`(if (consp '1) zz '3)` is 3. `evalOpt` reads an unbound legal variable as
+`NIL`: an `Env` denotes a total valuation with default `NIL`, which is the
+reading the `∀ env` form of every replayed statement relies on, and it is
+ACL2's LOGICAL semantics (every variable has a value). The `eval` and
+`eval-in` commands (`Main.lean`, what `scripts/diff-test.sh` drives)
+evaluate each form in the empty environment, so `x` prints `NIL` and
+`(cons x '1)` prints `(NIL . 1)`. Pinned `known-bug bug:BUG-042` in
+legal-variable.lisp, with the two untaken-branch forms as `match`.
+Not fixed 2026-12-12: the owner asked for a refusal at the entry points
+without changing `evalOpt`'s unbound case, and the two candidates there
+are not clean. (a) Refuse a form that has a free variable: simple, but it
+refuses `(if 'nil zz '2)`, which ACL2 evaluates, so it trades this bug for
+an over-refusal and needs a free-variable function for surface `let`/`let*`
+that the core does not have. (b) Refuse exactly when an unbound variable is
+read: that is ACL2's behaviour, but it cannot be observed from outside the
+evaluator; it needs a second evaluation mode (or a second evaluator) whose
+unbound case is `none`, proved to agree with `evalOpt` whenever it answers.
+Raised with the owner.

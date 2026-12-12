@@ -271,28 +271,29 @@ theorem provable_consistent (φ : KFormula) : ¬ (Provable ∅ φ ∧ Provable �
     project's evaluator `evalOpt` converges on `t` to a non-`NIL` value, in
     the empty world, in every environment that binds `t`'s variables. No
     interpretation occurs in the statement. -/
-theorem provable_evalOpt {t : KTerm} (ht : Evaluable t) (h : Provable ∅ (.neq t constNil))
+theorem provable_evalOpt {t : KTerm} (ht : Evaluable t) (hlv : LegalVars t)
+    (h : Provable ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f World.empty env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
-  full_provable_evalOpt symFull ht h env henv
+  full_provable_evalOpt symFull ht hlv h env henv
 
 /-- The same in any world holding ACL2's definitions of the Kestrel-defined
     functions (`HasKestrelDefs w`), for terms that may also call the 15
     functions of `definedSig` (`EvaluableDefs t`): `evalOpt` runs the
     definitions. -/
 theorem provable_evalOpt_defs (w : World) [HasKestrelDefs w] {t : KTerm}
-    (ht : EvaluableDefs t) (h : Provable ∅ (.neq t constNil))
+    (ht : EvaluableDefs t) (hlv : LegalVars t) (h : Provable ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
-  full_provable_evalOpt_defs w symFull ht h env henv
+  full_provable_evalOpt_defs w symFull ht hlv h env henv
 
 /-- `provable_evalOpt_defs` at the world that holds exactly the 16 captured
     definitions. -/
-theorem provable_evalOpt_kestrelWorld {t : KTerm} (ht : EvaluableDefs t)
+theorem provable_evalOpt_kestrelWorld {t : KTerm} (ht : EvaluableDefs t) (hlv : LegalVars t)
     (h : Provable ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f kestrelWorld env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
-  provable_evalOpt_defs kestrelWorld ht h env henv
+  provable_evalOpt_defs kestrelWorld ht hlv h env henv
 
 /-! ## 5. Conservativity: formulas that do not call the primitives -/
 

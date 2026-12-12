@@ -44,6 +44,18 @@ mutual
     | t :: ts => termVars t ++ termsVars ts
 end
 
+/-- The variables of `t` are LEGAL VARIABLES of the evaluator
+    (`ACL2.legalVariable`, ACL2's `legal-variablep`): none is `T`, `NIL`, a
+    `*c*` or `&` name, or a Common Lisp special or constant. The Kestrel
+    syntax puts no restriction on variable symbols; it leaves that to the
+    concrete syntax (`ACL2LogicalSemantics/Logic/Syntax.lean`, header). This
+    is that restriction, stated on our side: the evaluator reads only a legal
+    variable from the environment, so only for such a term does "the
+    environment binds `t`'s variables as `ρ` values them" determine what
+    `evalOpt` computes. -/
+def LegalVars (t : KTerm) : Prop :=
+  ∀ x ∈ termVars t, legalVariable (toSym x) = true
+
 mutual
   /-- Terms our evaluator computes with its own primitives alone: every call
       is a 3-argument `IF` or a `callBuiltin` entry at that arity (and is not
@@ -78,23 +90,25 @@ theorem mapM_of_forall {g : SExpr → Option SExpr} {h : KTerm → SExpr} :
 variable (sym : SymPrims) (ρ : Valuation SExpr) (env : Env)
 
 mutual
-  theorem bridge_term : ∀ t : KTerm, Evaluable t →
+  theorem bridge_term : ∀ t : KTerm, Evaluable t → LegalVars t →
       (∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x)) →
       ∃ N, ∀ f ≥ N, evalOpt f World.empty env (toSExpr t) =
         some (evalTerm (ourStruct sym) ρ t)
-    | .var x, _, henv => by
+    | .var x, _, hlv, henv => by
       refine ⟨1, fun f hf => ?_⟩
       obtain ⟨n, rfl⟩ : ∃ n, f = n + 1 := ⟨f - 1, by omega⟩
       have h := henv x (by simp [termVars])
-      simp [evalOpt, evalOptStep, toSExpr, h]
-    | .const c, _, _ => by
+      have hl := hlv x (by simp [termVars])
+      simp [evalOpt, evalOptStep, toSExpr, h, hl]
+    | .const c, _, _, _ => by
       refine ⟨1, fun f hf => ?_⟩
       obtain ⟨n, rfl⟩ : ∃ n, f = n + 1 := ⟨f - 1, by omega⟩
       cases c <;> simp [evalOpt, evalOptStep, toSExpr, ourStruct, ourConst, Symbol.isNamed]
-    | .call fn args, hev, henv => by
+    | .call fn args, hev, hlv, henv => by
       simp only [Evaluable] at hev
       obtain ⟨hall, hshape⟩ := hev
-      obtain ⟨N, hN⟩ := bridge_terms args hall (by simpa [termVars] using henv)
+      obtain ⟨N, hN⟩ := bridge_terms args hall (by simpa [LegalVars, termVars] using hlv)
+        (by simpa [termVars] using henv)
       refine ⟨N + 1, fun f hf => ?_⟩
       obtain ⟨n, rfl⟩ : ∃ n, f = n + 1 := ⟨f - 1, by omega⟩
       have hn := hN n (by omega)
@@ -145,28 +159,32 @@ mutual
         simp only [toSExpr, evalOpt, evalOptStep_cons_symbol, hq, hi, hl, toList?_toSExprs]
         simp [hmap, hdefs, callBuiltinSym_of_acl2 hpkg, hname, hv]
   theorem bridge_terms : ∀ ts : List KTerm, EvaluableAll ts →
+      (∀ x ∈ termsVars ts, legalVariable (toSym x) = true) →
       (∀ x ∈ termsVars ts, env.get? (toSym x) = some (ρ x)) →
       ∃ N, ∀ f ≥ N, ∀ t ∈ ts, evalOpt f World.empty env (toSExpr t) =
         some (evalTerm (ourStruct sym) ρ t)
-    | [], _, _ => ⟨0, by simp⟩
-    | t :: ts, hev, henv => by
+    | [], _, _, _ => ⟨0, by simp⟩
+    | t :: ts, hev, hlv, henv => by
       simp only [EvaluableAll] at hev
-      obtain ⟨N1, h1⟩ := bridge_term t hev.1 (fun x hx => henv x (by simp [termsVars, hx]))
-      obtain ⟨N2, h2⟩ := bridge_terms ts hev.2 (fun x hx => henv x (by simp [termsVars, hx]))
+      obtain ⟨N1, h1⟩ := bridge_term t hev.1 (fun x hx => hlv x (by simp [termsVars, hx]))
+        (fun x hx => henv x (by simp [termsVars, hx]))
+      obtain ⟨N2, h2⟩ := bridge_terms ts hev.2 (fun x hx => hlv x (by simp [termsVars, hx]))
+        (fun x hx => henv x (by simp [termsVars, hx]))
       refine ⟨max N1 N2, fun f hf u hu => ?_⟩
       rcases List.mem_cons.mp hu with rfl | hu
       · exact h1 f (by omega)
       · exact h2 f (by omega) u hu
 end
 
-/-- On an `Evaluable` term, the project's evaluator converges to the value
-    the Tarski semantics assigns, in the empty world, for any environment
-    that binds the term's variables as `ρ` does. -/
-theorem bridge (sym : SymPrims) (t : KTerm) (ht : Evaluable t)
+/-- On an `Evaluable` term whose variables are legal variables
+    (`LegalVars`), the project's evaluator converges to the value the Tarski
+    semantics assigns, in the empty world, for any environment that binds
+    the term's variables as `ρ` does. -/
+theorem bridge (sym : SymPrims) (t : KTerm) (ht : Evaluable t) (hlv : LegalVars t)
     (ρ : Valuation SExpr) (env : Env)
     (henv : ∀ x ∈ termVars t, env.get? (toSym x) = some (ρ x)) :
     ∃ N, ∀ f ≥ N, evalOpt f World.empty env (toSExpr t) =
       some (evalTerm (ourStruct sym) ρ t) :=
-  bridge_term sym ρ env t ht henv
+  bridge_term sym ρ env t ht hlv henv
 
 end ACL2.Soundness

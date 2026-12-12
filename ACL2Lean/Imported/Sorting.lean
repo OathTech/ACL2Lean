@@ -803,10 +803,10 @@ private def zT : SExpr := .atom (.symbol { name := "Z" })
 private def cS : Symbol := { package := "ACL2", name := "C" }
 private def cT : SExpr := .atom (.symbol { name := "C" })
 
-/-- Any variable converges in any env (unbound reads nil; none of the
-    rule variables is `T`). -/
+/-- Any variable converges in any env (unbound reads nil; each rule
+    variable is a legal variable). -/
 private theorem conv_var (w : World) (env' : Env) (s : Symbol)
-    (h : s.isNamed "T" = false) :
+    (h : legalVariable s = true) :
     ∃ v, ∃ N, ∀ f ≥ N, evalOpt f w env' (.atom (.symbol s)) = some v :=
   ⟨_, re_val_var w env' s h⟩
 

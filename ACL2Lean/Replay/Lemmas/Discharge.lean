@@ -45,17 +45,17 @@ theorem re_val_quote (w : World) (env : Env) (v : SExpr) :
     exact evalOpt_quote g w env v⟩
 
 /-- Value-characterized convergence of a variable: `(var s) ⇒ (env.get? s).getD nil`
-    (the binding, or `nil` if unbound — requires `s ≠ t`, the self-evaluating symbol). -/
+    (the binding, or `nil` if unbound — requires `s` to be a legal variable). -/
 theorem re_val_var (w : World) (env : Env) (s : Symbol)
-    (h_not_t : s.isNamed "T" = false) :
+    (hlv : legalVariable s = true) :
     ∃ N, ∀ f ≥ N, evalOpt f w env (.atom (.symbol s)) = some ((env.get? s).getD .nil) := by
   match h : env.get? s with
   | some v => exact ⟨1, fun f _ => by
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-      simpa [h] using evalOpt_var g w env s v h⟩
+      simpa [h] using evalOpt_var g w env s v h hlv⟩
   | none => exact ⟨1, fun f _ => by
       obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-      simpa [h] using evalOpt_var_unbound g w env s h h_not_t⟩
+      simpa [h] using evalOpt_var_unbound g w env s h hlv⟩
 
 /-- Rewrite a value-characterized convergence along a value equality (used to close
     the spine's last literal with the decision-procedure fact `vk = t`). -/
@@ -122,26 +122,28 @@ theorem re_body_conv3 (w : World) (env : Env) (fn f1 f2 f3 : Symbol)
 
 /-- A variable's value at a 1-arg `bindArgs` env (the unfold recipe's env'-side
     variable resolution). -/
-theorem re_val_var_bind1 (w : World) (s : Symbol) (av : SExpr) :
+theorem re_val_var_bind1 (w : World) (s : Symbol) (av : SExpr)
+    (hlv : legalVariable s = true := by decide) :
     ∃ N, ∀ f ≥ N, evalOpt f w (bindArgs [s] [av]) (.atom (.symbol s)) = some av :=
   ⟨1, fun f hf => by
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    exact evalOpt_var g w _ s av (bindArgs_single_get_self s av)⟩
+    exact evalOpt_var g w _ s av (bindArgs_single_get_self s av) hlv⟩
 
 /-- First variable's value at a 2-arg `bindArgs` env. -/
-theorem re_val_var_bind2_fst (w : World) (f1 f2 : Symbol) (v1 v2 : SExpr) :
+theorem re_val_var_bind2_fst (w : World) (f1 f2 : Symbol) (v1 v2 : SExpr)
+    (hlv : legalVariable f1 = true := by decide) :
     ∃ N, ∀ f ≥ N, evalOpt f w (bindArgs [f1, f2] [v1, v2]) (.atom (.symbol f1)) = some v1 :=
   ⟨1, fun f hf => by
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    exact evalOpt_var g w _ f1 v1 (bindArgs_pair_get_fst f1 f2 v1 v2)⟩
+    exact evalOpt_var g w _ f1 v1 (bindArgs_pair_get_fst f1 f2 v1 v2) hlv⟩
 
 /-- Second variable's value at a 2-arg `bindArgs` env (distinct formals). -/
 theorem re_val_var_bind2_snd (w : World) (f1 f2 : Symbol) (v1 v2 : SExpr)
-    (hne : f1 ≠ f2) :
+    (hne : f1 ≠ f2) (hlv : legalVariable f2 = true := by decide) :
     ∃ N, ∀ f ≥ N, evalOpt f w (bindArgs [f1, f2] [v1, v2]) (.atom (.symbol f2)) = some v2 :=
   ⟨1, fun f hf => by
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    exact evalOpt_var g w _ f2 v2 (bindArgs_pair_get_snd f1 f2 v1 v2 hne)⟩
+    exact evalOpt_var g w _ f2 v2 (bindArgs_pair_get_snd f1 f2 v1 v2 hne) hlv⟩
 
 /-- GENERIC total-builtin convergence (1-arg): a builtin whose `callBuiltin` is
     total on its arity converges whenever its argument does. The totality witness

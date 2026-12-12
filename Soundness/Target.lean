@@ -394,7 +394,7 @@ theorem soundness_full (sym : SymPrims) [SymLayer sym] [BadAtomLeqInterp sym]
     every environment that binds `t`'s variables — the shape of the project's
     replayed statements (`EvTrue World.empty env ⟦t⟧`). No hypothesis on any
     interpretation `sym` remains. -/
-theorem fragment_provable_evalOpt {t : KTerm} (ht : Evaluable t)
+theorem fragment_provable_evalOpt {t : KTerm} (ht : Evaluable t) (hlv : LegalVars t)
     (h : ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f World.empty env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
@@ -403,7 +403,7 @@ theorem fragment_provable_evalOpt {t : KTerm} (ht : Evaluable t)
     intro x hx
     obtain ⟨v, hv⟩ := henv x hx
     simp [ρ, hv]
-  obtain ⟨N, hN⟩ := bridge symWitness t ht ρ env hρ
+  obtain ⟨N, hN⟩ := bridge symWitness t ht hlv ρ env hρ
   have hv := soundness_fragment symWitness (Φ := ∅) (by simp) h ρ
   exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
 
@@ -412,7 +412,7 @@ theorem fragment_provable_evalOpt {t : KTerm} (ht : Evaluable t)
     `provable_evalOpt` (`Soundness/SymTarget.lean`) is this at `symFull`,
     with no hypothesis on any interpretation. -/
 theorem full_provable_evalOpt (sym : SymPrims) [SymLayer sym] [BadAtomLeqInterp sym]
-    [SymPkgAxioms sym] {t : KTerm} (ht : Evaluable t)
+    [SymPkgAxioms sym] {t : KTerm} (ht : Evaluable t) (hlv : LegalVars t)
     (h : Provable ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f World.empty env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
@@ -421,7 +421,7 @@ theorem full_provable_evalOpt (sym : SymPrims) [SymLayer sym] [BadAtomLeqInterp 
     intro x hx
     obtain ⟨v, hv⟩ := henv x hx
     simp [ρ, hv]
-  obtain ⟨N, hN⟩ := bridge sym t ht ρ env hρ
+  obtain ⟨N, hN⟩ := bridge sym t ht hlv ρ env hρ
   have hv := soundness_full sym (Φ := ∅) (by simp) h ρ
   exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
 
@@ -439,7 +439,7 @@ theorem full_provable_evalOpt (sym : SymPrims) [SymLayer sym] [BadAtomLeqInterp 
     the two are related by the agreement theorems of `Soundness/Agree.lean`.
     No hypothesis on any interpretation `sym` remains. -/
 theorem fragment_provable_evalOpt_defs (w : World) [HasKestrelDefs w] {t : KTerm}
-    (ht : EvaluableDefs t)
+    (ht : EvaluableDefs t) (hlv : LegalVars t)
     (h : ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
@@ -448,17 +448,18 @@ theorem fragment_provable_evalOpt_defs (w : World) [HasKestrelDefs w] {t : KTerm
     intro x hx
     obtain ⟨v, hv⟩ := henv x hx
     simp [ρ, hv]
-  obtain ⟨N, hN⟩ := bridge_defs w symWitness t ht ρ env hρ
+  obtain ⟨N, hN⟩ := bridge_defs w symWitness t ht hlv ρ env hρ
   have hv := soundness_fragment symWitness (Φ := ∅) (by simp) h ρ
   exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
 
 /-- `fragment_provable_evalOpt_defs` at the world that holds exactly the 16
     captured definitions. -/
 theorem fragment_provable_evalOpt_kestrelWorld {t : KTerm} (ht : EvaluableDefs t)
+    (hlv : LegalVars t)
     (h : ProvableFrom (↑formulaAxioms) provedTermAxioms ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f kestrelWorld env (toSExpr t) = some v ∧ v ≠ SExpr.nil :=
-  fragment_provable_evalOpt_defs kestrelWorld ht h env henv
+  fragment_provable_evalOpt_defs kestrelWorld ht hlv h env henv
 
 /-- `full_provable_evalOpt` with defined functions: the full Kestrel logic,
     for any `sym` meeting `soundness_full`'s assumptions
@@ -466,7 +467,7 @@ theorem fragment_provable_evalOpt_kestrelWorld {t : KTerm} (ht : EvaluableDefs t
     `symFull`). -/
 theorem full_provable_evalOpt_defs (w : World) [HasKestrelDefs w] (sym : SymPrims)
     [SymLayer sym] [BadAtomLeqInterp sym] [SymPkgAxioms sym] {t : KTerm}
-    (ht : EvaluableDefs t)
+    (ht : EvaluableDefs t) (hlv : LegalVars t)
     (h : Provable ∅ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
@@ -475,7 +476,7 @@ theorem full_provable_evalOpt_defs (w : World) [HasKestrelDefs w] (sym : SymPrim
     intro x hx
     obtain ⟨v, hv⟩ := henv x hx
     simp [ρ, hv]
-  obtain ⟨N, hN⟩ := bridge_defs w sym t ht ρ env hρ
+  obtain ⟨N, hN⟩ := bridge_defs w sym t ht hlv ρ env hρ
   have hv := soundness_full sym (Φ := ∅) (by simp) h ρ
   exact ⟨N, fun f hf => ⟨_, hN f hf, by simpa only [ksimp] using hv⟩⟩
 

@@ -25,8 +25,8 @@ def bindArgsVarProofs (cfg : ReplayConfig) (who : String) (envE : Expr)
   let sy := reflectSymbol
   let ne (a b : Symbol) : MetaM Expr := do
     mkDecideProof (← mkAppM ``Ne #[sy a, sy b])
-  let valOf (f : Symbol) (av g : Expr) : MetaM Expr :=
-    mkAppM ``re_val_var_get #[cfg.worldExpr, envE, sy f, av, g]
+  let valOf (f : Symbol) (av g : Expr) : MetaM Expr := do
+    mkAppM ``re_val_var_get #[cfg.worldExpr, envE, sy f, av, g, ← proveLegalVariable f]
   match formals, avs with
   | [f], [av] =>
     let g ← mkAppM ``bindArgs_single_get_self #[sy f, av]

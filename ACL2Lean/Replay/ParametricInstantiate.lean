@@ -246,7 +246,7 @@ def instantiateParametricAt (dev : Development) (worldVal : World)
                   let pf ← mkAppM ``ACL2.Replay.wrapper_total_1
                     #[worldExpr, Driver.reflectSymbol fnSym,
                       Driver.reflectSymbol g, Driver.reflectSymbol x,
-                      hdef, hq, hif, hlet, hgPf]
+                      hdef, hq, hif, hlet, ← Driver.proveLegalVariable x, hgPf]
                   pure (some pf)
                 | none =>
                   -- consumer-telescope route (W4e): transport the
@@ -285,7 +285,7 @@ def instantiateParametricAt (dev : Development) (worldVal : World)
                     let pf ← mkAppM ``ACL2.Replay.wrapper_total_1
                       #[worldExpr, Driver.reflectSymbol fnSym,
                         Driver.reflectSymbol g, Driver.reflectSymbol x,
-                        hdef, hq, hif, hlet, hgPf]
+                        hdef, hq, hif, hlet, ← Driver.proveLegalVariable x, hgPf]
                     pure (some pf)
                   | none => throwError "instantiate_parametric%: wrapper \
                       {key "htotal_"}'s inner fn {g.name} has no pool \
@@ -765,9 +765,11 @@ def mkUseFiDischarger (crossDevs : List (String × Development))
                       | Driver.throwFrontier m!"usefi bridge: no \
                           consumer totality for {g.name}"
                     let c1 ← mkAppM ``ACL2.Replay.var_conv_ex
-                      #[cfg.worldExpr, erV, Driver.reflectSymbol a1]
+                      #[cfg.worldExpr, erV, Driver.reflectSymbol a1,
+                        ← Driver.proveLegalVariable a1]
                     let c2 ← mkAppM ``ACL2.Replay.var_conv_ex
-                      #[cfg.worldExpr, erV, Driver.reflectSymbol a2]
+                      #[cfg.worldExpr, erV, Driver.reflectSymbol a2,
+                        ← Driver.proveLegalVariable a2]
                     let happ := mkAppN hTot #[erV,
                       Driver.reflectSExpr (.atom (.symbol a1)),
                       Driver.reflectSExpr (.atom (.symbol a2)), c1, c2]

@@ -112,12 +112,13 @@ theorem world_defAxioms_not_refutable (hw : WorldOK w) {tot : List (String × Na
     and every call in `t` is a 3-argument `IF`, an evaluator builtin, or a
     function `w` defines that is total in `w` (`EvaluableIn w t`), then
     `evalOpt` converges on `t` in `w` to a non-`NIL` value, in every
-    environment that binds `t`'s variables. This is `provable_evalOpt_defs`
+    environment that binds `t`'s variables, which must be legal variables
+    (`LegalVars t`). This is `provable_evalOpt_defs`
     with book functions: `EvaluableDefs t → EvaluableIn w t` in a world
     holding ACL2's definitions (`EvaluableDefs.toIn`). -/
 theorem provable_evalOpt_world (hw : WorldOK w) {Φ : Finset KFormula}
     (hΦ : ∀ ψ ∈ Φ, IsDefAxiom w (worldStruct w symFull) ψ) {t : KTerm} (ht : EvaluableIn w t)
-    (h : Provable Φ (.neq t constNil))
+    (hlv : LegalVars t) (h : Provable Φ (.neq t constNil))
     (env : Env) (henv : ∀ x ∈ termVars t, ∃ v, env.get? (toSym x) = some v) :
     ∃ N, ∀ f ≥ N, ∃ v, evalOpt f w env (toSExpr t) = some v ∧ v ≠ SExpr.nil := by
   let ρ : Valuation SExpr := fun x => (env.get? (toSym x)).getD SExpr.nil
@@ -125,7 +126,7 @@ theorem provable_evalOpt_world (hw : WorldOK w) {Φ : Finset KFormula}
     intro x hx
     obtain ⟨v, hv⟩ := henv x hx
     simp [ρ, hv]
-  obtain ⟨N, hN⟩ := bridge_world hw symFull t ht ρ env hρ
+  obtain ⟨N, hN⟩ := bridge_world hw symFull t ht hlv ρ env hρ
   have hv := soundness_world hw hΦ h ρ
   simp only [holds_neq, evalTerm_const] at hv
   exact ⟨N, fun f hf => ⟨_, hN f hf, hv⟩⟩

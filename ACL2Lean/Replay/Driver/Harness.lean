@@ -660,9 +660,7 @@ def dischargeGzLinearHyp (cfg : ReplayConfig) (ctx : ReplayCtx)
         {fnS.name} in the telescope (frontier)"
   let info ← deriveDefInfoN cfg fnS
   let hns ← proveNotSpecial fnS
-  let hxvT ← proveByDecide
-    (← mkEq (mkApp2 (mkConst ``Symbol.isNamed) (reflectSymbol xvS)
-      (mkStrLit "T")) (mkConst ``Bool.false)) "rule variable is not T"
+  let hxvLv ← proveLegalVariable xvS
   let hsubst ← proveByDecide
     (← mkEq (← mkAppM ``ACL2.Replay.substTerm
       #[← mkListLit (mkConst ``Symbol) [reflectSymbol formal],
@@ -689,7 +687,7 @@ def dischargeGzLinearHyp (cfg : ReplayConfig) (ctx : ReplayCtx)
           reflectSymbol xvS, reflectSExpr info.body, reflectSExpr testT,
           reflectSExpr rhsT, reflectSExpr elseT,
           ← ctxValExpr cfgD ctxDFixed testT, ← ctxValExpr cfgD ctxDFixed rhsT,
-          hns, info.defFact, info.closedFact, info.wellScopedFact, hxvT,
+          hns, info.defFact, info.closedFact, info.wellScopedFact, ← proveLegalVariable formal, hxvLv,
           hsubst, hnoEq, htot, htest, hrhs, premVs[0]!]
       let pf ← mkLambdaFVars (#[envV] ++ premVs) inst
       mkExpectedTypeHint pf (← mkLinearHypType cfg spec)

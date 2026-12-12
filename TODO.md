@@ -53,14 +53,19 @@ charter or the archive carry the record.
       `Soundness/SymNames.lean`; (c) the reader/evaluator refusal batch
       (approved 2026-12-11, `docs/DECISIONS.md`) is on `mdd/refusal-batch`
       with the package-prefix refusal the result relies on (BUG-034..037);
-      its two deferred parts remain: an unbound variable should refuse, and
+      its two deferred parts remain: an unbound variable should refuse
+      at the `eval` entry points (BUG-042: ruled 2026-12-12 that `evalOpt`
+      keeps `NIL`; no clean entry-point check found, options in the bug
+      entry, needs the owner), and
       surface `LET` should go. A second batch is on `mdd/refusal-batch-2`
       (defun names and formals refused where a world is built, `*c*`/`&rest`
       binders, strict clause-id numerals, world-transport failures thrown,
-      one-form `eval`). NOT done there, needs the owner: an environment
-      binding for `T` still overrides the constant, and stopping that makes
-      `Soundness.bridge` false as stated (a Kestrel variable may be named
-      `T`). Left open: BUG-038..041; (d) quoted symbol
+      one-form `eval`). On `mdd/env-binds-t` (2026-12-12): one notion of
+      legal variable for binding and lookup (`legalVariable`, ACL2's
+      `legal-variablep`; BUG-038 fixed), `T` no longer read from the
+      environment, the soundness bridges restricted to terms whose
+      variables are legal (`LegalVars`), `defconst` refused by
+      `World.step`. Left open: BUG-039..042; (d) quoted symbol
       constants are outside `Evaluable` and `translate`. Settled: `0/0` stays refused
       (BUG-032); `BAD-ATOM<=` is assumed only boolean-valued.
       Details: `Soundness/README.md`.
@@ -82,7 +87,8 @@ charter or the archive carry the record.
       and need a look when `mdd/model-integrated`'s binder change lands;
       (e) `valid_of_evTrue` takes the replayed statement's "every
       environment" form, which leans on unbound variables reading as
-      `NIL`: it must move with the deferred unbound-variable refusal;
+      `NIL` (kept by the 2026-12-12 ruling: an `Env` is a total
+      valuation);
       (f) quoted symbols being refused keeps `QSORT`/`REL` (sorting books)
       out.
       Details: `Soundness/README.md`, "Book-defined functions".

@@ -176,16 +176,122 @@ private def pcWorld : World :=
         && !constantNameSyntax "X"
 #guard lambdaKeywordSyntax "&REST" && lambdaKeywordSyntax "&" && !lambdaKeywordSyntax ""
         && !lambdaKeywordSyntax "X&" && !lambdaKeywordSyntax "REST"
-#guard binderOk { name := "X" } && !binderOk { name := "T" } && !binderOk { name := "NIL" }
-        && !binderOk { name := "*C*" } && !binderOk { name := "&REST" }
+#guard legalVariable { name := "X" } && !legalVariable { name := "T" }
+        && !legalVariable { name := "NIL" } && !legalVariable { name := "*C*" }
+        && !legalVariable { name := "&REST" }
 -- the two tests reduce in the kernel on a literal name (the replay proves
 -- `lamFormals? … = some …` by `decide`)
 example : lamFormals? (SExpr.ofList [sy "X", sy "LONGER-NAME"])
     = some [{ name := "X" }, { name := "LONGER-NAME" }] := by decide
 example : lamFormals? (SExpr.ofList [sy "X", sy "*C*"]) = none := by decide
--- BUG-038 (open): ACL2 also rejects binders from its list of Common Lisp
--- specials and constants (`PI`, `+`, …); the model cannot tell them apart
-#guard evs "(let ((pi (quote 1))) pi)" = some (some (intV 1))
+
+/-! ## One notion of legal variable (owner ruling 2026-12-12)
+
+`legalVariable` is ACL2's `legal-variablep`. The same predicate decides
+what may be bound and what is read from the environment. -/
+
+/-- ACL2's `*common-lisp-specials-and-constants*`, as printed by
+    `acl2/saved_acl2` on 2026-12-12 (122 names). -/
+private def commonLispSpecialsAndConstants : List String :=
+  ["*", "**", "***", "*BREAK-ON-SIGNALS*", "*COMPILE-FILE-PATHNAME*", "*COMPILE-FILE-TRUENAME*",
+   "*COMPILE-PRINT*", "*COMPILE-VERBOSE*", "*DEBUG-IO*", "*DEBUGGER-HOOK*",
+   "*DEFAULT-PATHNAME-DEFAULTS*", "*ERROR-OUTPUT*", "*FEATURES*", "*GENSYM-COUNTER*",
+   "*LOAD-PATHNAME*", "*LOAD-PRINT*", "*LOAD-TRUENAME*", "*LOAD-VERBOSE*", "*MACROEXPAND-HOOK*",
+   "*MODULES*", "*PACKAGE*", "*PRINT-ARRAY*", "*PRINT-BASE*", "*PRINT-CASE*", "*PRINT-CIRCLE*",
+   "*PRINT-ESCAPE*", "*PRINT-GENSYM*", "*PRINT-LENGTH*", "*PRINT-LEVEL*", "*PRINT-LINES*",
+   "*PRINT-MISER-WIDTH*", "*PRINT-PPRINT-DISPATCH*", "*PRINT-PRETTY*", "*PRINT-RADIX*",
+   "*PRINT-READABLY*", "*PRINT-RIGHT-MARGIN*", "*QUERY-IO*", "*RANDOM-STATE*", "*READ-BASE*",
+   "*READ-DEFAULT-FLOAT-FORMAT*", "*READ-EVAL*", "*READ-SUPPRESS*", "*READTABLE*",
+   "*STANDARD-INPUT*", "*STANDARD-OUTPUT*", "*TERMINAL-IO*", "*TRACE-OUTPUT*", "+", "++", "+++",
+   "-", "/", "//", "///", "ARRAY-DIMENSION-LIMIT", "ARRAY-RANK-LIMIT", "ARRAY-TOTAL-SIZE-LIMIT",
+   "BOOLE-1", "BOOLE-2", "BOOLE-AND", "BOOLE-ANDC1", "BOOLE-ANDC2", "BOOLE-C1", "BOOLE-C2",
+   "BOOLE-CLR", "BOOLE-EQV", "BOOLE-IOR", "BOOLE-NAND", "BOOLE-NOR", "BOOLE-ORC1", "BOOLE-ORC2",
+   "BOOLE-SET", "BOOLE-XOR", "CALL-ARGUMENTS-LIMIT", "CHAR-CODE-LIMIT", "DOUBLE-FLOAT-EPSILON",
+   "DOUBLE-FLOAT-NEGATIVE-EPSILON", "INTERNAL-TIME-UNITS-PER-SECOND", "LAMBDA-LIST-KEYWORDS",
+   "LAMBDA-PARAMETERS-LIMIT", "LEAST-NEGATIVE-DOUBLE-FLOAT", "LEAST-NEGATIVE-LONG-FLOAT",
+   "LEAST-NEGATIVE-NORMALIZED-DOUBLE-FLOAT", "LEAST-NEGATIVE-NORMALIZED-LONG-FLOAT",
+   "LEAST-NEGATIVE-NORMALIZED-SHORT-FLOAT", "LEAST-NEGATIVE-NORMALIZED-SINGLE-FLOAT",
+   "LEAST-NEGATIVE-SHORT-FLOAT", "LEAST-NEGATIVE-SINGLE-FLOAT", "LEAST-POSITIVE-DOUBLE-FLOAT",
+   "LEAST-POSITIVE-LONG-FLOAT", "LEAST-POSITIVE-NORMALIZED-DOUBLE-FLOAT",
+   "LEAST-POSITIVE-NORMALIZED-LONG-FLOAT", "LEAST-POSITIVE-NORMALIZED-SHORT-FLOAT",
+   "LEAST-POSITIVE-NORMALIZED-SINGLE-FLOAT", "LEAST-POSITIVE-SHORT-FLOAT",
+   "LEAST-POSITIVE-SINGLE-FLOAT", "LONG-FLOAT-EPSILON", "LONG-FLOAT-NEGATIVE-EPSILON",
+   "MOST-NEGATIVE-DOUBLE-FLOAT", "MOST-NEGATIVE-FIXNUM", "MOST-NEGATIVE-LONG-FLOAT",
+   "MOST-NEGATIVE-SHORT-FLOAT", "MOST-NEGATIVE-SINGLE-FLOAT", "MOST-POSITIVE-DOUBLE-FLOAT",
+   "MOST-POSITIVE-FIXNUM", "MOST-POSITIVE-LONG-FLOAT", "MOST-POSITIVE-SHORT-FLOAT",
+   "MOST-POSITIVE-SINGLE-FLOAT", "MULTIPLE-VALUES-LIMIT", "NIL", "PI", "SHORT-FLOAT-EPSILON",
+   "SHORT-FLOAT-NEGATIVE-EPSILON", "SINGLE-FLOAT-EPSILON", "SINGLE-FLOAT-NEGATIVE-EPSILON", "T",
+   "REPLACE", "FILL", "CHARACTER", "=", "BREAK", "PRIN1"]
+
+-- the core's character table spells exactly these names, in this order
+#guard specialNameChars = commonLispSpecialsAndConstants.map String.toList
+#guard commonLispSpecialsAndConstants.length = 122
+-- none of them is a legal variable (ACL2 package), and each is one in a
+-- package that does not import it, unless its name alone rules it out
+#guard commonLispSpecialsAndConstants.all fun n => !legalVariable { name := n }
+#guard commonLispSpecialsAndConstants.all fun n =>
+        legalVariable { package := "ACL2-PC", name := n }
+          == (!constantNameSyntax n && !lambdaKeywordSyntax n)
+-- the spread observed in the image (see `legalVariable`)
+#guard ["X", "CAR", "REST", "MAX", "X*", "*X", "X&", "", "TT", "NILL", "P", "PIVOT"].all
+        fun n => legalVariable { name := n }
+#guard ["T", "NIL", "PI", "MOST-POSITIVE-FIXNUM", "+", "-", "/", "=", "FILL", "REPLACE",
+        "CHARACTER", "BREAK", "PRIN1", "*C*", "*", "**", "&REST", "&"].all
+        fun n => !legalVariable { name := n }
+#guard legalVariable { package := "ACL2-PC", name := "PI" }
+        && legalVariable { package := "ACL2-PC", name := "T" }
+        && !legalVariable { package := "ACL2-PC", name := "*C*" }
+        && !legalVariable { package := "ACL2-PC", name := "&X" }
+-- no `COMMON-LISP`-package symbol is a variable in the model
+#guard !legalVariable { package := "COMMON-LISP", name := "CAR" }
+-- it reduces in the kernel (the replay proves it by `decide`)
+example : legalVariable { name := "LONGER-NAME-FOR-A-VARIABLE" } = true := by decide
+example : legalVariable { name := "PI" } = false := by decide
+
+-- BINDING a Common Lisp special or constant (BUG-038, fixed): each was 1
+#guard evs "(let ((pi (quote 1))) pi)" = some none
+#guard evs "(let* ((pi (quote 1))) pi)" = some none
+#guard evs "((lambda (pi) pi) (quote 1))" = some none
+#guard evs "(let ((most-positive-fixnum (quote 1))) (quote 2))" = some none
+#guard evs "(let ((fill (quote 1))) fill)" = some none
+#guard evs "(let ((+ (quote 1))) (quote 2))" = some none
+-- controls: main-Lisp names that are not in the list bind, as in ACL2
+#guard evs "(let ((max (quote 1))) max)" = some (some (intV 1))
+#guard evs "(let ((rest (quote 1)) (car (quote 2))) (cons rest car))"
+      = some (some (.cons (intV 1) (intV 2)))
+
+-- LOOKUP. `T` is the constant: the environment is not consulted. Until
+-- 2026-12-12 an entry for `T` won, and this was 0.
+private def envT0 : Env := ({} : Env).insert { name := "T" } (intV 0)
+#guard evalOpt 100 World.empty envT0 SExpr.t = some SExpr.t
+#guard evalOpt 100 World.empty envT0 (SExpr.ofList [sy "CONS", SExpr.t, SExpr.t])
+      = some (.cons SExpr.t SExpr.t)
+-- an ordinary environment is unaffected: a bound legal variable is its
+-- binding, an unbound one is NIL (the total valuation an `Env` denotes)
+private def envX5 : Env := envT0.insert { name := "X" } (intV 5)
+#guard evalOpt 100 World.empty envX5 (sy "X") = some (intV 5)
+#guard evalOpt 100 World.empty envX5 (sy "Y") = some .nil
+#guard evalOpt 100 World.empty envX5 (SExpr.ofList [sy "CONS", sy "X", SExpr.t])
+      = some (.cons (intV 5) SExpr.t)
+#guard evalOpt 100 World.empty envX5 (pc "T") = some .nil
+#guard evalOpt 100 World.empty
+        (envX5.insert { package := "ACL2-PC", name := "T" } (intV 7)) (pc "T") = some (intV 7)
+-- a bare symbol that is neither `T` nor a legal variable has NO value,
+-- bound or not: a constant name (no `defconst` is modelled), a lambda
+-- keyword, a Common Lisp special, and the symbol atom named NIL (which the
+-- reader never produces; `nil` reads as `SExpr.nil`)
+private def envJunk : Env :=
+  ((((({} : Env).insert { name := "*C*" } (intV 1)).insert { name := "&REST" } (intV 2)).insert
+    { name := "PI" } (intV 3)).insert { name := "NIL" } (intV 4))
+#guard ["*C*", "&REST", "PI", "NIL", "+", "MOST-POSITIVE-FIXNUM"].all fun n =>
+        evalOpt 100 World.empty envJunk (sy n) == none
+          && evalOpt 100 World.empty {} (sy n) == none
+#guard evs "*c*" = some none
+#guard evs "pi" = some none
+#guard evs "&rest" = some none
+#guard evs "(cons (quote 1) pi)" = some none
+#guard evs "nil" = some (some .nil)
+#guard evs "t" = some (some SExpr.t)
 
 -- ARITY. A world function called with the wrong number of arguments has no
 -- value (ACL2: "MY-ID takes 1 argument but in the call (MY-ID) it is given

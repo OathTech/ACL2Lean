@@ -58,26 +58,163 @@ def constantNameSyntax (name : String) : Bool :=
 def lambdaKeywordSyntax (name : String) : Bool :=
   name.toList.head? == some '&'
 
-/-- May `s` be BOUND as a variable (by a lambda, a `let`, or as a function's
-    formal)? Not if it is `T` or `NIL`, has the syntax of a constant
-    (`constantNameSyntax`), or is a lambda keyword (`lambdaKeywordSyntax`):
-    ACL2 rejects each ("attempts to bind T, which has the syntax of a
-    constant"; "attempts to bind &REST, which is a lambda keyword"; observed
-    2026-12-11), in `let`, lambda and `defun` alike. The reader gives `nil`
-    its own constructor, so a `NIL` binder is already not a symbol; the name
-    is checked as well for terms built directly. Until 2026-12-11 only `T`
-    and `NIL` were refused, so `(let ((*c* '1)) *c*)` evaluated to 1.
+/-- ACL2's `*common-lisp-specials-and-constants*` (axioms.lisp), in its
+    order: the 122 symbols of the main Lisp package that may be neither
+    bound nor read as variables (`T`, `NIL`, `PI`, `+`, `-`, `/`, `=`,
+    `MOST-POSITIVE-FIXNUM`, `FILL`, …). Each name is spelled as its list of
+    characters, so that a membership test reduces in the kernel by comparing
+    characters and stops at the first that differs; comparing 122 `String`
+    literals costs the replay's `decide` proofs about ten times as much
+    (measured 2026-12-12). `Tests/EvalOptTest.lean` pins the table against
+    the names written as strings, and
+    `Tests/differential/corpus/legal-variable.lisp` checks every entry
+    against the ACL2 image. -/
+def specialNameChars : List (List Char) :=
+  [
+    ['*'], ['*','*'], ['*','*','*'],
+    ['*','B','R','E','A','K','-','O','N','-','S','I','G','N','A','L','S','*'],
+    ['*','C','O','M','P','I','L','E','-','F','I','L','E','-','P','A','T','H','N','A','M','E','*'],
+    ['*','C','O','M','P','I','L','E','-','F','I','L','E','-','T','R','U','E','N','A','M','E','*'],
+    ['*','C','O','M','P','I','L','E','-','P','R','I','N','T','*'],
+    ['*','C','O','M','P','I','L','E','-','V','E','R','B','O','S','E','*'],
+    ['*','D','E','B','U','G','-','I','O','*'],
+    ['*','D','E','B','U','G','G','E','R','-','H','O','O','K','*'],
+    ['*','D','E','F','A','U','L','T','-','P','A','T','H','N','A','M','E','-','D','E','F','A','U','L','T','S','*'],
+    ['*','E','R','R','O','R','-','O','U','T','P','U','T','*'],
+    ['*','F','E','A','T','U','R','E','S','*'],
+    ['*','G','E','N','S','Y','M','-','C','O','U','N','T','E','R','*'],
+    ['*','L','O','A','D','-','P','A','T','H','N','A','M','E','*'],
+    ['*','L','O','A','D','-','P','R','I','N','T','*'],
+    ['*','L','O','A','D','-','T','R','U','E','N','A','M','E','*'],
+    ['*','L','O','A','D','-','V','E','R','B','O','S','E','*'],
+    ['*','M','A','C','R','O','E','X','P','A','N','D','-','H','O','O','K','*'],
+    ['*','M','O','D','U','L','E','S','*'], ['*','P','A','C','K','A','G','E','*'],
+    ['*','P','R','I','N','T','-','A','R','R','A','Y','*'],
+    ['*','P','R','I','N','T','-','B','A','S','E','*'],
+    ['*','P','R','I','N','T','-','C','A','S','E','*'],
+    ['*','P','R','I','N','T','-','C','I','R','C','L','E','*'],
+    ['*','P','R','I','N','T','-','E','S','C','A','P','E','*'],
+    ['*','P','R','I','N','T','-','G','E','N','S','Y','M','*'],
+    ['*','P','R','I','N','T','-','L','E','N','G','T','H','*'],
+    ['*','P','R','I','N','T','-','L','E','V','E','L','*'],
+    ['*','P','R','I','N','T','-','L','I','N','E','S','*'],
+    ['*','P','R','I','N','T','-','M','I','S','E','R','-','W','I','D','T','H','*'],
+    ['*','P','R','I','N','T','-','P','P','R','I','N','T','-','D','I','S','P','A','T','C','H','*'],
+    ['*','P','R','I','N','T','-','P','R','E','T','T','Y','*'],
+    ['*','P','R','I','N','T','-','R','A','D','I','X','*'],
+    ['*','P','R','I','N','T','-','R','E','A','D','A','B','L','Y','*'],
+    ['*','P','R','I','N','T','-','R','I','G','H','T','-','M','A','R','G','I','N','*'],
+    ['*','Q','U','E','R','Y','-','I','O','*'],
+    ['*','R','A','N','D','O','M','-','S','T','A','T','E','*'],
+    ['*','R','E','A','D','-','B','A','S','E','*'],
+    ['*','R','E','A','D','-','D','E','F','A','U','L','T','-','F','L','O','A','T','-','F','O','R','M','A','T','*'],
+    ['*','R','E','A','D','-','E','V','A','L','*'],
+    ['*','R','E','A','D','-','S','U','P','P','R','E','S','S','*'],
+    ['*','R','E','A','D','T','A','B','L','E','*'],
+    ['*','S','T','A','N','D','A','R','D','-','I','N','P','U','T','*'],
+    ['*','S','T','A','N','D','A','R','D','-','O','U','T','P','U','T','*'],
+    ['*','T','E','R','M','I','N','A','L','-','I','O','*'],
+    ['*','T','R','A','C','E','-','O','U','T','P','U','T','*'], ['+'], ['+','+'], ['+','+','+'],
+    ['-'], ['/'], ['/','/'], ['/','/','/'],
+    ['A','R','R','A','Y','-','D','I','M','E','N','S','I','O','N','-','L','I','M','I','T'],
+    ['A','R','R','A','Y','-','R','A','N','K','-','L','I','M','I','T'],
+    ['A','R','R','A','Y','-','T','O','T','A','L','-','S','I','Z','E','-','L','I','M','I','T'],
+    ['B','O','O','L','E','-','1'], ['B','O','O','L','E','-','2'],
+    ['B','O','O','L','E','-','A','N','D'], ['B','O','O','L','E','-','A','N','D','C','1'],
+    ['B','O','O','L','E','-','A','N','D','C','2'], ['B','O','O','L','E','-','C','1'],
+    ['B','O','O','L','E','-','C','2'], ['B','O','O','L','E','-','C','L','R'],
+    ['B','O','O','L','E','-','E','Q','V'], ['B','O','O','L','E','-','I','O','R'],
+    ['B','O','O','L','E','-','N','A','N','D'], ['B','O','O','L','E','-','N','O','R'],
+    ['B','O','O','L','E','-','O','R','C','1'], ['B','O','O','L','E','-','O','R','C','2'],
+    ['B','O','O','L','E','-','S','E','T'], ['B','O','O','L','E','-','X','O','R'],
+    ['C','A','L','L','-','A','R','G','U','M','E','N','T','S','-','L','I','M','I','T'],
+    ['C','H','A','R','-','C','O','D','E','-','L','I','M','I','T'],
+    ['D','O','U','B','L','E','-','F','L','O','A','T','-','E','P','S','I','L','O','N'],
+    ['D','O','U','B','L','E','-','F','L','O','A','T','-','N','E','G','A','T','I','V','E','-','E','P','S','I','L','O','N'],
+    ['I','N','T','E','R','N','A','L','-','T','I','M','E','-','U','N','I','T','S','-','P','E','R','-','S','E','C','O','N','D'],
+    ['L','A','M','B','D','A','-','L','I','S','T','-','K','E','Y','W','O','R','D','S'],
+    ['L','A','M','B','D','A','-','P','A','R','A','M','E','T','E','R','S','-','L','I','M','I','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','D','O','U','B','L','E','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','L','O','N','G','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','D','O','U','B','L','E','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','L','O','N','G','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','S','H','O','R','T','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','S','I','N','G','L','E','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','S','H','O','R','T','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','N','E','G','A','T','I','V','E','-','S','I','N','G','L','E','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','D','O','U','B','L','E','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','L','O','N','G','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','D','O','U','B','L','E','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','L','O','N','G','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','S','H','O','R','T','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','N','O','R','M','A','L','I','Z','E','D','-','S','I','N','G','L','E','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','S','H','O','R','T','-','F','L','O','A','T'],
+    ['L','E','A','S','T','-','P','O','S','I','T','I','V','E','-','S','I','N','G','L','E','-','F','L','O','A','T'],
+    ['L','O','N','G','-','F','L','O','A','T','-','E','P','S','I','L','O','N'],
+    ['L','O','N','G','-','F','L','O','A','T','-','N','E','G','A','T','I','V','E','-','E','P','S','I','L','O','N'],
+    ['M','O','S','T','-','N','E','G','A','T','I','V','E','-','D','O','U','B','L','E','-','F','L','O','A','T'],
+    ['M','O','S','T','-','N','E','G','A','T','I','V','E','-','F','I','X','N','U','M'],
+    ['M','O','S','T','-','N','E','G','A','T','I','V','E','-','L','O','N','G','-','F','L','O','A','T'],
+    ['M','O','S','T','-','N','E','G','A','T','I','V','E','-','S','H','O','R','T','-','F','L','O','A','T'],
+    ['M','O','S','T','-','N','E','G','A','T','I','V','E','-','S','I','N','G','L','E','-','F','L','O','A','T'],
+    ['M','O','S','T','-','P','O','S','I','T','I','V','E','-','D','O','U','B','L','E','-','F','L','O','A','T'],
+    ['M','O','S','T','-','P','O','S','I','T','I','V','E','-','F','I','X','N','U','M'],
+    ['M','O','S','T','-','P','O','S','I','T','I','V','E','-','L','O','N','G','-','F','L','O','A','T'],
+    ['M','O','S','T','-','P','O','S','I','T','I','V','E','-','S','H','O','R','T','-','F','L','O','A','T'],
+    ['M','O','S','T','-','P','O','S','I','T','I','V','E','-','S','I','N','G','L','E','-','F','L','O','A','T'],
+    ['M','U','L','T','I','P','L','E','-','V','A','L','U','E','S','-','L','I','M','I','T'],
+    ['N','I','L'], ['P','I'],
+    ['S','H','O','R','T','-','F','L','O','A','T','-','E','P','S','I','L','O','N'],
+    ['S','H','O','R','T','-','F','L','O','A','T','-','N','E','G','A','T','I','V','E','-','E','P','S','I','L','O','N'],
+    ['S','I','N','G','L','E','-','F','L','O','A','T','-','E','P','S','I','L','O','N'],
+    ['S','I','N','G','L','E','-','F','L','O','A','T','-','N','E','G','A','T','I','V','E','-','E','P','S','I','L','O','N'],
+    ['T'], ['R','E','P','L','A','C','E'], ['F','I','L','L'],
+    ['C','H','A','R','A','C','T','E','R'], ['='], ['B','R','E','A','K'], ['P','R','I','N','1']]
 
-    NOT covered (BUG-038): ACL2 also rejects the names in
-    `*common-lisp-specials-and-constants*` (`PI`, `+`, `-`, `/`, …), which
-    are symbols of the main Lisp package; the model has no package-import
-    table to say which those are. -/
-def binderOk (s : Symbol) : Bool :=
-  !(s.isNamed "T") && !(s.isNamed "NIL")
-    && !constantNameSyntax s.name && !lambdaKeywordSyntax s.name
+/-- Is `s` a LEGAL VARIABLE? The one notion of variable in the evaluator: a
+    symbol may be BOUND (by a lambda, a `let`, or as a function's formal) and
+    is LOOKED UP in the environment (`evalOptStep`) exactly when this holds
+    (owner ruling 2026-12-12). It is ACL2's `legal-variablep`
+    (basis-a.lisp: `legal-variable-or-constant-namep` returning `'variable`),
+    with that function's cases in its order:
+
+    * a name with the syntax of a constant (`constantNameSyntax`) is not a
+      variable, in any package;
+    * nor is a name starting with `&` (`lambdaKeywordSyntax`), in any
+      package;
+    * a symbol of the main Lisp package is a variable only if it is one the
+      ACL2 package imports and is not in
+      `*common-lisp-specials-and-constants*` (`specialNameChars`);
+    * no symbol of the `KEYWORD` package is a variable;
+    * every other symbol is.
+
+    `T` and `NIL` are in the specials list; ACL2 tests them first (they are
+    its `'constant` case), with the same outcome.
+
+    PACKAGES. The model stores a symbol ACL2 imports from the main Lisp
+    package with package field `"ACL2"` (see `Symbol.isNamed`; the import
+    table itself is not modelled, BUG-013). Every name in the specials list
+    is imported, so an `"ACL2"`-package symbol is of the main Lisp package
+    and special exactly when its name is in the list, and is a variable
+    otherwise. A symbol whose package field is `"COMMON-LISP"` is either a
+    second spelling of an imported symbol or a main-Lisp symbol ACL2 does
+    not import; neither is a variable here (the reader produces neither,
+    BUG-035). A `"KEYWORD"`-package `Symbol` cannot be built (`canonSym`)
+    and keywords are `Atom.keyword`; the test is kept to follow the source.
+    A like-named symbol of another package (`ACL2-PC::PI`) is a variable,
+    as in ACL2.
+
+    Observed in `acl2/saved_acl2` 2026-12-12: `legal-variablep` is `T` for
+    `x`, `car`, `rest`, `max`, `x*`, `*x`, `x&`, `acl2-pc::pi` and `NIL` for
+    `t`, `nil`, `pi`, `most-positive-fixnum`, `+`, `=`, `fill`, `*c*`, `*`,
+    `&rest`, `&`, `:k`, `acl2-pc::*c*`, `acl2-pc::&x`. -/
+def legalVariable (s : Symbol) : Bool :=
+  !constantNameSyntax s.name && !lambdaKeywordSyntax s.name
+    && (if s.package == "ACL2" then !specialNameChars.contains s.name.toList
+        else s.package != "COMMON-LISP" && s.package != "KEYWORD")
 
 /-- The formals of a translated lambda: a proper list of symbols that may be
-    bound (`binderOk`), none repeated — or `none` (a malformed binder is a
+    bound (`legalVariable`), none repeated — or `none` (a malformed binder is a
     frontier — never a default). ACL2 rejects a lambda with a repeated
     formal ("attempts to bind X, which occurs more than once in the list");
     until 2026-12-11 such a lambda evaluated here, to its FIRST actual, and
@@ -91,13 +228,13 @@ def lamFormals? (formalsE : SExpr) : Option (List Symbol) :=
         match fm with
         | .atom (.symbol fs) => some fs
         | _ => none) with
-      | some fs => if fs.all binderOk && decide fs.Nodup then some fs else none
+      | some fs => if fs.all legalVariable && decide fs.Nodup then some fs else none
       | none => none
   | none => none
 
 /-- Are the binders of a surface `let` (`sequential = false`) or `let*`
     (`sequential = true`) acceptable? Each binding must be a `(var value)`
-    pair whose `var` may be bound (`binderOk`); in a `let` no variable may
+    pair whose `var` is a legal variable (`legalVariable`); in a `let` no variable may
     occur twice (ACL2 rejects it; observed 2026-12-11), while `let*` may
     rebind (it is nested `let`s). Until 2026-12-11 a `let` with a repeated
     variable evaluated, to the LAST binding. -/
@@ -106,7 +243,7 @@ def letBindersOk (sequential : Bool) (bList : List SExpr) : Bool :=
     match b.toList? with
     | some [.atom (.symbol var), _] => some var
     | _ => none) with
-  | some vars => vars.all binderOk && (sequential || decide vars.Nodup)
+  | some vars => vars.all legalVariable && (sequential || decide vars.Nodup)
   | none => false
 
 /-- Dispatch an ACL2 built-in primitive by normalized name, modeling ACL2's
@@ -253,10 +390,11 @@ def defunNameRefusal? (name : String) (groundZero : Bool) : Option String :=
     both ways of building one (`ProofLog.parseEvent`, `World.step`) fail on
     `some`. A world value built by hand is not checked. -/
 def formalsRefusal? (formals : List Symbol) : Option String :=
-  match formals.find? (fun s => !binderOk s) with
+  match formals.find? (fun s => !legalVariable s) with
   | some s =>
       some s!"the formal {s.name} is not a legal variable name (it is T or NIL, \
-              has the syntax of a constant, or is a lambda keyword)"
+              has the syntax of a constant, is a lambda keyword, or is one of \
+              the Common Lisp specials and constants)"
   | none =>
       if decide formals.Nodup then none
       else some s!"a formal occurs more than once in {formals.map (·.name)}"
@@ -276,7 +414,15 @@ def defunRefusal? (name : Symbol) (formals : List Symbol) : Option String :=
     `defunRefusal?` refuses (owner ruling 2026-12-11): until then a book's
     `(defun car (x) '42)` replaced the builtin for every later form, a
     `(defun if …)` was installed and never called, and formals ACL2 rejects
-    (`(t)`, `(x x)`, `(*c*)`, `(&rest)`) were bound. -/
+    (`(t)`, `(x x)`, `(*c*)`, `(&rest)`) were bound.
+
+    FAILS on a `defconst` too (2026-12-12): the evaluator has no constants,
+    and refuses a `*c*` name wherever one is read, so a world that recorded
+    the event could not honour it. Until then the event was stored in
+    `consts`, which nothing reads, and a later `*c*` evaluated as an unbound
+    variable, to `nil`. (A proof log's world is built by
+    `Development.toWorld`, not here; ACL2 has replaced each constant by its
+    value in the terms it logs.) -/
 partial def step (w : World) (event : Event) : Except String World :=
   match event with
   | .inPackage name => pure { w with package := { w.package with current := name } }
@@ -297,7 +443,9 @@ partial def step (w : World) (event : Event) : Except String World :=
       | [] => pure w
       | generated => generated.foldlM step w
   | .defrec name fields => pure { w with recs := w.recs.insert name fields }
-  | .defconst name value => pure { w with consts := w.consts.insert name value }
+  | .defconst name _ =>
+      throw s!"defconst {name.name}: constants are not modelled (the evaluator gives a \
+               name with the syntax of a constant no value)"
   | .defstobj name fields => pure { w with stobjs := w.stobjs.insert name fields }
   | .table name args => pure { w with tables := w.tables.insert name args }
   | .skip _ => pure w
@@ -321,12 +469,36 @@ end World
     MALFORMED TERM SHAPES return `none` — fail-closed, indistinguishable
     from non-convergence, so no replayed statement over a malformed term is
     provable (fail-closed audit 2026-07-06, F15; matches the already-`none`
-    unknown-builtin/arity arms F13/F14). The one DELIBERATE total default
-    that stays: an UNBOUND VARIABLE evaluates to `nil` (`t` to itself) —
-    that is the total-env modeling choice the `∀ env` replayed-statement form
-    relies on (an env that omits a theorem variable behaves as binding it
-    to `nil`), mirroring ACL2's total logical semantics, NOT a fail-open
-    default. -/
+    unknown-builtin/arity arms F13/F14).
+
+    A BARE SYMBOL (owner ruling 2026-12-12) is one of three things:
+
+    * a LEGAL VARIABLE (`legalVariable`): its value is the environment's.
+      An `Env` denotes a TOTAL valuation whose default is `NIL` (see `Env`),
+      so a variable with no entry evaluates to `nil`. That is the reading
+      the `∀ env` form of a replayed statement relies on (an environment
+      that omits a theorem variable behaves as one binding it to `nil`),
+      mirroring ACL2's logical semantics, in which every variable has a
+      value. It is not ACL2's behaviour at a prompt, where reading a
+      variable nothing binds is an error (BUG-042);
+    * the constant `T`: itself. The environment is NOT consulted, so an
+      entry for `T` is never read. (Until 2026-12-12 the environment was
+      asked first for every symbol, and an entry `T ↦ 0` made `T` evaluate
+      to 0.) The other constant, `NIL`, is the term `SExpr.nil`;
+    * anything else, which is REFUSED (`none`): a name with the syntax of a
+      constant (`*c*`; `defconst` is not modelled, so no such name has a
+      value), a lambda keyword (`&rest`), a Common Lisp special or constant
+      (`pi`), and a symbol atom named `NIL`. The last is not a term the
+      reader produces (it reads every spelling of `nil` as `SExpr.nil`) and
+      is not an ACL2 object distinct from `NIL`, so it is given no value
+      rather than a second meaning. ACL2 rejects each of the others ("The
+      symbol PI is being used as a variable or constant symbol but does not
+      have the proper syntax"; observed 2026-12-12).
+
+    Binding and lookup share `legalVariable`, so every entry a `let`, a
+    lambda or a call adds is for a symbol this arm reads from the
+    environment, and no environment is ill-formed: an entry for any other
+    symbol is simply never read. -/
 def evalOptStep (rec : World → Env → SExpr → Option SExpr)
     (w : World) (env : Env) (term : SExpr) : Option SExpr :=
   match term with
@@ -336,11 +508,12 @@ def evalOptStep (rec : World → Env → SExpr → Option SExpr)
   | .atom (.keyword k) => some (.atom (.keyword k))
   | .atom (.char c) => some (.atom (.char c))  -- characters self-evaluate
   | .atom (.symbol s) =>
-      match env.get? s with
-      | some v => some v
-      | none =>
-          if s.isNamed "T" then some SExpr.t
-          else some .nil
+      if legalVariable s then
+        match env.get? s with
+        | some v => some v
+        | none => some .nil
+      else if s.isNamed "T" then some SExpr.t
+      else none
   | .cons (.atom (.symbol s)) argsExpr =>
       if s.isNamed "QUOTE" then
         match argsExpr with

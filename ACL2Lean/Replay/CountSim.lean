@@ -59,11 +59,11 @@ def oddsBody : SExpr :=
 -- conv_unique now lives in EvalLemmas (the recorded-termination pack)
 /-- Bound-variable convergence. -/
 theorem conv_var (w : World) (e : Env) (s : Symbol) (v : SExpr)
-    (h : e.get? s = some v) :
+    (h : e.get? s = some v) (hlv : legalVariable s = true := by decide) :
     ∃ N, ∀ f ≥ N, evalOpt f w e (.atom (.symbol s)) = some v :=
   ⟨1, fun f hf => by
     obtain ⟨g, rfl⟩ : ∃ g, f = g + 1 := ⟨f - 1, by omega⟩
-    exact evalOpt_var g w e s v h⟩
+    exact evalOpt_var g w e s v h hlv⟩
 
 /-- Quote convergence. -/
 theorem conv_quote (w : World) (e : Env) (v : SExpr) :

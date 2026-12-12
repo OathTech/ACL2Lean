@@ -767,12 +767,14 @@ def deriveDefInfo (cfg : ReplayConfig) (fn : Symbol) : MetaM DefInfo := do
       (← mkEq (← mkAppM ``ACL2.Replay.WellScoped #[bodyE]) (mkConst ``Bool.true)) s!"well-scoped {fn.name}"
     return { formal, body, defFact, closedFact, wellScopedFact }
 
-/-- Prove `s.isNamed name = false` by kernel decision. -/
-def proveIsNamedFalse (s : Symbol) (name : String) : MetaM Expr :=
+/-- Prove `legalVariable s = true` by kernel decision: the side condition
+    of every variable-evaluation lemma. Fails on a bare symbol the evaluator
+    does not read from the environment (`T`, `*c*`, `&rest`, `pi`, …). -/
+def proveLegalVariable (s : Symbol) : MetaM Expr :=
   proveByDecide
     (mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool)
-      (mkApp2 (mkConst ``Symbol.isNamed) (reflectSymbol s) (mkStrLit name)) (mkConst ``Bool.false))
-    s!"{s.name}.isNamed {name} = false"
+      (mkApp (mkConst ``ACL2.legalVariable) (reflectSymbol s)) (mkConst ``Bool.true))
+    s!"legalVariable {s.name} = true"
 
 /-- Prove `s.isNamed name = true` by kernel decision. -/
 def proveIsNamedTrue (s : Symbol) (name : String) : MetaM Expr :=
@@ -876,8 +878,8 @@ partial def proveConv (cfg : ReplayConfig) (envExpr : Expr) (ctx : ReplayCtx) (t
     return ← mkAppM ``conv_vfix_of_val #[p]
   match t with
   | .atom (.symbol s) =>
-    let hNotT ← proveIsNamedFalse s "t"
-    mkAppM ``re_conv_var #[cfg.worldExpr, envExpr, reflectSymbol s, hNotT]
+    let hlv ← proveLegalVariable s
+    mkAppM ``re_conv_var #[cfg.worldExpr, envExpr, reflectSymbol s, hlv]
   | .cons (.atom (.symbol qs)) (.cons v .nil) =>
     if qs.name == "QUOTE" then
       mkAppM ``re_conv_quote #[cfg.worldExpr, envExpr, reflectSExpr v]
@@ -1098,8 +1100,8 @@ partial def dpValProof (cfg : ReplayConfig) (envExpr : Expr)
     match varP s with
     | some (_, h) => return h
     | none =>
-      let hNotT ← proveIsNamedFalse s "t"
-      mkAppM ``re_val_var #[cfg.worldExpr, envExpr, reflectSymbol s, hNotT]
+      let hlv ← proveLegalVariable s
+      mkAppM ``re_val_var #[cfg.worldExpr, envExpr, reflectSymbol s, hlv]
   | .cons (.atom (.symbol fs)) (.cons a .nil) =>
     if fs.name == "QUOTE" then
       mkAppM ``re_val_quote #[cfg.worldExpr, envExpr, reflectSExpr a]
