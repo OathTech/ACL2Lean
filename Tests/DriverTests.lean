@@ -55,7 +55,7 @@ private def goalNode : ClauseNode :=
     steps := [simplifyStep], induction := none, children := [] }
 
 /-- The minimal positive tree (faithful `ClauseProof` value). -/
-def s2Tree : ClauseProof := { name := "REFL-EQUAL-X-X", formula := litEqXX, root := some goalNode }
+def s2Tree : ClauseProof := { name := "REFL-EQUAL-X-X", tformula := litEqXX, displayFormula := litEqXX, root := some goalNode }
 
 /-! ## Frontend: run the driver over `World.empty`, UNIVERSALLY over the env.
 
@@ -120,7 +120,7 @@ private def s3Goal : ClauseNode :=
       items := [.literal { index := 1, literal := litCdrCons, notFlg := false,
                            nodes := [cdrConsNode, eqSelfBB], result := quoteT }] }],
     induction := none, children := [] }
-private def s3Tree : ClauseProof := { name := "CDR-CONS-REFL", formula := litCdrCons, root := some s3Goal }
+private def s3Tree : ClauseProof := { name := "CDR-CONS-REFL", tformula := litCdrCons, displayFormula := litCdrCons, root := some s3Goal }
 
 /-- Driver-emitted proof that `(equal (cdr (cons a b)) b)` evaluates to `t` for every env. -/
 replayed_theorem s3_replayed := acl2_replay% s3Tree
@@ -145,7 +145,7 @@ private def consEqGoal : ClauseNode :=
                            nodes := [.node ⟨"equal-self", "NIL", none⟩ litConsEq quoteT [] {}],
                            result := quoteT }] }],
     induction := none, children := [] }
-private def consEqTree : ClauseProof := { name := "CONS-SELF", formula := litConsEq, root := some consEqGoal }
+private def consEqTree : ClauseProof := { name := "CONS-SELF", tformula := litConsEq, displayFormula := litConsEq, root := some consEqGoal }
 
 replayed_theorem consEq_replayed := acl2_replay% consEqTree
 
@@ -175,7 +175,7 @@ private def builtinsEqGoal : ClauseNode :=
                            result := quoteT }] }],
     induction := none, children := [] }
 private def builtinsEqTree : ClauseProof :=
-  { name := "BUILTINS-SELF", formula := litBuiltinsEq, root := some builtinsEqGoal }
+  { name := "BUILTINS-SELF", tformula := litBuiltinsEq, displayFormula := litBuiltinsEq, root := some builtinsEqGoal }
 
 replayed_theorem builtinsEq_replayed := acl2_replay% builtinsEqTree
 
@@ -229,7 +229,7 @@ private def pairGoal : ClauseNode :=
       items := [.literal { index := 1, literal := litPair, notFlg := false,
                            nodes := [pairDefNode, pairEqSelf], result := quoteT }] }],
     induction := none, children := [] }
-private def pairTree : ClauseProof := { name := "PAIR-REWRITES", formula := litPair, root := some pairGoal }
+private def pairTree : ClauseProof := { name := "PAIR-REWRITES", tformula := litPair, displayFormula := litPair, root := some pairGoal }
 
 replayed_theorem pair_replayed := acl2_replay_pair% pairTree
 
@@ -552,21 +552,21 @@ elab "#expect_driver_fails_at " s:str needle:str t:term : command => do
 private def rewriteNode : ProofNode :=
   .node ⟨"definition", "MY-APP", none⟩ (sym "X") (sym "Y") [] {}
 private def treeRewriteFrontier : ClauseProof :=
-  { name := "NEG-REWRITE", formula := litEqXX,
+  { name := "NEG-REWRITE", tformula := litEqXX, displayFormula := litEqXX,
     root := some { goalNode with steps := [{ simplifyStep with
       items := [.literal { litProof with nodes := [rewriteNode, equalSelfNode] }] }] } }
 #expect_driver_fails "unsupported rewrite rune" treeRewriteFrontier
 
 -- (N2) an induction scheme → replayClause hard-fails.
 private def treeInduction : ClauseProof :=
-  { name := "NEG-INDUCTION", formula := litEqXX,
+  { name := "NEG-INDUCTION", tformula := litEqXX, displayFormula := litEqXX,
     root := some { goalNode with
       induction := some { term := sym "X", subgoalCount := 2, scheme := [] } } }
 #expect_driver_fails "induction scheme" treeInduction
 
 -- (N3) a non-equal-self terminal node → replayLiteral hard-fails.
 private def treeBadTerminal : ClauseProof :=
-  { name := "NEG-BAD-TERMINAL", formula := litEqXX,
+  { name := "NEG-BAD-TERMINAL", tformula := litEqXX, displayFormula := litEqXX,
     root := some { goalNode with steps := [{ simplifyStep with
       items := [.literal { litProof with nodes := [rewriteNode] }] }] } }
 #expect_driver_fails "non-equal-self terminal" treeBadTerminal
@@ -588,7 +588,7 @@ private def typeSetStep : WaterfallStep :=
   { processor := "preprocess-clause", result := default,
     runes := [⟨"fake-rune-for-type-set", "NIL", none⟩], newClauses := [], items := [], extraFields := [] }
 private def treeTypeSet : ClauseProof :=
-  { name := "NEG-TYPE-SET", formula := transFormula,
+  { name := "NEG-TYPE-SET", tformula := transFormula, displayFormula := transFormula,
     root := some { goalNode with inputClause := [transFormula], steps := [typeSetStep] } }
 #expect_driver_fails "type-set-closed clause (fake-rune-for-type-set)" treeTypeSet
 
@@ -613,7 +613,7 @@ private def tautAbsorbGoal : ClauseNode :=
     inputClause := [litIf57],
     steps := [{ simplifyStep with items := [.literal tautAbsorbLit] }] }
 private def treeTautAbsorb : ClauseProof :=
-  { name := "NEG-TAUT-ABSORB", formula := litIf57, root := some tautAbsorbGoal }
+  { name := "NEG-TAUT-ABSORB", tformula := litIf57, displayFormula := litIf57, root := some tautAbsorbGoal }
 #expect_driver_fails_at "tautology-absorption without an in-scope truthy fact"
   "tautology-absorption frontier" treeTautAbsorb
 

@@ -220,12 +220,12 @@ def main (args : List String) : IO Unit := do
                 IO.println s!"\n  WITNESS-DEFUN {name} ({formalStr}) = {body}  [scoped; excluded from the world]"
                 if let some j := just then
                   IO.println s!"    admission: measure {j.measure} under {j.wfRel.name}"
-            | .defthm name formula source _ =>
+            | .defthm name _ source _ displayFormula =>
                 let srcStr := match source with
                   | .local => " [local]"
                   | .includeBook => " [include-book]"
                   | .unknown => ""
-                IO.println s!"\n  DEFTHM {name}{srcStr}: {formula}"
+                IO.println s!"\n  DEFTHM {name}{srcStr}: {displayFormula}"
             | .typePrescription name corollary basicTs leaves allTps =>
                 -- `allTps` (the R2 fork batch's `:ALL-TPS` channel) was
                 -- added to the constructor without a display arm, which

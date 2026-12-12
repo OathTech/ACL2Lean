@@ -806,14 +806,15 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
   -- THIS theorem's tree (the payload's :LMI-LST; the offer set stays
   -- narrow, unlike a per-corpus surface). Formula source: the
   -- dependency's Goal clause ONLY (depProofs — same-book + 2a
-  -- cross-book), i.e. the TRANSLATED statement. R7a audit F1: statement
-  -- surfaces (`equivRefls`/includedTheorems) carry RAW untranslated
-  -- formulas (`(+ …)`, `(AND …)`), which can never pass the arm's
-  -- verbatim :HYPS cross-check — offering them mislabeled the failure
-  -- as "emission divergence"; a cited theorem with no translated Goal
-  -- clause is NOT offered and the arm hard-fails honestly in-walk
-  -- (the include-book translated-statement emission is the tracked
-  -- follow-up). TOPOLOGICAL guard (audit F2): a SAME-BOOK citation
+  -- cross-book), i.e. the TRANSLATED statement. A cited theorem with
+  -- no Goal clause in `depProofs` (an include-book'd theorem whose book
+  -- is not a replayed dependency) is NOT offered, and the arm hard-fails
+  -- honestly in-walk. (R7a audit F1: the statement surfaces
+  -- `equivRefls`/includedTheorems then carried ACL2's untranslated
+  -- `:FORMULA`, which can never pass the arm's verbatim :HYPS
+  -- cross-check. Since 2026-12-12 they carry the translated
+  -- `:TFORMULA`; offering an included theorem's statement here is a
+  -- capability that has not been added.) TOPOLOGICAL guard (audit F2): a SAME-BOOK citation
   -- must name a STRICTLY EARLIER theorem — ACL2 cannot cite a later
   -- one, and accepting it also opens a mutual-citation discharge
   -- cycle; cross-book dependency entries are earlier by construction.
@@ -871,7 +872,7 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
   -- passed by the caller) offers its REFLEXIVITY component; include-book
   -- instances have no dependency replayed statement and stay KEPT (D6-honest).
   let equivSpecs : List EquivReflSpec := equivRefls.filterMap fun (n, f) =>
-    equivReflSpecOfFormula? n f
+    equivReflSpecOfTFormula? n f
   let equivDecls : Array (Name × BinderInfo × (Array Expr → MetaM Expr)) :=
     (equivSpecs.map fun c =>
       (Name.mkSimple s!"hequivrefl_{c.name}", BinderInfo.default,

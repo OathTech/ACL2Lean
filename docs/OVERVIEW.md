@@ -51,7 +51,12 @@ proof search is this repository's code**, and can contain bugs.
    log's `:DEFUN` events, and the replayed statement is truth of the log's
    root Goal clause — i.e. it comes from the same untrusted emission as the
    proof, anchored to the `.lisp` source by the sidecar source hashes and the
-   hand statement pins. **This is not a trust surface on the product path**
+   hand statement pins. That clause is ACL2's TRANSLATED term: the log's
+   `(:DEFTHM …)` event carries it as `:TFORMULA`, and a theorem whose root
+   clause is not exactly `[:TFORMULA]` is refused when the tree is built. The
+   event's `:FORMULA` is ACL2's `untranslate` of the same term (`(+ …)`,
+   `(AND …)`, `(LET …)`), kept for display only (`displayFormula`); nothing
+   takes a meaning from it. **This is not a trust surface on the product path**
    (ruled 2026-08-19): the user writes the idiomatic Lean `Prop` they want,
    and the kernel covers it end to end — a divergent replayed statement either
    fails to close the transport (loud incompleteness) or closes it, in which

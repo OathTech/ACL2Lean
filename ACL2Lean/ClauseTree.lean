@@ -59,12 +59,20 @@ structure ClauseNode where
   children : List ClauseNode
   deriving Repr, Inhabited
 
-/-- A theorem's reconstructed proof: its name, formula, and the root clause
+/-- A theorem's reconstructed proof: its name, statement, and the root clause
     node (`Goal`). `root` is `none` for an imported theorem with no logged
-    proof. -/
+    proof.
+
+    `tformula` is the statement: ACL2's translated term (`:TFORMULA`), `.nil`
+    for an anonymous admission/termination block. When there is a root, its
+    clause is exactly `[tformula]` (`buildDevelopment` refuses a log where it
+    is not), so the replayed statement, built from the root clause, is the
+    translated theorem. `displayFormula` is ACL2's `untranslate` of it
+    (`:FORMULA`), surface syntax for display only. -/
 structure ClauseProof where
   name : String
-  formula : SExpr
+  tformula : SExpr
+  displayFormula : SExpr
   root : Option ClauseNode
   /-- The RAW declared rule-classes (`:CLASSES`, cluster item 5):
       `none` = pre-cluster log; `some .nil` = declared `:rule-classes nil`
@@ -151,7 +159,7 @@ inductive WorldEvent where
       congruence consumers' data arrives on THIS arm — e.g.
       PERM-IS-AN-EQUIVALENCE is `:SOURCE :INCLUDE-BOOK` in qsort/equisort);
       `none` = key absent, `some .nil` = declared `:rule-classes nil`. -/
-  | includedTheorem (name : String) (formula : SExpr)
+  | includedTheorem (name : String) (tformula : SExpr)
       (classes : Option SExpr := none)
   deriving Repr, Inhabited
 
@@ -838,11 +846,11 @@ private partial def assemble (flats : Array FlatNode)
       steps := fn.steps.toList, induction := fn.induction, children := children }
 
 /-- Build the clause tree for one theorem's events. -/
-private def buildOne (name : String) (formula : SExpr) (events : List ProofEvent)
-    : Except String ClauseProof := do
+private def buildOne (name : String) (named : Bool) (tformula displayFormula : SExpr)
+    (events : List ProofEvent) : Except String ClauseProof := do
   let (logged, pd) ← collectFlat events
   if logged.isEmpty then
-    return { name, formula, root := none }
+    return { name, tformula, displayFormula, root := none }
   -- J5 REVERT (design I6, ratified reading 2026-07-16): ACL2 "abandons our
   -- previous work on this conjecture and reassigns the name *1 to the
   -- ORIGINAL conjecture" — we replay the proof that SUCCEEDED; the
@@ -908,7 +916,17 @@ private def buildOne (name : String) (formula : SExpr) (events : List ProofEvent
         throw s!"ClauseTree: orphan clause {repr fn.idStr} (no structural parent)"
   if roots.size != 1 then
     throw s!"ClauseTree: expected exactly one root Goal, found {roots.size} ({repr roots.toList})"
-  return { name, formula, root := some (← assemble allFlats childKeys roots[0]!) }
+  let root ← assemble allFlats childKeys roots[0]!
+  -- A theorem's Goal clause is its translated statement. The replayed
+  -- statement is built from the root clause, so a log where the two differ
+  -- would have the replay prove something other than the event's theorem:
+  -- refuse it. (`named = false`: an admission/termination block, which has
+  -- no `:DEFTHM` and so no statement to compare.)
+  if named && root.inputClause != [tformula] then
+    throw s!"ClauseTree: the root clause of theorem '{name}' is not its \
+            translated statement (:TFORMULA) — root {repr root.inputClause}, \
+            statement {repr tformula}"
+  return { name, tformula, displayFormula, root := some root }
 
 /-- Close the current event block into a `ClauseProof`. A block with a `:DEFTHM`
     name is that theorem's proof. A block with proof steps but NO name is an
@@ -916,14 +934,15 @@ private def buildOne (name : String) (formula : SExpr) (events : List ProofEvent
     yet known) — surface it as an anonymous proof rather than silently dropping
     it (the no-skip rule; this is also where measure/termination proofs live).
     Returns the proof (if any) and the updated anonymous-proof counter. -/
-private def closeBlock (name : Option String) (formula : SExpr)
+private def closeBlock (name : Option String) (tformula displayFormula : SExpr)
     (events : Array ProofEvent) (anon : Nat)
     : Except String (Option ClauseProof × Nat) := do
   match name with
-  | some n => return (some (← buildOne n formula events.toList), anon)
+  | some n => return (some (← buildOne n true tformula displayFormula events.toList), anon)
   | none =>
     if events.any (fun | .step _ => true | _ => false) then
-      return (some (← buildOne s!"<admission/termination proof {anon + 1}>" .nil events.toList),
+      return (some (← buildOne s!"<admission/termination proof {anon + 1}>" false .nil .nil
+                events.toList),
               anon + 1)
     else
       return (none, anon)
@@ -937,7 +956,8 @@ private def closeBlock (name : Option String) (formula : SExpr)
 def buildDevelopment (log : ProofLog) : Except String Development := do
   let mut events : Array WorldEvent := #[]
   let mut curName : Option String := none
-  let mut curFormula : SExpr := .nil
+  let mut curTFormula : SExpr := .nil
+  let mut curDisplay : SExpr := .nil
   let mut curEvents : Array ProofEvent := #[]
   let mut anon : Nat := 0
   let mut pendingTermination : Option ClauseProof := none
@@ -949,30 +969,30 @@ def buildDevelopment (log : ProofLog) : Except String Development := do
   let mut curClasses : Option SExpr := none
   for ev in log.events do
     match ev with
-    | .defthm name formula .includeBook cls =>
+    | .defthm name tformula .includeBook cls _ =>
       -- an INCLUDE-BOOK'd theorem: no waterfall runs, no proof block, no
       -- QED. An OPEN named block here still means THAT theorem's proof
       -- never closed — hard-fail exactly as below.
       if let some openName := curName then
         throw s!"buildDevelopment: theorem '{openName}' has no closing (:QED) before included theorem '{name}' — ACL2 proof incomplete or FAILED (log truncated mid-proof)."
       -- flush a pending anonymous (termination) block
-      let (p?, a) ← closeBlock curName curFormula curEvents anon
+      let (p?, a) ← closeBlock curName curTFormula curDisplay curEvents anon
       anon := a
       if let some p := p? then pendingTermination := some p
-      events := events.push (.includedTheorem name formula cls)
+      events := events.push (.includedTheorem name tformula cls)
       curEvents := #[]
-    | .defthm _ _ _ _ | .qed =>
+    | .defthm _ _ _ _ _ | .qed =>
       -- A named (:DEFTHM) block is a completed proof ONLY if it ends with its
       -- (:QED). If a NEW :DEFTHM closes it instead, ACL2 never emitted QED for the
       -- open theorem — its proof FAILED/aborted (the log is truncated mid-proof).
       -- Hard-fail: a failed proof must never flow through as a reconstructed
       -- theorem (the no-silent-skip rule; a failed ACL2 run is not a theorem).
       if let some openName := curName then
-        if (match ev with | .defthm _ _ _ _ => true | _ => false) then
+        if (match ev with | .defthm _ _ _ _ _ => true | _ => false) then
           throw s!"buildDevelopment: theorem '{openName}' has no closing (:QED) before the next (:DEFTHM) — ACL2 proof incomplete or FAILED (log truncated mid-proof)."
       -- Close the current block: named → a theorem event; anonymous with steps
       -- → the pending termination proof for the next defun.
-      let (p?, a) ← closeBlock curName curFormula curEvents anon
+      let (p?, a) ← closeBlock curName curTFormula curDisplay curEvents anon
       anon := a
       if let some p := p? then
         if curName.isSome then
@@ -980,10 +1000,11 @@ def buildDevelopment (log : ProofLog) : Except String Development := do
         else pendingTermination := some p
       -- A :DEFTHM opens the next block; a :QED closes to the between-blocks state.
       match ev with
-      | .defthm name formula _ cls =>
-        curName := some name; curFormula := formula; curClasses := cls
+      | .defthm name tformula _ cls display =>
+        curName := some name; curTFormula := tformula; curDisplay := display
+        curClasses := cls
         curEvents := #[]
-      | _ => curName := none; curFormula := .nil; curEvents := #[]
+      | _ => curName := none; curTFormula := .nil; curDisplay := .nil; curEvents := #[]
     | .defun n formals body just =>
       let termination := pendingTermination.map fun t => { t with name := s!"termination of {n}" }
       events := events.push (.defun n formals body just termination)
@@ -1045,7 +1066,7 @@ def buildDevelopment (log : ProofLog) : Except String Development := do
           bracket (malformed log — recapture with the current fork)"
       encDepth := encDepth - 1
       -- flush a pending anonymous (admission) block at the boundary
-      let (p?, a) ← closeBlock curName curFormula curEvents anon
+      let (p?, a) ← closeBlock curName curTFormula curDisplay curEvents anon
       anon := a
       if let some p := p? then pendingTermination := some p
       curEvents := #[]
@@ -1066,7 +1087,7 @@ def buildDevelopment (log : ProofLog) : Except String Development := do
   if let some openName := curName then
     throw s!"buildDevelopment: theorem '{openName}' has no closing (:QED) at end of log — ACL2 proof incomplete or FAILED (log truncated mid-proof)."
   -- Close any trailing block.
-  let (p?, _) ← closeBlock curName curFormula curEvents anon
+  let (p?, _) ← closeBlock curName curTFormula curDisplay curEvents anon
   if let some p := p? then
     if curName.isSome then events := events.push (.theorem p)
     else pendingTermination := some p
@@ -1314,7 +1335,7 @@ def printClauseProof (cp : ACL2.ClauseProof) (indent : Nat) : IO Unit := do
   let pad := String.ofList (List.replicate indent ' ')
   -- The formula is the defthm statement for theorems; for termination proofs it
   -- is nil (the measure conjecture shows as the root clause below), so skip it.
-  if cp.formula != .nil then IO.println s!"{pad}goal: {cp.formula}"
+  if cp.displayFormula != .nil then IO.println s!"{pad}goal: {cp.displayFormula}"
   match cp.root with
   | none => IO.println s!"{pad}(no logged proof — imported or trivial)"
   | some root => printClauseNode root (indent + 2)
@@ -1391,9 +1412,9 @@ partial def printDevelopment : ACL2.Development → IO Unit
     | .theorem proof =>
       IO.println s!"\n══ THEOREM {proof.name} ══"
       printClauseProof proof 2
-    | .includedTheorem name formula cls =>
+    | .includedTheorem name tformula cls =>
       IO.println s!"\n── included theorem {name} (certified in its own book) ──"
-      IO.println s!"  {formula}"
+      IO.println s!"  {tformula}"
       if let some c := cls then
         IO.println s!"  :CLASSES {c}"
     | .witnessDefun name formals body _ termination =>

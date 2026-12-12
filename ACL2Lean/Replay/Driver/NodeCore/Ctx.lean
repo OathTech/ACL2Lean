@@ -305,8 +305,8 @@ structure UseFiSpec where
   deriving BEq, Repr
 
 /-- An EQUIVALENCE rule's REFLEXIVITY component (sorting-completion-2
-    Class A, ORDERED-PERMS): shape-parsed from the RAW equivalence defthm
-    formula `(AND (BOOLEANP (R x y)) (R x x) …)` — ACL2's defequiv shape.
+    Class A, ORDERED-PERMS): shape-parsed from the TRANSLATED defequiv
+    statement `(IF (BOOLEANP (R x y)) (IF (R x x) … 'NIL) 'NIL)`.
     The offered hypothesis states only the reflexivity conjunct
     (`∀ env', EvTrue w env' (R x x)`) — the stored :EQUIVALENCE rule's
     refl content, consumed by the type-alist truthy arm on a syntactically
@@ -377,22 +377,32 @@ def equivFullSpecOfGoal? (name : String) (formula : SExpr) :
          && con4 == rApp rel vx vz)
   return { name, formula, rel, vx, vy, vz }
 
-/-- Shape-parse a RAW equivalence formula. `none` if not the defequiv
-    shape (never mis-stated). -/
-def equivReflSpecOfFormula? (name : String) (formula : SExpr) :
+/-- Shape-parse a TRANSLATED theorem statement (`:TFORMULA`) for the
+    reflexivity component of an equivalence: its first two conjuncts are
+    `(BOOLEANP (R x y))` and `(R x x)`, i.e. `(IF (BOOLEANP (R x y))
+    (IF (R x x) … 'NIL) 'NIL)`, or `(IF (BOOLEANP (R x y)) (R x x) 'NIL)`.
+    `none` otherwise. (Until 2026-12-12 this read the untranslated `:FORMULA`,
+    `(AND (BOOLEANP (R x y)) (R x x) …)`: `docs/DECISIONS.md`.) -/
+def equivReflSpecOfTFormula? (name : String) (tformula : SExpr) :
     Option EquivReflSpec := do
-  let .cons (.atom (.symbol andS)) (.cons c1 (.cons c2 _)) := formula | none
-  guard (andS.name == "AND")
+  let qNil : SExpr := .cons (.atom (.symbol { name := "QUOTE" }))
+    (.cons .nil .nil)
+  let .cons (.atom (.symbol if1)) (.cons c1 (.cons rest1 (.cons e1 .nil)))
+    := tformula | none
+  guard (if1.isNamed "IF" && e1 == qNil)
   let .cons (.atom (.symbol bS))
-      (.cons (.cons (.atom (.symbol rel1))
-        (.cons (.atom (.symbol vx1)) (.cons (.atom (.symbol _)) .nil))) .nil)
+      (.cons (.cons (.atom (.symbol rel))
+        (.cons (.atom (.symbol vx)) (.cons (.atom (.symbol _)) .nil))) .nil)
       := c1 | none
-  guard (bS.name == "BOOLEANP")
-  let .cons (.atom (.symbol rel2))
-      (.cons (.atom (.symbol vx2)) (.cons (.atom (.symbol vx3)) .nil)) := c2
-    | none
-  guard (rel1 == rel2 && vx1 == vx2 && vx2 == vx3)
-  return { name, rel := rel1, vx := vx1 }
+  guard (bS.isNamed "BOOLEANP")
+  let refl : SExpr := .cons (.atom (.symbol rel))
+    (.cons (.atom (.symbol vx)) (.cons (.atom (.symbol vx)) .nil))
+  let c2 : SExpr := match rest1 with
+    | .cons (.atom (.symbol if2)) (.cons c (.cons _ (.cons e2 .nil))) =>
+        if if2.isNamed "IF" && e2 == qNil then c else rest1
+    | _ => rest1
+  guard (c2 == refl)
+  return { name, rel, vx }
 
 /-- Collect the RECORDED equal/type-alist verdict bases from a literal's
     proof nodes (R1 retirement): (equal-term, canon1, canon2, taEntry)

@@ -151,7 +151,7 @@ def instantiateParametricAt (dev : Development) (worldVal : World)
     fun acc (_, cp) => acc ++ ACL2.Replay.Runner.citedRuneNames cp).eraseDups
   let demandRules := rules.filter (fun r => demand.contains r.name)
   let equivOffers := ch.equivRefls.filterMap
-    (fun (n, f) => Driver.equivReflSpecOfFormula? n f)
+    (fun (n, f) => Driver.equivReflSpecOfTFormula? n f)
   for _round in [0, 1, 2] do
     for spec in demandRules do
       let cur ← ctxRef.get
@@ -1059,7 +1059,7 @@ def prepareUseFi (crossDevs : List (String × Development))
     let equivSpecs : List Driver.EquivReflSpec :=
       equivRefls.foldl (init := []) fun acc (n, f) =>
         if acc.any (·.name == n) then acc else
-        match Driver.equivReflSpecOfFormula? n f with
+        match Driver.equivReflSpecOfTFormula? n f with
         | some sp => acc ++ [sp]
         | none => acc
     let equivFullSpecs : List Driver.EquivFullSpec :=

@@ -116,4 +116,49 @@ private def tamperFailsWith (old new needle : String) : Bool :=
   | .ok dev => builtinNames.all fun n => (dev.toWorld.defs.get? { name := n }).isNone
   | .error _ => false
 
+-- THE STATEMENT IS ACL2's TRANSLATED TERM (2026-12-12). A `:DEFTHM` event
+-- carries `:TFORMULA`, ACL2's translation, and `:FORMULA`, its `untranslate`
+-- for display. The parser reads the statement from `:TFORMULA` and refuses
+-- an event without one; `buildDevelopment` refuses a theorem whose root
+-- clause is not `[:TFORMULA]`, so the replayed statement (built from the
+-- root clause) is the event's translated theorem.
+private def theoremsOf : Development → List ClauseProof
+  | .bind (.theorem cp) rest => cp :: theoremsOf rest
+  | .bind _ rest => theoremsOf rest
+  | .done => []
+
+private def buildFailsWith (log needle : String) : Bool :=
+  match (ProofLog.parse log).bind ClauseTree.buildDevelopment with
+  | .error e => (e.splitOn needle).length > 1
+  | .ok _ => false
+
+-- the statement the development holds is the translated one, and the
+-- untranslated one is kept apart from it
+#guard match (ProofLog.parse simpleLog).bind ClauseTree.buildDevelopment with
+  | .ok dev =>
+      ((theoremsOf dev).map fun cp => (toString cp.tformula, toString cp.displayFormula)) ==
+        [("(EQUAL (MY-LEN (MY-APP X Y)) (BINARY-+ (MY-LEN X) (MY-LEN Y)))",
+          "(EQUAL (MY-LEN (MY-APP X Y)) (+ (MY-LEN X) (MY-LEN Y)))")]
+  | .error _ => false
+-- no `:TFORMULA`: refused at parse
+#guard tamperFailsWith
+  " :TFORMULA (EQUAL (MY-LEN (MY-APP X Y)) (BINARY-+ (MY-LEN X) (MY-LEN Y))))" ")"
+  "DEFTHM MY-LEN-MY-APP: missing :TFORMULA"
+-- a `:TFORMULA` that is not the proof's Goal clause: refused when the tree
+-- is built (here the untranslated form stands where the translated should)
+#guard (tamper
+    ":TFORMULA (EQUAL (MY-LEN (MY-APP X Y)) (BINARY-+ (MY-LEN X) (MY-LEN Y))))"
+    ":TFORMULA (EQUAL (MY-LEN (MY-APP X Y)) (+ (MY-LEN X) (MY-LEN Y))))").any fun log =>
+  buildFailsWith log "the root clause of theorem 'MY-LEN-MY-APP' is not its translated statement"
+-- the display form is not read for meaning: changing it changes nothing
+-- but the display field
+#guard (tamper
+    ":FORMULA (EQUAL (MY-LEN (MY-APP X Y)) (+ (MY-LEN X) (MY-LEN Y)))"
+    ":FORMULA (LET ((Z 1)) Z)").any fun log =>
+  match (ProofLog.parse log).bind ClauseTree.buildDevelopment with
+  | .ok dev =>
+      ((theoremsOf dev).map fun cp => toString cp.tformula) ==
+        ["(EQUAL (MY-LEN (MY-APP X Y)) (BINARY-+ (MY-LEN X) (MY-LEN Y)))"]
+  | .error _ => false
+
 end ACL2.Tests.LogRefusals

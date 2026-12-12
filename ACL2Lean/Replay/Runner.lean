@@ -139,7 +139,8 @@ structure BookChannels where
   depProofs : List (String × ClauseProof)
   /-- the SAME-BOOK trees only — the `cong:` OFFER source (audit F1) -/
   localTrees : List (String × ClauseProof)
-  /-- equivalence-reflexivity evidence: this book's formulas + included ones -/
+  /-- equivalence-reflexivity evidence: this book's theorem statements +
+      included ones, each ACL2's TRANSLATED term (`:TFORMULA`) -/
   equivRefls : List (String × SExpr)
   /-- prior books' STORED RULES (the cross-rules channel, P3) — offered in
       the telescope after the consumer's own; transitive citations in a
@@ -210,7 +211,7 @@ def bookChannels (dev : Development)
     tps := dev.typePrescriptions
     depProofs := (thms.map fun (c, _) => (c.name, c)) ++ crossTrees
     localTrees := thms.map fun (c, _) => (c.name, c)
-    equivRefls := (thms.map fun (c, _) => (c.name, c.formula))
+    equivRefls := (thms.map fun (c, _) => (c.name, c.tformula))
       ++ dev.includedTheorems
     crossRules := crossRules }
 

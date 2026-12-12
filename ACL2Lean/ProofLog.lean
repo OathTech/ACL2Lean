@@ -891,7 +891,14 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     | some (nameExpr :: fields) =>
       match atomString? nameExpr with
       | some name =>
-        let formula ← (lookupKeyword "FORMULA" fields).elim
+        -- THE STATEMENT is ACL2's translated term, `:TFORMULA`; a log
+        -- without one predates its emission and is refused (recapture).
+        -- `:FORMULA` is ACL2's `untranslate` of the same term, read for
+        -- display only: nothing may take a meaning from it (2026-12-12).
+        let tformula ← (lookupKeyword "TFORMULA" fields).elim
+          (throw s!"DEFTHM {name}: missing :TFORMULA — the translated \
+                    statement is the theorem (recapture with the current fork)") pure
+        let displayFormula ← (lookupKeyword "FORMULA" fields).elim
           (throw s!"DEFTHM {name}: missing :FORMULA") pure
         let source := match lookupKeyword "SOURCE" fields with
           | some (.atom (.keyword "INCLUDE-BOOK")) => TheoremSource.includeBook
@@ -900,7 +907,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
         -- :CLASSES (cluster item 5): raw rule-classes; none = absent
         -- (pre-cluster log), some .nil = declared :rule-classes nil
         let classes := lookupKeyword "CLASSES" fields
-        return .defthm name formula source classes
+        return .defthm name tformula source classes displayFormula
       | none => throw s!"DEFTHM: bad name: {repr nameExpr}"
     | some [] => throw s!"DEFTHM: missing name"
     | none => throw s!"DEFTHM: expected plist, got {repr rest}"
@@ -1205,7 +1212,7 @@ def splitByTheorem (log : ProofLog) : List (String × List ProofEvent) :=
       match curName with
       | some n => ((n, current.reverse) :: acc).reverse
       | none => acc.reverse
-    | .defthm name _ _ :: rest =>
+    | .defthm name .. :: rest =>
       -- Start a new theorem segment; flush any previous
       let acc := match curName with
         | some n => (n, current.reverse) :: acc

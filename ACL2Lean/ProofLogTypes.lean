@@ -662,7 +662,13 @@ inductive ProofEvent where
   /-- The scope's constraint axioms (`:CONSTRAINTS`, verbatim from ACL2's
       constraint-lst). `:UNKNOWN-CONSTRAINTS` hard-fails at parse. -/
   | constraints (fns : List Symbol) (formulas : List SExpr)
-  | defthm (name : String) (formula : SExpr := .nil) (source : TheoremSource := .unknown)
+  /-- A theorem event. `tformula` is THE STATEMENT: ACL2's own translated
+      term (`:TFORMULA`, `tterm0` of `defthm-fn1`), the only form of the
+      theorem anything downstream may reason about. `displayFormula`
+      (`:FORMULA`) is ACL2's `untranslate` of that term (`(+ …)`, `(AND …)`,
+      `(LET …)`): surface syntax the evaluator has no meaning for, kept for
+      display only (2026-12-12). -/
+  | defthm (name : String) (tformula : SExpr := .nil) (source : TheoremSource := .unknown)
       -- classes: the RAW rule-classes, verbatim (:CLASSES, cluster item 5).
       -- `none` = pre-cluster log (no :CLASSES key); `some .nil` = the
       -- event DECLARED `:rule-classes nil` — distinct by design (audit
@@ -671,6 +677,7 @@ inductive ProofEvent where
       -- equivalence/congruence gates consume the declared class once
       -- present.
       (classes : Option SExpr := none)
+      (displayFormula : SExpr := .nil)
   | typePrescription (name : String) (corollary : SExpr)
       (basicTs : Option Int := none) (leaves : List TpLeaf := [])
       (allTps : List TpRuleSpec := [])
@@ -733,7 +740,7 @@ def summary (log : ProofLog) : String :=
   let steps := log.events.filter fun e => match e with | .step _ => true | _ => false
   let inductions := log.events.filter fun e => match e with | .induction _ => true | _ => false
   let qeds := log.events.filter fun e => match e with | .qed => true | _ => false
-  let defthms := log.events.filterMap fun e => match e with | .defthm n _ _ => some n | _ => none
+  let defthms := log.events.filterMap fun e => match e with | .defthm n .. => some n | _ => none
   let processors := steps.filterMap fun e => match e with
     | .step s => some s.processor | _ => none
   let procPairs := processors.foldl (init := ([] : List (String × Nat)))

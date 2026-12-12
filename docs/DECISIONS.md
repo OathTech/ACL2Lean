@@ -12,6 +12,55 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [AGENT] Step A of the ruling below (`mdd/translated-terms`),
+  with the facts first, each checked on the 91 corpus logs and the code:
+  (a) the fork emits one `(:DEFTHM name :FORMULA :SOURCE :CLASSES
+  :TFORMULA)` per theorem event (`acl2/defthm.lisp`, `emit/defthm`), local
+  or include-book: `:TFORMULA` is ACL2's translated term (`tterm0`) and
+  `:FORMULA` is `(untranslate tterm0 t wrld)`, ACL2's display form of the
+  same term, not what the user typed. All 1468 `:DEFTHM` events (240
+  local, 1228 include-book) carry `:TFORMULA`; the two fields differ in
+  1205. No fork change was needed; the pin stays `2eb34cfbbf`. (b) The
+  stage 2 entry below was WRONG to conclude that for the three theorems
+  with `LET` in `:FORMULA` the replayed statement's meaning came from the
+  evaluator's reading of surface syntax. The replayed statement is built
+  from the proof's root Goal clause (`Replay/Driver/Harness.lean`), which
+  is translated; for every local theorem with a proof (239) that clause is
+  exactly `[:TFORMULA]`. `LET` / `LET*` occur in the logs only in those
+  three `:FORMULA` fields: in no body, rule, clause, hint instance or
+  proof-tree node of any log. (c) What `:FORMULA` did feed, besides
+  display (`dump-proof-tree`, `parse-proof-log`): the `equivRefls` channel
+  (`Runner.bookChannels`, `ParametricInstantiate`), whose selector
+  shape-parsed the untranslated `(AND (BOOLEANP (R x y)) (R x x) …)` to
+  offer or discharge an `equivrefl:<thm>` hypothesis, i.e. a consumer whose
+  result enters replayed statements. (d) Done: the parser reads the
+  statement from `:TFORMULA` and refuses an event without one;
+  `ClauseProof` and `includedTheorem` carry `tformula`, and the
+  untranslated form survives only as `displayFormula` (display);
+  `buildDevelopment` refuses a theorem whose root clause is not
+  `[tformula]`; the selector is `equivReflSpecOfTFormula?`, on the
+  translated `(IF (BOOLEANP (R x y)) (IF (R x x) … 'NIL) 'NIL)`. On the
+  corpus the old and new selectors accept the same 13 events with the same
+  relation and variable (4 local, 9 include-book `PERM-IS-AN-EQUIVALENCE`).
+  One behaviour differs by construction: `ParametricInstantiate` fed the
+  local trees' (translated) Goal clauses to the untranslated-shape
+  selector, which could never match them; they now match. (e) The golden
+  and the statement pins are compared, not re-pinned, by the gate; what
+  the gate showed is in the commit that records it.
+- 2026-12-12 [USER] Surface `LET` / `LET*`: full removal (option 1 of the
+  stage 2 entry below), in two steps. First, replayed statements, waypoints
+  and soundness instances are to come from ACL2's translated formula, with
+  the untranslated one kept only for display or provenance under a name
+  that cannot be mistaken for the statement; a missing translated term is
+  an emission gap to close in the fork. Second, the evaluator's two arms
+  go, together with the driver's side conditions and the proofs that case
+  on them, leaving no dead conditions; the entry points translate `let` /
+  `let*` to closed lambda applications as ACL2's translate does. A
+  trusted-core change authorised for this purpose. A golden or pin change
+  in the first step goes through the project's own mechanism with the
+  evidence recorded, for approval at merge; the second step may change no
+  replayed statement, and stops if it would. (The ruling reached the agent
+  through the coordinating session.)
 - 2026-12-12 [AGENT] After an independent review of `be0b332` (same day;
   each finding re-run against the image before acting on it). Fixed in the
   pass: (a) a variable that names a stobj (`state`; at the prompt, a stobj
