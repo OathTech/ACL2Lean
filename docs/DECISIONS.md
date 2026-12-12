@@ -38,6 +38,36 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
   import closure, and changing `Symbol` in the trusted core. The recipe now
   passes extra flags through to `lake comparator`, so
   `--inadvisably-no-sandbox` can be given for diagnosis inside a sandbox.
+- 2026-12-12 [AGENT] BUG-049 (`mdd/fork-emission`, fork `174884c6e8`): of
+  the two directions the record offered, the log is made independent of
+  the book's output settings; the capture is not made to refuse. In
+  `:structured` mode output of type PROVE is never inhibited and gag-mode
+  reads as off, at the readers (`io?`, `output-ignored-p`, `gag-mode`),
+  because the writers of `inhibit-output-lst` are many and include book
+  code. Not done: forcing the other output types off when a book turns
+  them on; that prose is refused at parse. No Lean check was added for a
+  log whose admission proof is missing: a log from the unfixed fork holds
+  nothing to detect it by, and the fixed fork cannot write one. The three
+  shapes are pinned on captures made with the unfixed fork, kept as
+  fixtures (`Tests/fixtures/bug-049/`) since the fixed image cannot
+  reproduce them.
+- 2026-12-12 [AGENT] `:use` lemma instances (`mdd/fork-emission`): the
+  record is `:LMI-TRANSLATED`, built where ACL2 translates
+  (`translate-lmi`, `translate-lmi/instance`,
+  `translate-lmi/functional-instance`): each instance in the typed
+  layout, with the substitution ACL2 applied (after
+  `translate-substitution` and the variable fix, or
+  `translate-functional-substitution`) as doublets and `(:theorem term)`
+  translated. The typed list is kept as `:LMI-TYPED-DISPLAY`; `:LMI-LST`
+  is gone and the parser refuses a payload that has it or lacks the
+  translated field. A `:termination-theorem` with a functional
+  substitution is emitted wrapped in `:untranslated-lmi`, so typed text
+  cannot pass for the record. The instantiated formula itself was
+  already emitted (`:HYPS`). The driver gained nothing but the field: the
+  substitution recompute against `:HYPS` stays, and no Lean-side
+  reconstruction existed to retire (the typed form was never translated
+  in Lean; it was used where it happened to equal the translation).
+
 - 2026-12-12 [AGENT] Step B of the ruling below (`mdd/translated-terms`):
   the evaluator's surface `LET` / `LET*` arms are removed. (a) Entry
   points (`ACL2Lean/EntryTerm.lean`): after the static pass has checked

@@ -351,10 +351,11 @@ inductive TraceEvent where
       chain walks (its true root), and the surviving application clauses. -/
   | useHint (hyps : List SExpr) (constraintCl : List SExpr)
       (appClauses : List (List SExpr))
-      -- lmiLst: the lemma instances that generated `hyps`, verbatim and
-      -- positionally aligned (:LMI-LST, close-out cluster item 1): each a
-      -- name, (:instance name (var . term)…), or (:functional-instance …).
-      -- [] on pre-cluster logs — the R7a composition hard-fails on absence.
+      -- lmiLst: the lemma instances that generated `hyps`, as ACL2
+      -- TRANSLATED them and positionally aligned (:LMI-TRANSLATED): each a
+      -- name, a rune, (:theorem term), (:instance lmi (var term)…) or
+      -- (:functional-instance lmi (fn fn-or-lambda)…), every term a
+      -- translated term. The parser requires the field.
       (lmiLst : List SExpr := [])
   /-- Clausify checkpoints (preprocess formula → clause set; emit/clausify/*):
       the input term, the neg-clause pass, per-negated-literal splits, the

@@ -122,6 +122,10 @@ sig cov-verify-guards 2 "(:QED)"
 # the helper exercises the PROVING path's :empty-encapsulate exit, the
 # include book the INCLUDE-BOOK path's (the fourth success exit — its END
 # was the N1 gap). Both logs must carry BEGIN and END.
+# BUG-049 (2026-12-12): proofs run with PROVE output inhibited are in the log
+sig cov-defun-sk          2 "(:QED)"
+sig cov-output-inhibited  5 "(:QED)"
+sig cov-use-translated    1 ":LMI-TRANSLATED ((:INSTANCE APP-ASSOC (A (CONS '1 (CONS '2 'NIL))) (B (BINARY-APPEND U V))))"
 sig cov-encapsulate-empty-helper  1 "(:ENCAPSULATE-BEGIN"
 sig cov-encapsulate-empty-helper  1 "(:ENCAPSULATE-END)"
 sig cov-encapsulate-empty-include 1 "(:ENCAPSULATE-BEGIN"

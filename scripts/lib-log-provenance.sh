@@ -119,8 +119,10 @@ check_capture_complete() {
     return 1
   fi
   # PAIRING, not count equality (2026-08-06, found the day the check went
-  # fatal): a macro-admitted :LOCAL defthm (defun-sk's -SUFF constraint)
-  # legitimately has NO waterfall and NO :QED — but a defthm whose window
+  # fatal): a :LOCAL defthm may have NO waterfall and NO :QED in the log (the one
+  # instance known then, defun-sk's -SUFF constraint, was BUG-049: its
+  # proof ran with proof output inhibited and was not logged; fixed
+  # 2026-12-12, and that theorem now has both) — but a defthm whose window
   # (up to the next event) contains (:STEP activity MUST reach (:QED, or
   # the proof was cut off. Events line-wrap arbitrarily, so records split
   # on "(:...". Residual blind spot (recorded): a truncation that cuts

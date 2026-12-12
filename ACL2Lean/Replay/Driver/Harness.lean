@@ -803,7 +803,7 @@ def replayProofConditional (cfg : ReplayConfig) (tps : List (String × SExpr))
        fun (_ : Array Expr) => mkCongHypType cfg c)).toArray
   -- use:<thm> offers (R7a, close-out Phase 2): DEMAND-DRIVEN — one
   -- whole-formula offer per theorem NAME cited by a plain-:use LMI in
-  -- THIS theorem's tree (the payload's :LMI-LST; the offer set stays
+  -- THIS theorem's tree (the payload's :LMI-TRANSLATED; the offer set stays
   -- narrow, unlike a per-corpus surface). Formula source: the
   -- dependency's Goal clause ONLY (depProofs — same-book + 2a
   -- cross-book), i.e. the TRANSLATED statement. A cited theorem with

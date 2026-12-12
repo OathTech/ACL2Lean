@@ -255,7 +255,7 @@ structure UseSpec where
   formula : SExpr
   deriving BEq, Repr
 
-/-- Parse one `:LMI-LST` entry of the PLAIN-`:use` classes (R7a): a bare
+/-- Parse one `:LMI-TRANSLATED` entry of the PLAIN-`:use` classes (R7a): a bare
     theorem symbol (empty σ), or `(:INSTANCE thm (var term)…)` with a
     variable-to-term substitution. `none` for every other lmi form —
     `:functional-instance`, `:theorem`, nested `:instance` — which the

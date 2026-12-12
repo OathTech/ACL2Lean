@@ -297,8 +297,9 @@ inductive ClauseItem where
       surviving application clauses. -/
   | useHint (hyps : List SExpr) (constraintCl : List SExpr)
       (appClauses : List (List SExpr))
-      -- lmis: the used lemma instances (:LMI-LST), aligned with hyps —
-      -- R7a's discharge source; [] on pre-cluster logs (hard-fail there)
+      -- lmis: the used lemma instances as ACL2 translated them
+      -- (:LMI-TRANSLATED), aligned with hyps —
+      -- R7a's discharge source
       (lmis : List SExpr := [])
   /-- The clause's approved FC derivations (cluster item 4): collected at
       clause level (and partitioned out of literal chains — they are

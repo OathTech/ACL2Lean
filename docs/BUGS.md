@@ -1322,24 +1322,65 @@ witness is scoped); this is the `.lisp` path. Found by an independent
 review, 2026-12-12; not fixed. Faithful fix: model `local` and
 `encapsulate` scope in `World.step`.
 
-## BUG-049 — with proof output inhibited, the fork logs the theorem but not its proof; the next proof's first step carries its rewrites
-Status: open
-Pinned-by: none (an emission bug in the fork, not an evaluator divergence;
-no corpus book inhibits proof output)
-`(with-output :off prove (defthm inh1 (equal (car (cons x y)) x)))` followed
-by `(thm (equal (cdr (cons x y)) y))`, captured with the pinned image
-(`2eb34cfbbf`, 2026-12-12): the log has `(:DEFTHM INH1 …)` and its
-`(:RULES …)`, no `:STEP` and no `(:QED)` for it; then the `thm`'s `Goal`
-step, whose `:INPUTCLAUSE` is the `cdr` clause and whose `:REWRITES` begin
-with INH1's `(:REWRITE CAR-CONS)` step on `(CAR (CONS X Y))`; then the
-`thm`'s `(:QED)`. So the structured rewrite accumulator is not cleared when
-the step that would flush it is not printed, and INH1's block is left to
-be closed by another proof. Neither log I could make this way loads: with
-a `thm` after it the parser stops at the prose line `thm` prints, and with
-a `defthm` after it `buildDevelopment` stops at INH1's missing `(:QED)`
-(both refusals are older than the root-clause check of 2026-12-12, which
-would also refuse a block closed by a proof of another statement). Open:
-the stale rewrite steps in the following step, and that a book inhibiting
-proof output cannot be captured. Fix direction: in the fork, emit
-structured events regardless of `inhibit-output-lst`, or refuse the capture.
-Found by an independent review, 2026-12-12.
+## BUG-049 — with proof output inhibited, the fork logged the theorem but not its proof; the next proof's first step carried its rewrites
+Status: fixed
+Pinned-by: none (fixed 2026-12-12 in the fork, `174884c6e8`; an emission bug,
+not an evaluator divergence. Pins: `acl2_samples/pattern-tests/cov-output-inhibited`
+4/4 and the `cov-defun-sk` frontier in `Tests/PatternPins.lean`; three captures
+made with the unfixed fork, `Tests/fixtures/bug-049/*.2eb34cfbbf.log`, in
+`Tests/LogRefusalTests.lean` and `Tests/PatternPins.lean`)
+Cause: the structured records of a proof (`:STEP`, `(:QED)`, the pool,
+forcing-round and induction events) are written inside `(io? prove ...)`,
+ACL2's gate for output of type PROVE. A book that inhibits that output
+skipped the records; the rewrite steps had already been pushed on the
+accumulator (`*structured-rewrite-log*`), which only a `:STEP` drains, so
+they came out at the head of the next proof's first `:STEP`.
+What triggered it, observed on the image at `2eb34cfbbf`, 2026-12-12:
+`(with-output :off prove …)` and `:off :all` around a `defthm`, `defun` or
+`verify-guards` (that event's proof only); `(set-inhibit-output-lst …)` with
+`prove` in the list (every later proof of the book; a list that leaves
+`summary` out also prints summary prose into the log). Gag-mode
+(`set-gag-mode`, `with-output :gag-mode`) lost no record and added prose
+lines (`Subgoal 2`, `])`). `with-output :on summary` and
+`(set-inhibit-output-lst nil)` lose nothing and add prose.
+What the logs looked like: (a) inhibited `defthm`, then a `defthm`: the
+first has `(:DEFTHM …)` and `(:RULES …)` and no step or `(:QED)`; the
+second's `Goal` step begins with the first's rewrite steps. (b) inhibited
+`defthm`, then a `defun` whose admission is proved in the waterfall: the
+admission's steps and `(:QED)` follow the `(:DEFTHM …)` and close its block.
+(c) inhibited admission, then a `defthm`: the `(:DEFUN …)` has no proof
+before it, nothing in the log says one ran, and the theorem's `Goal` step
+begins with the admission's rewrite steps. With more than one subgoal the
+log also has bare clause-id lines (`Subgoal 2`).
+Corpus: one book was affected, and the record that none was is wrong.
+`defun-sk` proves its `-SUFF` theorem under `with-output`, so
+`pattern-tests/cov-defun-sk` at `2eb34cfbbf` had `(:DEFTHM
+EXISTS-DOUBLE-SUFF … :SOURCE :LOCAL)` with no proof, and the step of
+`FOUR-HAS-DOUBLE` carried two `:USE-HINT` payloads, the first of them
+`-SUFF`'s. The pattern map recorded this as defun-sk admitting the rule
+"without the standard proof-log shape". No other log of the corpus changed
+at the recapture apart from the `:use` fields. In the wild corpus the
+setting is common: 421 books under `acl2/books` call `with-output`
+directly (77 with `:off` and `prove` or `:all` on one line, e.g.
+`centaur/vl/loader/parser/properties.lisp:498`), 20 call
+`set-inhibit-output-lst`, 37 `set-gag-mode`, and macros such as `defun-sk`
+do it for their callers.
+Fix (fork): in `:structured` mode output of type PROVE is never inhibited
+(`io?`, `output-ignored-p`, `splitter-output`, and the inhibited-output
+`Q.E.D.` branch of the `(:QED)` emitter), `(gag-mode)` reads as off, and the
+bare clause-id line is suppressed. Checked on the fixed image: five corpus
+books and `cov-defun-sk`, each captured unchanged and with `(set-gag-mode
+t)`, `(set-gag-mode :goals)`, `(set-inhibit-output-lst
+*valid-output-names*)` and both together inserted after `in-package`, give
+byte-identical logs from `(:BEGIN-PROOF-LOG)` on.
+Lean side, on captures made with the unfixed fork: (a) is refused when the
+development is built (a local theorem with no `(:QED)`); (b) is refused by
+the root-clause check (the block's root is not the theorem); (c) builds,
+since such a log holds nothing to refuse it by, and the theorem carrying
+the stale steps does not replay (it stops at the first of them).
+Left open: a book that turns ON an output type that `:structured` mode
+inhibits (`summary`, `event`, `error`, `warning`, `observation`,
+`proof-tree`) still gets that prose in its log. The proof records are all
+there; the parser refuses the log at the first prose line. Found by an
+independent review, 2026-12-12.
+

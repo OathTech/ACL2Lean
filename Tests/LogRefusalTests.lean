@@ -165,4 +165,61 @@ private def buildFailsWith (log needle : String) : Bool :=
         ["(EQUAL (MY-LEN (MY-APP X Y)) (BINARY-+ (MY-LEN X) (MY-LEN Y)))"]
   | .error _ => false
 
+-- BUG-049 (2026-12-12): REAL captures made with the fork at 2eb34cfbbf,
+-- before the fix, of the books beside them in `Tests/fixtures/bug-049/`
+-- (`ACL2_CUSTOMIZATION=NONE saved_acl2 --no-sysinit` on the capture
+-- script's five forms; the text from `(:BEGIN-PROOF-LOG)` on). In each a
+-- proof ran with PROVE output inhibited, so the log has no record of it and
+-- the next proof's first step holds its rewrite steps. The fixed fork cannot
+-- write such a log; these pin that the Lean side does not take one for a
+-- proof.
+private def inhibitedTheoremLog : String :=
+  include_str "fixtures/bug-049/inhibited-theorem.2eb34cfbbf.log"
+private def inhibitedTheoremThenAdmissionLog : String :=
+  include_str "fixtures/bug-049/inhibited-theorem-then-admission.2eb34cfbbf.log"
+
+-- the captures are what the record describes: the inhibited theorem has no
+-- step of its own, and the one `Goal` step in the log is the next proof's
+-- and opens with a rewrite of the inhibited proof's redex
+#guard (inhibitedTheoremLog.splitOn "(:STEP ").length = 2
+#guard (inhibitedTheoremLog.splitOn "(:QED)").length = 2
+#guard (inhibitedTheoremLog.splitOn
+  ":INPUTCLAUSE ((EQUAL (CDR (CONS X Y)) Y)) :REWRITES ((:REWRITE-STEP :RUNE (:REWRITE CAR-CONS) :ORIGIN ABBREVIATION-EXPANSION :EQUIV EQUAL :LHS (CAR (CONS X Y)) :RHS X").length = 2
+-- an inhibited theorem followed by a theorem: the theorem with no proof is
+-- refused
+#guard buildFailsWith inhibitedTheoremLog
+  "theorem 'INH' has no closing (:QED) before the next (:DEFTHM)"
+-- an inhibited theorem followed by an admission proved in the waterfall:
+-- the admission's steps and (:QED) close the theorem's block, and the
+-- block is refused because its root clause is not the theorem
+#guard buildFailsWith inhibitedTheoremThenAdmissionLog
+  "the root clause of theorem 'INH' is not its translated statement"
+
+-- `:use` lemma instances (2026-12-12): the payload's record is
+-- `:LMI-TRANSLATED`, the instances as ACL2 translated them. On the REAL
+-- `05-hints` log: it parses; a payload carrying the old `:LMI-LST` (the
+-- typed instances) is refused, and so is one with no translated field.
+private def hintsLog : String :=
+  include_str "../acl2_samples/recon-tests/05-hints.proof-log"
+
+private def tamperHints (old new : String) : Option String :=
+  match hintsLog.splitOn old with
+  | [pre, post] => some (pre ++ new ++ post)
+  | _ => none
+
+#guard (ProofLog.parse hintsLog).toOption.isSome
+#guard (hintsLog.splitOn
+  ":LMI-TRANSLATED ((:INSTANCE LEN2-APP-HELPER (X (CONS A B)))) :LMI-TYPED-DISPLAY ((:INSTANCE LEN2-APP-HELPER (X (CONS A B))))").length = 2
+#guard (tamperHints " :LMI-TRANSLATED (" " :LMI-LST (").any fun log =>
+  parseFailsWith log "USE-HINT: :LMI-LST (lemma instances as typed)"
+#guard (tamperHints " :LMI-TRANSLATED (" " :LMI-OTHER (").any fun log =>
+  parseFailsWith log "USE-HINT: missing :LMI-TRANSLATED"
+-- the display field is not read: changing it changes nothing
+#guard (tamperHints
+    ":LMI-TYPED-DISPLAY ((:INSTANCE LEN2-APP-HELPER (X (CONS A B))))"
+    ":LMI-TYPED-DISPLAY ((:INSTANCE SOMETHING-ELSE (Y (LIST 1 2))))").any fun log =>
+  match ProofLog.parse log, ProofLog.parse hintsLog with
+  | .ok a, .ok b => toString (repr a) == toString (repr b)
+  | _, _ => false
+
 end ACL2.Tests.LogRefusals

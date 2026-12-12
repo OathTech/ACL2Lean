@@ -105,7 +105,7 @@ def replayUseHintClausify (cfg : ReplayConfig) (ctx : ReplayCtx)
   -- (4) the tautology-dropped instance route (the no-clausify arm's shape:
   -- single FI lmi, the offer's formula IS the instance)
   unless lmis.length == hyps.length do
-    throwError "use-hint+clausify: {lmis.length} :LMI-LST entries ≠ \
+    throwError "use-hint+clausify: {lmis.length} :LMI-TRANSLATED entries ≠ \
         {hyps.length} :HYPS at {cn.idStr} (emission misalignment)"
   let [(lmi, hypI)] := lmis.zip hyps
     | throwError "use-hint+clausify: {lmis.length} instances at {cn.idStr} \
@@ -399,7 +399,7 @@ partial def replayClauseWith (rec : ClauseRec) (cfg : ReplayConfig) (ctx : Repla
     -- PLAIN :use (R7a, close-out Phase 2): the recorded chain walks the
     -- emitted CONSTRAINT-CL (trivial `('T)` for a plain :use — a
     -- NON-trivial constraint clause is a functional instance, R7b); each
-    -- `:LMI-LST` instance's truth comes from the cited theorem's
+    -- `:LMI-TRANSLATED` instance's truth comes from the cited theorem's
     -- whole-formula replayed statement (`use:` hypothesis) transported
     -- under the lmi's σ (`instantiateEvTrueHypAt`), recompute-checked
     -- against the emitted `:HYPS` entry; the application clause
@@ -437,7 +437,7 @@ partial def replayClauseWith (rec : ClauseRec) (cfg : ReplayConfig) (ctx : Repla
                   at {cn.idStr} with a non-functional-instance LMI \
                   (frontier)"
     unless lmis.length == hyps.length do
-      throwError "use-hint: {lmis.length} :LMI-LST entries ≠ {hyps.length} \
+      throwError "use-hint: {lmis.length} :LMI-TRANSLATED entries ≠ {hyps.length} \
                   :HYPS at {cn.idStr} (emission misalignment — pre-cluster \
                   log?)"
     -- each lmi: resolve the use:<thm> offer, transport its statement

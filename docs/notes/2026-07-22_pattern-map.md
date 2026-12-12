@@ -29,7 +29,7 @@ encapsulate/constrained-fns `frontier-pinned` (cov-encapsulate — REFUSED
 at parse since the 2026-07-26 BUG-019 fix: the local witness's :DEFUN is
 tagged :SOURCE :LOCAL-WITNESS and hard-fails — the pre-fix "reconstructs"
 was the audit-F1 false green, a 2/2 replay ABOUT THE WITNESS);
-defun-sk (quantifiers) `frontier-pinned` (cov-defun-sk — recon fails, -suff shape); defchoose `books` (cov-defchoose); defconst `books-partial` +
+defun-sk (quantifiers) `frontier-pinned` (cov-defun-sk — reconstructs since the BUG-049 fix, 0/2 at two `:use` frontiers); output settings (with-output, set-inhibit-output-lst, gag-mode) `books` (cov-output-inhibited, 4/4); defchoose `books` (cov-defchoose); defconst `books-partial` +
 local `frontier-pinned` (cov-defconst-local — the top-level LOCAL
 defthm logs with :SOURCE :LOCAL, then the session HALTS before the
 next event; capture-layer pin);  defequiv/defcong `books` (cov-congruence — obligations reconstruct; consumption-side book queued); defattach `frontier-pinned`
@@ -71,7 +71,7 @@ rules carry no limit field); syntaxp/bind-free `corpus`
 linear-pot integration `books` (cov-linear-pot —
 (:FAKE-RUNE-FOR-LINEAR NIL) captured).
 
-**Hints:** :use `corpus` (LEN2-APP-VIA-USE, recon-05, frontier);
+**Hints:** :use `corpus` (LEN2-APP-VIA-USE, recon-05; the sorting books) + `books` (cov-use-translated — an instance typed with macros and unquoted constants, read from `:LMI-TRANSLATED`; cov-defun-sk at the ground-evaluation frontier);
 :induct `corpus` (recon-05?); :expand `books` (cov-expand-hint); :cases `books` (cov-cases-hint); :by `books` (cov-by-hint); :in-theory `corpus` (implicit);
 computed hints `books` (cov-computed-hint).
 
@@ -100,14 +100,26 @@ through real ACL2):
   surface's frontier starts at the fork's emitters, before parse or
   replay. Pins: instrumentation cannot yet log a book containing `#c`
   literals.
-- `cov-defun-sk` — captures (1 QED) but **RECONSTRUCTION fails**:
-  `theorem 'EXISTS-DOUBLE-SUFF' has no closing (:QED) before
-  (:ENCAPSULATE-BEGIN)` — defun-sk's generated `-suff` rule is admitted
-  without the standard proof-log shape. (Message re-pinned 2026-08-03,
-  fresh-verify N2: the encapsulate-bracket emission moved the first
-  event the open theorem collides with; the CAUSE — the :DEFTHM without
-  :QED — is unchanged and is what the diagnosis now names, per the F4
-  misdiagnosis fix.) Pins the defun-sk event structure.
+- `cov-defun-sk` — captures (2 QEDs) and RECONSTRUCTS (2 theorems);
+  replays 0/2, pinned in `Tests/PatternPins.lean`: `EXISTS-DOUBLE-SUFF`
+  `:use`s the definitional axioms of the witness and the quantifier
+  function (no replayed statement to offer), and `FOUR-HAS-DOUBLE`'s
+  emitted instance is `(IMPLIES 'T (EXISTS-DOUBLE '4))`, its ground
+  hypothesis already evaluated by `sublis-var`, which the substitution
+  recompute does not reproduce. Until 2026-12-12 this entry read
+  "captures (1 QED) but RECONSTRUCTION fails … the `-suff` rule is
+  admitted without the standard proof-log shape": that was BUG-049
+  (defun-sk proves `-SUFF` under `with-output`, and the proof was not
+  logged), not a property of defun-sk.
+- `cov-output-inhibited` (2026-12-12, BUG-049) — a theorem under
+  `with-output :off prove`, an admission proved in the waterfall under
+  `with-output :off :all`, and theorems under gag-mode with every output
+  type inhibited: 5 QEDs (4 theorems and the admission), each proof under
+  its own event; replays 4/4.
+- `cov-use-translated` (2026-12-12) — a `:use` instance typed with
+  `(list 1 2)` and `(append u v)`: `:LMI-TRANSLATED` carries
+  `(CONS '1 (CONS '2 'NIL))` and `(BINARY-APPEND U V)`; replays 2/2
+  through the translated substitution.
 - `cov-encapsulate-empty-helper` / `cov-encapsulate-empty-include`
   (2026-08-03, fresh-verify N1) — a LOCAL-ONLY encapsulate captured
   directly (proving path's `:empty-encapsulate` SUCCESS exit) and via

@@ -35,6 +35,25 @@ charter or the archive carry the record.
 
 ## In flight
 
+- [ ] **Found on `mdd/fork-emission` (2026-12-12), not fixed.**
+      (1) `:use` frontiers, pinned by `cov-defun-sk` in
+      `Tests/PatternPins.lean`: an instance whose substitution makes a
+      subterm ground is emitted already evaluated (`sublis-var`; the
+      evaluation is not recorded, an emission gap), and a `:use` of a
+      function's definitional axiom has no replayed statement to offer.
+      Nested `:instance`, `:theorem` and rune lemma instances are emitted
+      translated and stop at the existing frontier.
+      (2) BUG-049's remainder: a book that turns on an output type that
+      `:structured` mode inhibits gets prose in its log (refused at parse).
+      (3) Seen while reproducing, not looked into: a book whose only
+      content is `(defthm … (equal (car (cons x y)) x))` (abbreviation
+      rewrite at `Goal`, world with no book defun) fails in the kernel
+      with an application type mismatch at `evalOpt_congr_binary_left`
+      (`just replay` on such a capture); with a book `defun` in the world
+      the same statement shape replays (`cov-output-inhibited`).
+      (4) `scripts/lib-log-provenance.sh` accepts a local `:DEFTHM` with
+      no step and no `(:QED)`; its one known instance was BUG-049.
+
 - [ ] **Kestrel soundness and the model changes behind it (`Soundness/`,
       branch `mdd/model-integrated`, 2026-12-11).** Result, zero `sorry`:
       sound for the FULL Kestrel logic (33 formula axioms, 87 term axioms,
@@ -69,10 +88,10 @@ charter or the archive carry the record.
       lambda application as ACL2 does (`EntryTerm.translate`). `gen-world`
       (not wired in) renders a `.lisp` body untranslated and now refuses
       one with `let`. Found by the review and
-      open: a `:use` hint's lemma instances (`:LMI-LST`) are still emitted
-      as typed, not translated (used only where they reproduce the
-      translated `:HYPS`; emitting the translated substitution is a fork
-      round-trip), and BUG-049 (proof output inhibited). A second batch
+      closed on `mdd/fork-emission` (2026-12-12, fork `174884c6e8`): a
+      `:use` hint's lemma instances are emitted as ACL2 translated them
+      (`:LMI-TRANSLATED`; the typed form is `:LMI-TYPED-DISPLAY`, not
+      read), and BUG-049 (proof output inhibited). A second batch
       is on `mdd/refusal-batch-2`
       (defun names and formals refused where a world is built, `*c*`/`&rest`
       binders, strict clause-id numerals, world-transport failures thrown,

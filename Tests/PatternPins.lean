@@ -297,4 +297,83 @@ elab "encapsulate_empty_pins% " : term => do
 
 replayed_theorem encapsulateEmptyPins := encapsulate_empty_pins%
 
+/-! ## Fork emission (2026-12-12): the log does not depend on the book's
+    output settings (BUG-049), and a `:use` hint's lemma instances are read
+    as ACL2 translated them (`:LMI-TRANSLATED`). -/
+
+private def outputInhibitedLog : String :=
+  include_str "../acl2_samples/pattern-tests/cov-output-inhibited.proof-log"
+private def useTranslatedLog : String :=
+  include_str "../acl2_samples/pattern-tests/cov-use-translated.proof-log"
+private def defunSkLog : String :=
+  include_str "../acl2_samples/pattern-tests/cov-defun-sk.proof-log"
+/-- A REAL capture made with the fork at 2eb34cfbbf, before the BUG-049 fix
+    (source beside it): the admission of `WALK` is proved with PROVE output
+    inhibited, the log has no record of that proof, and `AFTER-WALK`'s Goal
+    step begins with the admission's rewrite steps. -/
+private def inhibitedAdmissionOldLog : String :=
+  include_str "fixtures/bug-049/inhibited-admission.2eb34cfbbf.log"
+
+elab "fork_emission_pins% " : term => do
+  -- cov-output-inhibited 4/4: a theorem under `with-output :off prove`, an
+  -- admission proved under `with-output :off :all`, and theorems under
+  -- gag-mode with every output type inhibited. Each proof is in the log
+  -- under its own event (4 theorems, and WALK's admission proof before its
+  -- :DEFUN), and every theorem replays, the one after each inhibited proof
+  -- included.
+  -- cov-use-translated 2/2: APP-ASSOC-AT-A-LIST instantiates APP-ASSOC with
+  -- the translated substitution; the typed one (`(list 1 2)`,
+  -- `(append u v)`) does not reproduce the emitted :HYPS instance.
+  for (nm, content, expR, expT) in
+      [("cov-output-inhibited", outputInhibitedLog, 4, 4),
+       ("cov-use-translated", useTranslatedLog, 2, 2)] do
+    let (res, _) ← ACL2.Replay.Runner.runBook nm content none
+    unless res.replayed == expR && res.total == expT &&
+        res.integrityFails.isEmpty do
+      throwError "pattern pin {nm}: replayed {res.replayed}/{res.total} \
+        (expected {expR}/{expT}); integrity: {res.integrityFails.toList}\n\
+        {"\n".intercalate res.lines.toList}"
+  unless (outputInhibitedLog.splitOn "(:QED)").length == 6 do
+    throwError "pattern pin cov-output-inhibited: expected 5 (:QED) records \
+      (4 theorems and WALK's admission)"
+  -- the old capture of an inhibited admission: nothing in such a log says
+  -- that a proof is missing, so the development builds; the theorem whose
+  -- first step carries the admission's rewrite steps does not replay, and
+  -- stops at the first of them
+  let (resOld, _) ← ACL2.Replay.Runner.runBook "inhibited-admission"
+    inhibitedAdmissionOldLog none
+  unless resOld.replayed == 0 && resOld.total == 1 && resOld.lines.any (fun l =>
+      l.startsWith "    AFTER-WALK → FAIL: replayPreprocessChain: emitted \
+:PATH does not navigate to the redex (CAR (CONS Y X))") do
+    throwError "BUG-049 pin (inhibited admission, old capture): expected \
+      AFTER-WALK to stop at the stale CAR-CONS step — got:\n\
+      {"\n".intercalate resOld.lines.toList}"
+  -- cov-defun-sk: with the -SUFF theorem's proof in the log (defun-sk
+  -- proves it under with-output; before the BUG-049 fix the proof was
+  -- missing and reconstruction failed), the book reconstructs with 2
+  -- theorems and stops at two truthful frontiers: the -SUFF proof :uses
+  -- the definitional axioms of the witness and the quantifier function,
+  -- which have no replayed statement to offer; and FOUR-HAS-DOUBLE's
+  -- emitted instance is `(IMPLIES 'T (EXISTS-DOUBLE '4))` — ACL2's
+  -- `sublis-var` evaluates the ground hypothesis `(EQUAL '4 (BINARY-* '2
+  -- '2))` while substituting, a step the log does not record, so the
+  -- substitution recompute does not reproduce it.
+  let (resSk, _) ← ACL2.Replay.Runner.runBook "cov-defun-sk" defunSkLog none
+  unless resSk.integrityFails.isEmpty && resSk.total == 2 && resSk.replayed == 0 &&
+      resSk.lines.any (fun l => l.startsWith
+        "    EXISTS-DOUBLE-SUFF → FAIL: use-hint: no use:EXISTS-DOUBLE-WITNESS \
+hypothesis in scope at Goal") &&
+      resSk.lines.any (fun l => l.startsWith
+        "    FOUR-HAS-DOUBLE → FAIL: use-hint: substTerm(σ, EXISTS-DOUBLE-SUFF) \
+≠ the emitted :HYPS instance (IMPLIES 'T (EXISTS-DOUBLE '4)) at Goal") do
+    throwError "pattern pin cov-defun-sk: the pinned frontiers moved — \
+      integrity {resSk.integrityFails.toList}, got:\n\
+      {"\n".intercalate resSk.lines.toList}\nre-pin truthfully"
+  logInfo "fork-emission pins hold (cov-output-inhibited 4/4, \
+    cov-use-translated 2/2; old inhibited-admission capture 0/1 at the stale \
+    step; cov-defun-sk reconstructs, 0/2 at the :use frontiers)"
+  return mkConst ``True.intro
+
+replayed_theorem forkEmissionPins := fork_emission_pins%
+
 end ACL2.Tests.PatternPins

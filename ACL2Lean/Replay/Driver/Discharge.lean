@@ -176,7 +176,7 @@ partial def theoremDischargeLeaves (cp : ClauseProof) : List (String × String �
     here ++ n.children.flatMap go
   (cp.root.map go).getD []
 
-/-- Per-theorem: the theorem NAMES cited by `:LMI-LST` entries of the
+/-- Per-theorem: the theorem NAMES cited by `:LMI-TRANSLATED` entries of the
     tree's `:USE-HINT` payloads (R7a) — the demand-driven `use:` offer
     set. Only the plain-`:use` lmi forms contribute (`lmiInstance?`);
     a functional-instance lmi yields no offer and its consuming arm
@@ -190,7 +190,7 @@ partial def theoremUseCitedNames (cp : ClauseProof) : List String :=
   ((cp.root.map go).getD []).eraseDups
 
 /-- FUNCTIONAL-INSTANCE citations of a theorem's tree (R7b): each
-    `(:USE-HINT … :LMI-LST ((:FUNCTIONAL-INSTANCE thm σ…)) :HYPS (h…))`
+    `(:USE-HINT … :LMI-TRANSLATED ((:FUNCTIONAL-INSTANCE thm σ…)) :HYPS (h…))`
     yields `(thm, σ, hypI)` — the LMI paired POSITIONALLY with its
     emitted `:HYPS` instance (the arm's own zip discipline). -/
 partial def theoremFnInstanceCites (cp : ClauseProof) :

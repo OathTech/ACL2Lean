@@ -503,13 +503,20 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
               | none => throw s!"USE-HINT: application clause not a list: {repr c}"
             | none => throw s!"USE-HINT: :APPLICATION-CLAUSES not a list: {repr a}"
           | none => throw "USE-HINT: missing :APPLICATION-CLAUSES"
-        -- :LMI-LST (cluster item 1): absent on pre-cluster logs (parse
-        -- tolerates absence; consumers hard-fail), MALFORMED hard-fails
-        let lmis ← match lookupKeyword "LMI-LST" rest with
+        -- :LMI-TRANSLATED (2026-12-12): the lemma instances as ACL2
+        -- TRANSLATED them — the record. Required: a payload without it is
+        -- refused, and so is one carrying the old `:LMI-LST` (the instances
+        -- as the user typed them, which the fork no longer emits under that
+        -- name). `:LMI-TYPED-DISPLAY`, the typed form, is for people reading
+        -- the log and is not read here.
+        if (lookupKeyword "LMI-LST" rest).isSome then
+          throw "USE-HINT: :LMI-LST (lemma instances as typed) — a log from \
+            a fork that predates :LMI-TRANSLATED; recapture"
+        let lmis ← match lookupKeyword "LMI-TRANSLATED" rest with
           | some l => match l.toList? with
             | some ls => pure ls
-            | none => throw s!"USE-HINT: :LMI-LST not a list: {repr l}"
-          | none => pure []
+            | none => throw s!"USE-HINT: :LMI-TRANSLATED not a list: {repr l}"
+          | none => throw "USE-HINT: missing :LMI-TRANSLATED"
         pure (.useHint hyps ccl appC lmis)
     | .atom (.keyword "CLAUSIFY-INPUT") :: rest =>
         let term ← lookupKeyword "TERM" rest

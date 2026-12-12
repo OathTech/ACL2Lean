@@ -59,11 +59,15 @@ proof search is this repository's code**, and can contain bugs.
    termination proof, has no `:DEFTHM` to compare with). The
    event's `:FORMULA` is ACL2's `untranslate` of the same term (`(+ …)`,
    `(AND …)`, `(LET …)`), kept for display only (`displayFormula`); nothing
-   takes a meaning from it. One untranslated field is still read: the
-   lemma instances of a `:use` hint (`:LMI-LST`, as the user typed them),
-   whose substitution is used only where applying it to the cited statement
-   gives exactly the translated instance ACL2 emitted (`:HYPS`); otherwise
-   the replay stops. **This is not a trust surface on the product path**
+   takes a meaning from it. The lemma instances of a `:use` hint are read
+   the same way: `:LMI-TRANSLATED` holds them as ACL2 translated them (the
+   substitution it applied, every term a translated term), and
+   `:LMI-TYPED-DISPLAY`, what the user typed, is for display and is not
+   read. The replay applies the translated substitution to the cited
+   statement and requires the result to be exactly the instance ACL2 added
+   (`:HYPS`); where it is not (ACL2's `sublis-var` evaluates ground
+   subterms while substituting, which the log does not record), the replay
+   stops. **This is not a trust surface on the product path**
    (ruled 2026-08-19): the user writes the idiomatic Lean `Prop` they want,
    and the kernel covers it end to end — a divergent replayed statement either
    fails to close the transport (loud incompleteness) or closes it, in which
