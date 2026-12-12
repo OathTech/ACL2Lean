@@ -12,6 +12,19 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-12 [AGENT] The validation harness moves into the root Lake
+  workspace (`mdd/validation-red`), applying the owner's 2026-12-10 ruling
+  for `Soundness/` to the same problem: a separate workspace that reaches the
+  project through paths outside itself cannot pass the tool's sandbox.
+  `Challenge` and `Solution` are root libraries with `srcDir = "validation"`,
+  not default targets, so the challenge's `sorry`s stay out of `lake build`,
+  `just ci` and `lake check`. The challenge imports the project's real
+  `ACL2Lean.Mirrors.*` spec modules; the byte-identical copies, the symlink
+  script and the separate lakefile, manifest and toolchain file are deleted.
+  Given up: a spec edit no longer fails the comparison until a copy is
+  updated (`validation/README.md`). Comparison, theorem list, permitted axioms
+  and nanoda are unchanged. Recorded as passing unsandboxed only; the
+  sandboxed run is the owner's.
 - 2026-12-12 [AGENT] `just validate-products` (`mdd/validation-red`): no
   workaround is adopted for the toolchain's replay-order defect
   (`docs/notes/2026-12-12_leanchecker-replay-order.md`). The recipe keeps

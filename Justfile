@@ -280,14 +280,15 @@ lint-sh:
     echo "shellcheck: all scripts clean"
 
 # Independent validation of the mirror products: `lake comparator` (built
-# into Lake since v4.35) checks statement match against the zero-import
-# challenge, the permitted-axiom list, and replays the exported proofs through
+# into Lake since v4.35) builds the `Challenge` and `Solution` libraries
+# (validation/, non-default targets of this workspace), checks statement match
+# and the permitted-axiom list, and replays the exported proofs through
 # nanoda and Lean's kernel. It runs its own `bwrap` sandbox, so run it outside
 # any other sandbox when a result is claimed. Inside one, for diagnosis only:
 # `just validate-products --inadvisably-no-sandbox`.
 # A rejection by the Lean kernel alone can be the toolchain's replay-order
 # defect and not a bad proof: see validation/README.md.
+# The PATH prefix puts the toolchain's bundled `nanoda_bin` in reach.
 validate-products *FLAGS:
-    cd validation && ./link-parent-libs.sh
-    cd validation && PATH="$(dirname "$(elan which lean)"):$PATH" \
-      lake comparator --config comparator-config.json {{FLAGS}}
+    PATH="$(dirname "$(elan which lean)"):$PATH" \
+      lake comparator --config validation/comparator-config.json {{FLAGS}}

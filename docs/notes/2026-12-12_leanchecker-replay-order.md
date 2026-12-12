@@ -95,9 +95,10 @@ message.
   carries a `canonSym … = true` proof closed by `rfl`. So whether
   `just validate-products` passes depends on where the two constants fall in
   the replay order of the solution export.
-- At `2d41c5e` it passes (run with `--inadvisably-no-sandbox`, inside the
-  development sandbox): nanoda and the Lean kernel both accept all 21
-  products. A one-off simulation of the replay order over that export
+- At `2d41c5e` it passes run with `--inadvisably-no-sandbox`, inside the
+  development sandbox: nanoda and the Lean kernel both accept all 21
+  products. A run under the comparator's own sandbox is not yet confirmed
+  (see `validation/README.md`). A one-off simulation of the replay order over that export
   (14,549 constants) put `Char.ofNat` and `String.ofList` at positions 992
   and 998; of the 5,552 constants carrying a string literal, 4 precede them
   (`ACL2.Symbol.canon._autoParam`, `ACL2.canonSym`, `Rat.den_nz._autoParam`,
@@ -108,7 +109,7 @@ message.
 - So the check can go red again after any change to the products' proofs,
   with no fault in them. The signature is: statement match and nanoda pass,
   then `Lean default kernel rejected the solution`. To see the kernel's
-  message, export by hand from `validation/`
+  message, export by hand from the repository root
   (`lake env leanexport Solution -- <the names the comparator printed>`) and
   run `leanchecker --from-export` on the result. A type mismatch or
   `unknown constant` on a declaration containing a string literal is this

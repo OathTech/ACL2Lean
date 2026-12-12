@@ -122,18 +122,19 @@ charter or the archive carry the record.
       an allowlist with a real `native_decide` tamper fixture. Open:
       (a) module-system migration — `lakefile.toml` opts both libraries out
       of Lake's non-module warning with `allowNonModules`, a suppression to
-      retire by migrating; (b) **independent validation passes by an accident of
-      ordering**: `just validate-products` (`lake comparator`) is green at
-      `2d41c5e` run with `--inadvisably-no-sandbox`; a run under its own
-      sandbox, outside any other, is owed. The toolchain's
+      retire by migrating; (b) **independent validation: sandboxed run not yet
+      confirmed, and the pass is an accident of ordering.**
+      `just validate-products` (`lake comparator`, run from the root
+      workspace since 2026-12-12) passes with `--inadvisably-no-sandbox`;
+      the owner's run under its own sandbox is owed. The toolchain's
       `leanchecker --from-export` can replay a declaration before
       `String.ofList` / `Char.ofNat` and then rejects a valid proof that
       needs a string literal expanded (every `Symbol` canonicity proof), so
       the check can go red again with any change to the products' proofs, as
       it was on 2026-12-10. Draft upstream report, to be filed by the owner,
       and how to recognise the false rejection:
-      `docs/notes/2026-12-12_leanchecker-replay-order.md`. Close when a
-      toolchain with the fix is adopted.
+      `docs/notes/2026-12-12_leanchecker-replay-order.md`. Close when the
+      sandboxed run is recorded and a toolchain with the fix is adopted.
       Done: sandboxed `lake check` at `045d88f` (2026-12-10) —
       kernel accepts; axioms `propext, Quot.sound, Classical.choice`.
 - [ ] **Driver scaling (merged to `main` 2026-12-10).**

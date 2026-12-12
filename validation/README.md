@@ -1,257 +1,135 @@
-# Independent validation of the 21 mirror products (comparator harness)
+# Independent validation of the 21 mirror products
 
-External, independent check that the project's 21 mirror PRODUCTS — the
-Lean-idiomatic, zero-ACL2 theorems in `ACL2Lean/MirrorProofs/` (6 Basics +
-15 Sorting) — really prove the statements they claim, using only the
-permitted axioms, validated by TWO independent kernels (Lean's own and
-nanoda, a from-scratch Rust implementation). This is engineering evidence
-of the "kernel-checked" claim from OUTSIDE the project's own build: the
-validator never runs the project's tactics or macros — it consumes only
-exported proof terms.
+An independent re-check that the project's 21 mirror products (the theorems
+in `ACL2Lean/MirrorProofs/`: 6 Basics, 15 Sorting) prove the statements they
+claim from the three standard axioms. It uses `lake comparator`, which is
+built into Lake since v4.35 and never runs the project's tactics or macros
+when judging: it compares and replays exported proof terms.
 
-STATUS AT LEAN v4.35.0 (2026-12-12): PASSES at `2d41c5e`, run inside the
-development sandbox with `just validate-products --inadvisably-no-sandbox`
-(exit 0, `Your solution is okay!`: statement match, axiom check, nanoda and
-the Lean kernel accept all 21). A run with the comparator's own sandbox,
-outside any other sandbox, is still owed before the result is claimed. The
-harness runs Lake's built-in `lake comparator`; the separately fetched tools
-described below are no longer used, and the sections from "THE VERDICT" on
-describe the v4.33.0 harness and its last clean runs (2026-08-19; again
-2026-12-09 on main at v4.33.0).
+    just validate-products                           # the real run
+    just validate-products --inadvisably-no-sandbox  # diagnosis inside another sandbox
 
-KNOWN HAZARD: the pass depends on an accident of ordering. The toolchain's
-`leanchecker --from-export` can replay a declaration before `String.ofList`
-and `Char.ofNat` are in the environment, and then rejects a valid proof that
-needs a string literal expanded, which every `Symbol` literal's canonicity
-proof does. Whether that happens is fixed by the hashes of the constant names
-in the export, so it can change with any change to the products' proofs; it
-was red on 2026-12-10 on an earlier tree. The defect can only reject, never
-accept. The signature is nanoda accepting and then `Lean default kernel
-rejected the solution`. Repro, cause, how to tell it from a real rejection,
-and the draft upstream report:
-`docs/notes/2026-12-12_leanchecker-replay-order.md`. The nanoda stack
-overflow seen on 2026-12-10 did not recur.
+Both run, from the repository root,
+`lake comparator --config validation/comparator-config.json`. The comparator
+starts its own `bwrap` sandbox, which cannot start inside another sandbox, so
+a result is claimed only from the first form run outside any other sandbox.
 
-HISTORY: committed on `mdd/validation-harness` (2026-08-19), branched
-from main @ 71399d2 (post release-hygiene merge), and RUN CLEAN against
-that tree (fresh full run; verdict below). The committed surface is the
-harness DEFINITION (challenge, solution, config, spec copies, this
-README, the link script); the tools and run outputs stay untracked —
-see "Fetching the tools".
+## Status (Lean v4.35.0, 2026-12-12)
 
-## THE VERDICT (2026-08-19, verbatim; exit code 0; `comparator-run.log`;
-fresh full run against the `mdd/validation-harness` tree — main @
-71399d2 + this harness — after the release-hygiene merge rebuilt the
-parent's Waypoints/MirrorProofs chain)
-
-```
-Building Challenge
-[... 21 `declaration uses 'sorry'` warnings — the challenge's own stubs ...]
-Build completed successfully (5 jobs).
-Exporting [48 targets] from Challenge
-Building Solution
-Build completed successfully (3 jobs).
-Exporting [48 targets] from Solution
-Running nanoda kernel on solution
-Nanoda kernel accepts the solution
-Running Lean default kernel on solution.
-Lean default kernel accepts the solution
-Your solution is okay!
-```
-
-All 21 products pass: statement match (transitive, constant-by-
-constant), axiom check (exactly `propext`/`Quot.sound`/
-`Classical.choice` permitted), nanoda kernel replay, Lean kernel
-replay.
-
-NEGATIVE CONTROL (that the harness can fail): demonstrated at landing —
-one challenge statement was flipped (`app_assoc` stated at `Nat` while
-the solution proves it at `Int`), the comparator rejected with exit 1:
-`uncaught exception: Challenge and solution theorem statement do not
-match: 'Validation.app_assoc_int'`, and the challenge was restored
-(the committed file is the restored one; the clean verdict above is
-from the untampered challenge). Organically, too — the
-statement-match step genuinely REJECTED two intermediate drafts of this
-harness (`Const does not match … 'ACL2Lean.Sorting.isort._f'` for the
-concatenated-module draft; `… 'ACL2Lean.Sorting.bnext.induct_unfolding'`
-for the renamed-module draft), and the nanoda path rejected the
-tagged-release binary on a format mismatch before it was bumped to
-master. The comparator's own test suite (`runtests.lean`, 14 projects
-incl. adversarial ones) covers the rejection paths systematically.
-
-## What is checked, and by what
-
-The tool is [leanprover/comparator] (Lean FRO's trustworthy judge for
-Lean proofs, built for the AIMO competitions). Given a trusted
-`Challenge.lean` (statements with `sorry`) and an untrusted
-`Solution.lean` (the same statements, proved), it:
-
-1. builds both modules with `lake` (each build inside a `landrun`
-   Landlock sandbox);
-2. runs `lean4export` on both environments;
-3. verifies, over the EXPORTED TERMS, that every constant transitively
-   reachable from the 21 challenge statements is IDENTICAL in the two
-   environments (so the Solution proves exactly the challenge's
-   statements — same defs, same instances, all the way down), plus the
-   kernel-primitive constants;
-4. verifies the 21 proofs transitively use ONLY
-   `propext`, `Quot.sound`, `Classical.choice` (in particular: no
-   `sorryAx`, no `Lean.ofReduceBool`/`native_decide`);
-5. replays the whole exported Solution environment through the
-   independent **nanoda** kernel (`enable_nanoda: true`);
-6. replays it through the **Lean kernel** (`Environment.replay` from an
-   empty environment — the project's `.olean`s are never trusted as
-   proofs, only as term sources for the exporter).
-
-The verdict line on success is `Your solution is okay!`.
+- Passes with `--inadvisably-no-sandbox` (exit 0, `Your solution is okay!`:
+  statement match, axiom check, nanoda and the Lean kernel accept all 21).
+- A run under the comparator's own sandbox is NOT YET CONFIRMED for this
+  layout. The previous layout (a separate Lake workspace in this directory
+  that reached the project's build through symlinks) could not pass it: the
+  sandbox sees only the workspace it is run in, so the links dangled.
+- Known hazard: the pass depends on an accident of ordering. The toolchain's
+  `leanchecker --from-export` can replay a declaration before `String.ofList`
+  and `Char.ofNat` are in the environment, and then rejects a valid proof that
+  needs a string literal expanded, which every `Symbol` literal's canonicity
+  proof does. Whether that happens is fixed by the hashes of the constant
+  names in the export, so it can change with any change to the products'
+  proofs; it was red on 2026-12-10 on an earlier tree. The defect can only
+  reject, never accept. The signature is nanoda accepting and then
+  `Lean default kernel rejected the solution`. Repro, cause, how to tell it
+  from a real rejection, and a draft upstream report:
+  `docs/notes/2026-12-12_leanchecker-replay-order.md`.
 
 ## The files
 
-- `Challenge.lean` (+ `ACL2Lean/Mirrors/Basics.lean`,
-  `ACL2Lean/Mirrors/Sorting.lean` in THIS directory) — THE TRUSTED
-  STATEMENT (the shop window). The two spec modules are BYTE-IDENTICAL
-  copies (`cmp`-verifiable) of the project's zero-import mirror spec
-  files of the same paths (each with core-prelude-only imports), built
-  locally under the project's own module names; `Challenge.lean`
-  imports the two and adds the one `TotalOrder Int` instance the
-  sorting statements bind (verbatim from
-  `ACL2Lean/MirrorProofs/OrderBridge.lean`) plus the 21 product
-  statements as `theorem … := sorry` in namespace `Validation`
-  (14 sorting at `Int`, `permWitness_complete` at `Option Int`,
-  6 basics at `Int`). Provenance blob SHAs are pinned in the headers.
-  The verbatim-copy discipline is not decoration: the comparator's
-  step 3 REQUIRES the challenge's copy of every spec constant to
-  elaborate to exactly the constants the project's own modules produce.
-  Two non-obvious consequences, both hit and fixed while drafting:
-  the copies must keep the project's one-module-per-file split (in a
-  concatenated module the elaborator deduplicates match auxiliaries
-  across the two specs — `Sorting.odds` reused `Basics.len.match_1`),
-  and they must keep the project's exact MODULE NAMES (private
-  auxiliary constants such as `evens.match_1.splitter` embed the
-  defining module name: `_private.<module>.0.…`).
-- `Solution.lean` — imports `ACL2Lean.MirrorProofs.Basics` +
-  `ACL2Lean.MirrorProofs.Sorting` and restates the 21 under the
-  `Validation` names, each proof an alias of the project product.
-- `comparator-config.json` — the two modules, the 21 theorem names,
+- `Challenge.lean`: the statement side. It imports the project's two mirror
+  spec modules, `ACL2Lean.Mirrors.Basics` and `ACL2Lean.Mirrors.Sorting`, and
+  states the 21 products in namespace `Validation` as `theorem … := sorry`
+  (14 sorting at `Int`, `permWitness_complete` at `Option Int`, 6 basics at
+  `Int`). It also restates the one `TotalOrder Int` instance the sorting
+  statements bind, copied from `ACL2Lean/MirrorProofs/OrderBridge.lean`,
+  because importing that module would bring the proof side into the statement.
+- `Solution.lean`: imports `ACL2Lean.MirrorProofs.Basics` and
+  `ACL2Lean.MirrorProofs.Sorting` and restates the 21 under the `Validation`
+  names, each proof an alias of the project product.
+- `comparator-config.json`: the two modules, the 21 theorem names,
   `permitted_axioms = ["propext", "Quot.sound", "Classical.choice"]`,
   `enable_nanoda = true`.
-- `lakefile.toml` + `lean-toolchain` — a standalone Lake workspace
-  (libs `Challenge`, `Solution`), deliberately with NO `require`.
-- `.parent-lean-path` (untracked; regenerated by `link-parent-libs.sh`
-  when absent) — snapshot of the parent workspace's
-  `lake env printenv LEAN_PATH`. Delete it (with `.lake/`) to re-snap
-  after the parent's dependency set changes.
-- `link-parent-libs.sh` — symlinks the parent workspace's built
-  library dirs into `validation/.lake/build/lib/lean` so the Solution's
-  project imports resolve. This is the reason there is no `require
-  ACL2Lean from ".."`: a Lake path-dependency would resolve the
-  project's own dependencies (mathlib etc.) into THIS workspace and
-  then rebuild the project inside the PARENT tree against them,
-  clobbering the parent's build state. The symlink route is strictly
-  read-only toward the parent. The `ACL2Lean` subtree is materialized
-  as REAL directories (entries symlinked one level down, the parent's
-  `Mirrors` dir not linked at all) so that building the local spec
-  copies can never write through a symlink into the parent, and so the
-  local `ACL2Lean.Mirrors.*` oleans shadow the parent's for everything
-  loaded in this workspace.
-- `probe/` — pp.all statement probes used while drafting (parent
-  products vs challenge statements elaborate identically); not part of
-  the validation flow proper.
-- `comparator-run.log` (untracked) — the latest full run transcript.
 
-## Fetching the tools (all in `validation/tools/`, untracked, all project-local)
+`Challenge` and `Solution` are libraries of the root Lake workspace
+(`lakefile.toml`, `srcDir = "validation"`). Neither is a default target and no
+module imports either, so `lake build`, `just ci` and `lake check` (which
+build and export default targets only) never build `Challenge` and never see
+its `sorry`s. Only `lake comparator` builds them. Building `Challenge` needs
+the two spec modules and the core prelude and nothing else (5 jobs, no
+Mathlib, no replay pipeline); building `Solution` needs what the two
+MirrorProofs modules need.
 
-From `validation/`:
+## What is checked
 
-```sh
-mkdir -p tools && cd tools
-git clone https://github.com/leanprover/comparator   && (cd comparator   && git checkout v4.33.0 && lake build lean4export comparator)
-git clone https://github.com/leanprover/lean4export  && (cd lean4export  && git checkout v4.33.0 && lake build)
-git clone https://github.com/ammkrn/nanoda_lib       && (cd nanoda_lib   && git checkout 6ae1f0cd962f081f6c423454c5da729d841236a7 && cargo build --release)
-git clone https://github.com/Zouuup/landrun          && (cd landrun      && GOPATH=$PWD/../.go/path GOCACHE=$PWD/../.go/cache GOMODCACHE=$PWD/../.go/modcache go build -o landrun ./cmd/landrun)
-```
+1. Both modules are built and exported (`leanexport`) for the 21 theorems, the
+   permitted axioms and the kernel's primitive constants.
+2. Statement match: every constant reachable from the 21 challenge statements
+   is identical in the two exports.
+3. Axioms: the 21 proofs use only `propext`, `Quot.sound`,
+   `Classical.choice` (so no `sorryAx`, no `Lean.ofReduceBool`).
+4. Kernel replay of the solution's export from an empty environment, by
+   nanoda (`nanoda_bin`, bundled with the toolchain) and by Lean's kernel
+   (`leanchecker --from-export`).
 
-## Tools (pinned refs)
+In the comparator's sandbox the build and export see the workspace and the
+toolchain and none of the user's other files; everything the two libraries
+need (sources, `.lake/packages`, the proof logs) is inside the workspace.
 
-| tool | ref | note |
-|---|---|---|
-| `comparator/` | tag `v4.33.0` (3927ad383f208ae977c340a91c48ac9b497d2097) | toolchain v4.33.0; built with `lake build lean4export comparator` |
-| `lean4export/` | tag `v4.33.0` (15f6055e299ad5b89345e533cc2192f4cc00f659) | same rev the comparator's manifest pins |
-| `nanoda_lib/` | `master` @ 6ae1f0cd962f081f6c423454c5da729d841236a7 (v0.4.15) | **deviation from "latest tag"**: the latest tag v0.3.2 predates the ndjson export format + `eagerReduce` gadget this comparator/lean4export pair emits and fails with a parse error; master is required. `cargo build --release` → `target/release/nanoda_bin` |
-| `landrun/` | `main` @ 811cfff51ceaf3d9843708aa6d22e9b84ccac8b4 | REAL landrun, built with Go (project-scoped `GOPATH`/`GOCACHE`/`GOMODCACHE` under `tools/.go/`); WORKS nested inside the outer Landlock sandbox (see scoping note) |
+## What the statement comparison rests on
 
-No extra Lean toolchain was pulled: every ref above is at (or agnostic
-to) `leanprover/lean4:v4.33.0`, already in the shared elan store.
+The trusted statement is `Challenge.lean` together with the two spec modules
+it imports. Those are the project's own files, and the same compiled modules
+are in the solution's import closure. So step 2 establishes that each
+`Solution` theorem has exactly the type `Challenge.lean` writes down over the
+project's spec, and that the restated `TotalOrder Int` instance is the
+project's. It does not compare the spec against an independent copy of
+itself.
 
-## Running it
+Until 2026-12-12 the challenge was built from byte-identical copies of the two
+spec files in a separate workspace. A copy identical to the original adds no
+second reading of the definitions; what it gave, and what is given up:
 
-```sh
-cd validation
-./link-parent-libs.sh                # refresh symlinks (idempotent)
-COMPARATOR_LANDRUN=$PWD/tools/landrun/landrun \
-COMPARATOR_LEAN4EXPORT=$PWD/tools/lean4export/.lake/build/bin/lean4export \
-COMPARATOR_NANODA=$PWD/tools/nanoda_lib/target/release/nanoda_bin \
-lake env ./tools/comparator/.lake/build/bin/comparator comparator-config.json
-```
+- A change to a spec file made the comparison fail until the copy was
+  updated, a tripwire on spec edits. Spec edits are now visible only in git
+  history and review.
+- The challenge could be built with no project checkout around it. It still
+  needs nothing but the two spec files, but is built as part of this
+  workspace.
 
-(`lake env` supplies LEAN_PATH — including the symlinked parent libs —
-to `lean4export`; the sandboxed `lake build` steps resolve the same
-imports through the symlinks, so no environment needs to leak into the
-sandbox.)
+What is kept: the reader of the challenge reads zero-import Lean
+(`just check-mirrors-pure` enforces that for the spec modules), and the
+comparison, the theorem list, the permitted axioms and both kernels are
+unchanged.
 
-## The landrun scoping note (honest scope of the sandbox layer)
+## Trust boundaries
 
-Nested landrun WORKS here: the outer nono sandbox is Landlock-based and
-Landlock rulesets stack, so landrun's ruleset applies as a further
-restriction (`-ldd` is required so shared libraries stay executable —
-without it, exec fails with `permission denied`). The comparator's runs
-in this harness therefore use REAL landrun, not the fake-landrun
-development shim. The README-documented systemd-run wrapper (a
-defense-in-depth guard for a landrun vulnerability fixed in Linux 7.1)
-is NOT used: systemd-run is not available inside the sandbox.
-
-Honest scoping, per the two-standard rule: the landrun layer exists to
-defend a judge against MALICIOUS submitted solutions (adversarial
-`Solution.lean` code attacking the checking environment at build time).
-In this harness we validate OUR OWN artifacts — the standard is the
-honest mistake, not the motivated adversary — and the properties we
-actually consume (statement match, permitted-axioms check, Lean-kernel
-+ nanoda replay of exported terms) are established AFTER the builds,
-from the exported environments, and do not depend on the build sandbox
-at all. So the sandbox is a speedbump we get for free, not a property
-we rely on; do not harden it.
-
-## Trust boundaries (what this run does and does not establish)
-
-Established (independently of the project's build): the 21 named
-theorems, as stated in the zero-import `Challenge.lean`, have proofs
+Established, independently of the project's own elaboration: the 21 named
+theorems, as stated in `Challenge.lean` over the mirror specs, have proofs
 accepted by two independent kernels from exactly
-`{propext, Quot.sound, Classical.choice}` — no `sorryAx`, no
-native_decide — and those statements bottom out in the challenge's own
-self-contained definitions.
+`{propext, Quot.sound, Classical.choice}`.
 
-NOT established (unchanged from the project trust note): statement
-authenticity (that each product is the named ACL2 theorem) and replay
-fidelity (that the proof retraces ACL2's recorded reasoning) are not
-kernel properties; they remain enforced one level down by provenance,
-pins, seam/axiom gates and review. This harness is an independent
-re-check of the KERNEL-side claim only.
+Not established: that each product is the named ACL2 theorem, or that its
+proof retraces ACL2's recorded reasoning. Those are not kernel properties;
+they rest on provenance, pins, seam and axiom gates and review.
 
-## The Justfile recipe (DRAFT — not yet wired: the task boundary this
-harness was drafted under forbids editing the tracked Justfile, and the
-permission system upheld that boundary at landing time; wiring it is a
-one-paste change for whoever owns the Justfile next)
+The sandbox defends a judge against a hostile submission. Here the project
+validates its own artifacts, and the properties consumed (steps 2 to 4) are
+established from the exports. Do not harden it.
 
-```just
-# Independent validation: the 21 mirror products re-checked by
-# leanprover/comparator (statement match + axiom check + Lean-kernel
-# and nanoda replay of the exported terms). See validation/README.md.
-validate-products:
-    cd validation && ./link-parent-libs.sh
-    cd validation && COMPARATOR_LANDRUN=$PWD/tools/landrun/landrun \
-      COMPARATOR_LEAN4EXPORT=$PWD/tools/lean4export/.lake/build/bin/lean4export \
-      COMPARATOR_NANODA=$PWD/tools/nanoda_lib/target/release/nanoda_bin \
-      lake env ./tools/comparator/.lake/build/bin/comparator comparator-config.json
-```
+## Negative control
 
-[leanprover/comparator]: https://github.com/leanprover/comparator
+With the earlier harness (2026-08-19), one challenge statement was changed
+(`app_assoc` stated at `Nat` while the solution proves it at `Int`) and the
+comparator rejected with exit 1,
+`Challenge and solution theorem statement do not match: 'Validation.app_assoc_int'`.
+Not repeated on this layout.
+
+## History
+
+- 2026-08-19: harness landed with the standalone `leanprover/comparator`,
+  `lean4export`, `nanoda_lib` and `landrun` at Lean v4.33.0, in its own Lake
+  workspace; clean runs on 2026-08-19 and 2026-12-09.
+- 2026-12-10: Lean v4.35.0; the recipe moved to Lake's built-in
+  `lake comparator`; red.
+- 2026-12-12: cause of the red identified (the replay-order defect above);
+  harness moved into the root workspace.

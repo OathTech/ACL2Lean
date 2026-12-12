@@ -1,48 +1,35 @@
 import ACL2Lean.Mirrors.Basics
 import ACL2Lean.Mirrors.Sorting
 
-/-! # THE CHALLENGE — independent validation of the 21 mirror products
+/-! # The challenge: independent validation of the 21 mirror products
 
-This file (with the two verbatim spec modules it imports, its whole
-import closure beyond the core prelude) is the TRUSTED STATEMENT of
-what the ACL2Lean pipeline claims to have proven: the 21 mirror
-products (6 Basics + 15 Sorting), each a Lean-idiomatic theorem with
-zero ACL2 notions, proved in the project VIA ACL2 REPLAY. It is
-readable end-to-end as pure Lean: a reader of this file alone knows exactly which
-mathematical statements are being validated, with no ACL2 vocabulary and
-no project machinery.
+The statement side of `just validate-products` (`lake comparator`; see
+`validation/README.md`). It states the project's 21 mirror products (6 Basics
++ 15 Sorting) with `sorry`; `Solution.lean` must prove each one with the SAME
+statement (compared constant by constant over the exports of the two
+environments), using only `propext`, `Quot.sound` and `Classical.choice`, and
+the solution's export is replayed through nanoda and the Lean kernel.
 
-Validated by leanprover/comparator: the project-side `Solution` module
-must prove every `theorem` below (here left as `sorry`) with the SAME
-statement (compared transitively, constant by constant, over the
-lean4export output of both environments), using ONLY the axioms
-`propext`, `Quot.sound`, `Classical.choice`, and the whole solution
-environment is replayed through BOTH the Lean kernel and the independent
-nanoda kernel. See `validation/README.md` for the full flow and the
-sandbox scoping note.
+What a reader has to trust to know what is being validated is this file and
+the two spec modules it imports, `ACL2Lean/Mirrors/Basics.lean` and
+`ACL2Lean/Mirrors/Sorting.lean`. Those are the project's own mirror specs:
+they import nothing beyond the core prelude (`just check-mirrors-pure`), so
+this module's import closure contains no ACL2 notion, no replay machinery and
+no Mathlib.
 
-PROVENANCE (verbatim-copy discipline): the definitions this challenge
-states are byte-for-byte copies of the project's zero-import mirror
-spec files (imported above; in THIS workspace those module names
-resolve to `validation/ACL2Lean/Mirrors/*.lean`, byte-identical copies
-built locally under the project's own module names — private auxiliary
-constants embed the defining module name, so the copies must keep both
-the per-file module split and the exact module names) —
-  ACL2Lean/Mirrors/Basics.lean   (git blob b83d9ea106598587334fe78081d67ade1c4d035c)
-  ACL2Lean/Mirrors/Sorting.lean  (git blob 00870e80f4f42063c242fbe81c85ec156028734e)
-— plus the single `TotalOrder Int` instance the sorting statements bind,
-copied verbatim from ACL2Lean/MirrorProofs/OrderBridge.lean
-(git blob c7694037463672f2ab96f3dfa4d9a9c366fd4475), all three blobs
-verified unchanged at main 71399d2c1eccf0f8529365c4a7c0dacdcfc800cd
-(the commit this harness branch is cut from, 2026-08-19). The comparator does not trust this note: it re-checks that
-every constant reachable from the 21 statements is identical in the
-challenge and solution environments.
+The one thing restated here is the `TotalOrder Int` instance the sorting
+statements bind, copied from `ACL2Lean/MirrorProofs/OrderBridge.lean` under
+the same name, because importing that module would pull the proof side into
+the statement. The comparator checks that the copy and the original are the
+same constant.
 
-The 21 target theorems are at the BOTTOM of the file, namespace
-`Validation`. -/
+This library is not a default target and nothing imports it: its `sorry`s are
+never part of `lake build`, `just ci` or `lake check`.
+
+The 21 target theorems are at the bottom of the file, namespace `Validation`. -/
 
 /- ═══════════════════════════════════════════════════════════════════
-   VERBATIM COPY: the `TotalOrder Int` instance the sorting
+   COPY: the `TotalOrder Int` instance the sorting
    statements bind, from ACL2Lean/MirrorProofs/OrderBridge.lean
    ═══════════════════════════════════════════════════════════════════ -/
 

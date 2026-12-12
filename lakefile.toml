@@ -34,6 +34,20 @@ allowNonModules = true  # as above
 name = "Tests"
 allowNonModules = true  # as above
 
+# Independent validation of the mirror products (`just validate-products`,
+# validation/README.md): `lake comparator` builds these two libraries itself.
+# Deliberately NOT default targets: `Challenge` states the products with
+# `sorry` (it is the statement side of the comparison), so it must stay out of
+# `lake build`, `just ci` and `lake check`, which cover only default targets.
+[[lean_lib]]
+name = "Challenge"
+srcDir = "validation"
+
+[[lean_lib]]
+name = "Solution"
+srcDir = "validation"
+allowNonModules = true  # as above
+
 [[lean_exe]]
 name = "acl2lean"
 root = "Main"
