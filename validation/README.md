@@ -118,11 +118,11 @@ established from the exports. Do not harden it.
 
 ## Negative control
 
-With the earlier harness (2026-08-19), one challenge statement was changed
-(`app_assoc` stated at `Nat` while the solution proves it at `Int`) and the
-comparator rejected with exit 1,
+On this layout (2026-12-12, unsandboxed), with `app_assoc_int` in
+`Challenge.lean` restated at `Nat` while the solution proves it at `Int`, the
+recipe exits 1 with
 `Challenge and solution theorem statement do not match: 'Validation.app_assoc_int'`.
-Not repeated on this layout.
+The file was restored afterwards.
 
 ## History
 
