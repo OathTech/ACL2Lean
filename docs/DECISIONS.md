@@ -36,13 +36,15 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
   result enters replayed statements. (d) Done: the parser reads the
   statement from `:TFORMULA` and refuses an event without one;
   `ClauseProof` and `includedTheorem` carry `tformula`, and the
-  untranslated form survives only as `displayFormula` (display);
+  untranslated form survives only as a local theorem's `displayFormula`
+  (display; an included theorem keeps none);
   `buildDevelopment` refuses a theorem whose root clause is not
   `[tformula]`; the selector is `equivReflSpecOfTFormula?`, on the
   translated `(IF (BOOLEANP (R x y)) (IF (R x x) … 'NIL) 'NIL)`. On the
   corpus the old and new selectors accept the same 13 events with the same
-  relation and variable (4 local, 9 include-book `PERM-IS-AN-EQUIVALENCE`).
-  One behaviour differs by construction: `ParametricInstantiate` fed the
+  relation and variable (5 local, 8 include-book `PERM-IS-AN-EQUIVALENCE`).
+  The selector is not gated on the event's declared rule class, and was
+  not before. One behaviour differs by construction: `ParametricInstantiate` fed the
   local trees' (translated) Goal clauses to the untranslated-shape
   selector, which could never match them; they now match. (e) The golden
   and the statement pins are compared, not re-pinned, by the gate; what

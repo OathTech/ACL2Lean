@@ -224,8 +224,7 @@ def main (args : List String) : IO Unit := do
                 let srcStr := match source with
                   | .local => " [local]"
                   | .includeBook => " [include-book]"
-                  | .unknown => ""
-                IO.println s!"\n  DEFTHM {name}{srcStr}: {displayFormula}"
+                IO.println s!"\n  DEFTHM {name}{srcStr} (display form, untranslated): {displayFormula}"
             | .typePrescription name corollary basicTs leaves allTps =>
                 -- `allTps` (the R2 fork batch's `:ALL-TPS` channel) was
                 -- added to the constructor without a display arm, which

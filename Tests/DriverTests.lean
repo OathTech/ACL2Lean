@@ -635,6 +635,20 @@ def permConsProof : Option ClauseProof := do
 
 derive_world permWorld from permDevelopment
 
+-- The `equivRefls` selector reads the TRANSLATED statement (2026-12-12):
+-- on the book's own equivalence theorem it finds the relation and its
+-- first variable; it finds nothing in ACL2's untranslated display of the
+-- same theorem (`(AND …)`), and nothing in a theorem of another shape.
+#guard (do
+    let log ← (ProofLog.parse permLog).toOption
+    let dev ← (ClauseTree.buildDevelopment log).toOption
+    let eq ← findThm dev "perm-is-an-equivalence"
+    let other ← findThm dev "perm-cons"
+    let spec ← equivReflSpecOfTFormula? eq.name eq.tformula
+    pure (spec.rel.name == "PERM" && spec.vx.name == "X"
+      && (equivReflSpecOfTFormula? eq.name eq.displayFormula).isNone
+      && (equivReflSpecOfTFormula? other.name other.tformula).isNone)) == some true
+
 def permTPs : List (String × SExpr) := permDevelopment.typePrescriptions
 
 /-- Drive the REAL `perm-cons` tree end-to-end: destructor elimination, the

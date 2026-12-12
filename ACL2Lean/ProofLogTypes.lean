@@ -472,7 +472,6 @@ structure InductionStep where
 inductive TheoremSource where
   | local       -- proved in this file
   | includeBook -- imported from another book
-  | unknown     -- source not specified (old trace format)
   deriving Repr, BEq
 
 /-- The admission JUSTIFICATION a recursive defun carries (emitted from the
@@ -666,9 +665,10 @@ inductive ProofEvent where
       term (`:TFORMULA`, `tterm0` of `defthm-fn1`), the only form of the
       theorem anything downstream may reason about. `displayFormula`
       (`:FORMULA`) is ACL2's `untranslate` of that term (`(+ …)`, `(AND …)`,
-      `(LET …)`): surface syntax the evaluator has no meaning for, kept for
-      display only (2026-12-12). -/
-  | defthm (name : String) (tformula : SExpr := .nil) (source : TheoremSource := .unknown)
+      `(LET …)`): surface syntax, not the term ACL2 proved, kept for display
+      only (2026-12-12). Neither has a default: a statement is never
+      filled in. -/
+  | defthm (name : String) (tformula : SExpr) (source : TheoremSource)
       -- classes: the RAW rule-classes, verbatim (:CLASSES, cluster item 5).
       -- `none` = pre-cluster log (no :CLASSES key); `some .nil` = the
       -- event DECLARED `:rule-classes nil` — distinct by design (audit
@@ -676,8 +676,8 @@ inductive ProofEvent where
       -- absence-vs-presence gating unimplementable). The
       -- equivalence/congruence gates consume the declared class once
       -- present.
-      (classes : Option SExpr := none)
-      (displayFormula : SExpr := .nil)
+      (classes : Option SExpr)
+      (displayFormula : SExpr)
   | typePrescription (name : String) (corollary : SExpr)
       (basicTs : Option Int := none) (leaves : List TpLeaf := [])
       (allTps : List TpRuleSpec := [])

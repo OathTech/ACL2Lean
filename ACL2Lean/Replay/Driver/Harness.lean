@@ -14,7 +14,7 @@ namespace ACL2.Replay.Driver
 open ACL2 ACL2.Replay Lean Lean.Meta
 
 /-- Replay a whole theorem's proof tree to its replayed statement
-    `EvTrue w env cp.formula` (G2: ACL2's own truthiness claim). -/
+    `EvTrue w env ⟦root clause⟧` (G2: ACL2's own truthiness claim). -/
 def replayProof (cfg : ReplayConfig) (cp : ClauseProof) : MetaM Expr := do
   match cp.root with
   | none => throwError "replayProof: theorem {cp.name} has no proof tree"

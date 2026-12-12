@@ -1161,13 +1161,14 @@ private def pathOf : ProofNode → List PathFrame | .node _ _ _ _ p => p.path
 -- :DEFTHM block with no closing :QED is a failed/truncated proof. buildDevelopment
 -- must hard-fail on it (previously it silently rendered a full tree, exit 0).
 -- A lone :DEFTHM, no :QED → rejected at end-of-log (trailing-block check).
-#guard (ClauseTree.buildDevelopment { events := [.defthm "bogus"] }).toOption.isNone
+private def dt (name : String) : ProofEvent := .defthm name .nil .local none .nil
+#guard (ClauseTree.buildDevelopment { events := [dt "bogus"] }).toOption.isNone
 -- Same theorem WITH its :QED → accepted (control: the gate is the missing :QED, not the block).
-#guard (ClauseTree.buildDevelopment { events := [.defthm "ok", .qed] }).toOption.isSome
+#guard (ClauseTree.buildDevelopment { events := [dt "ok", .qed] }).toOption.isSome
 -- A :DEFTHM whose :QED never comes before the NEXT :DEFTHM → rejected (mid-stream check).
-#guard (ClauseTree.buildDevelopment { events := [.defthm "bad", .defthm "next", .qed] }).toOption.isNone
+#guard (ClauseTree.buildDevelopment { events := [dt "bad", dt "next", .qed] }).toOption.isNone
 -- Two fully-completed theorems in sequence → accepted (no false positive).
-#guard (ClauseTree.buildDevelopment { events := [.defthm "a", .qed, .defthm "b", .qed] }).toOption.isSome
+#guard (ClauseTree.buildDevelopment { events := [dt "a", .qed, dt "b", .qed] }).toOption.isSome
 
 -- A synthesized induction node (`*1`) with two case subgoals.
 #guard (simpleProof.bind (·.root) |>.map fun r =>
@@ -1333,9 +1334,11 @@ partial def printClauseNode (node : ACL2.ClauseNode) (indent : Nat) : IO Unit :=
 /-- Render a theorem/termination clause proof (its goal + clause-tree root). -/
 def printClauseProof (cp : ACL2.ClauseProof) (indent : Nat) : IO Unit := do
   let pad := String.ofList (List.replicate indent ' ')
-  -- The formula is the defthm statement for theorems; for termination proofs it
-  -- is nil (the measure conjecture shows as the root clause below), so skip it.
-  if cp.displayFormula != .nil then IO.println s!"{pad}goal: {cp.displayFormula}"
+  -- ACL2's untranslated display of the statement; the statement itself is
+  -- the root clause printed below. For termination proofs it is nil (the
+  -- measure conjecture shows as the root clause), so skip it.
+  if cp.displayFormula != .nil then
+    IO.println s!"{pad}display form (untranslated): {cp.displayFormula}"
   match cp.root with
   | none => IO.println s!"{pad}(no logged proof — imported or trivial)"
   | some root => printClauseNode root (indent + 2)

@@ -53,10 +53,17 @@ proof search is this repository's code**, and can contain bugs.
    proof, anchored to the `.lisp` source by the sidecar source hashes and the
    hand statement pins. That clause is ACL2's TRANSLATED term: the log's
    `(:DEFTHM …)` event carries it as `:TFORMULA`, and a theorem whose root
-   clause is not exactly `[:TFORMULA]` is refused when the tree is built. The
+   clause is not exactly `[:TFORMULA]` is refused when the tree is built
+   (the check applies to a theorem with logged proof steps; an included
+   theorem has a statement and no proof, and an unnamed block, such as a
+   termination proof, has no `:DEFTHM` to compare with). The
    event's `:FORMULA` is ACL2's `untranslate` of the same term (`(+ …)`,
    `(AND …)`, `(LET …)`), kept for display only (`displayFormula`); nothing
-   takes a meaning from it. **This is not a trust surface on the product path**
+   takes a meaning from it. One untranslated field is still read: the
+   lemma instances of a `:use` hint (`:LMI-LST`, as the user typed them),
+   whose substitution is used only where applying it to the cited statement
+   gives exactly the translated instance ACL2 emitted (`:HYPS`); otherwise
+   the replay stops. **This is not a trust surface on the product path**
    (ruled 2026-08-19): the user writes the idiomatic Lean `Prop` they want,
    and the kernel covers it end to end — a divergent replayed statement either
    fails to close the transport (loud incompleteness) or closes it, in which

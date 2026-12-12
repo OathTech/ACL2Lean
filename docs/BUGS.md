@@ -1313,3 +1313,23 @@ refused (BUG-039). For proof logs this was BUG-019, fixed there (a
 witness is scoped); this is the `.lisp` path. Found by an independent
 review, 2026-12-12; not fixed. Faithful fix: model `local` and
 `encapsulate` scope in `World.step`.
+
+## BUG-049 — with proof output inhibited, the fork logs the theorem but not its proof; the next proof's first step carries its rewrites
+Status: open
+Pinned-by: none (an emission bug in the fork, not an evaluator divergence;
+no corpus book inhibits proof output)
+`(with-output :off prove (defthm inh1 (equal (car (cons x y)) x)))` followed
+by `(thm (equal (cdr (cons x y)) y))`, captured with the pinned image
+(`2eb34cfbbf`, 2026-12-12): the log has `(:DEFTHM INH1 …)` and its
+`(:RULES …)`, no `:STEP` and no `(:QED)` for it; then the `thm`'s `Goal`
+step, whose `:INPUTCLAUSE` is the `cdr` clause and whose `:REWRITES` begin
+with INH1's `(:REWRITE CAR-CONS)` step on `(CAR (CONS X Y))`; then the
+`thm`'s `(:QED)`. So the structured rewrite accumulator is not cleared when
+the step that would flush it is not printed, and INH1's block is closed by
+another proof. Before 2026-12-12 `buildDevelopment` took that block as
+INH1's proof, with the `cdr` clause as the replayed statement; it now
+refuses the log (the root clause is not INH1's `:TFORMULA`). Still open:
+the stale rewrite steps in the following step, and that a book inhibiting
+proof output cannot be captured. Fix direction: in the fork, emit
+structured events regardless of `inhibit-output-lst`, or refuse the capture.
+Found by an independent review, 2026-12-12.

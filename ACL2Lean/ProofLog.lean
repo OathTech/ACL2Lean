@@ -900,10 +900,11 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
                     statement is the theorem (recapture with the current fork)") pure
         let displayFormula ← (lookupKeyword "FORMULA" fields).elim
           (throw s!"DEFTHM {name}: missing :FORMULA") pure
-        let source := match lookupKeyword "SOURCE" fields with
-          | some (.atom (.keyword "INCLUDE-BOOK")) => TheoremSource.includeBook
-          | some (.atom (.keyword "LOCAL")) => TheoremSource.local
-          | _ => TheoremSource.unknown
+        let source ← match lookupKeyword "SOURCE" fields with
+          | some (.atom (.keyword "INCLUDE-BOOK")) => pure TheoremSource.includeBook
+          | some (.atom (.keyword "LOCAL")) => pure TheoremSource.local
+          | other => throw s!"DEFTHM {name}: :SOURCE must be :LOCAL or \
+                              :INCLUDE-BOOK, got {repr other}"
         -- :CLASSES (cluster item 5): raw rule-classes; none = absent
         -- (pre-cluster log), some .nil = declared :rule-classes nil
         let classes := lookupKeyword "CLASSES" fields
