@@ -123,8 +123,8 @@ conflating them is the standing documentation hazard here.
 match against a zero-import challenge file, a permitted-axioms check pinned to
 the classical trio, and replay of the exported proof terms from an empty
 environment by BOTH Lean's kernel and [nanoda](https://github.com/ammkrn/nanoda_lib),
-an independently developed Rust kernel. At Lean v4.35.0 it passes run unsandboxed
-(its own sandboxed run is not yet confirmed), and a toolchain defect can make
+an independently developed Rust kernel. At Lean v4.35.0 it passes (under its
+own sandbox, 2026-12-20), but a toolchain defect can make
 the Lean-kernel replay reject valid proofs (status in the README below);
 `lake check` is the whole-project kernel replay. `just validate-products`
 runs the comparator; the harness and its trust boundaries are in

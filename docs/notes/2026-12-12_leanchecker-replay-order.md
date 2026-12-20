@@ -97,8 +97,8 @@ message.
   the replay order of the solution export.
 - At `2d41c5e` it passes run with `--inadvisably-no-sandbox`, inside the
   development sandbox: nanoda and the Lean kernel both accept all 21
-  products. A run under the comparator's own sandbox is not yet confirmed
-  (see `validation/README.md`). A one-off simulation of the replay order over that export
+  products. (Added 2026-12-20: on the root-workspace layout it also passes under the
+  comparator's own sandbox; see `validation/README.md`.) A one-off simulation of the replay order over that export
   (14,549 constants) put `Char.ofNat` and `String.ofList` at positions 992
   and 998; of the 5,552 constants carrying a string literal, 4 precede them
   (`ACL2.Symbol.canon._autoParam`, `ACL2.canonSym`, `Rat.den_nz._autoParam`,

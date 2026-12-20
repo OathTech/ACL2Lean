@@ -14,12 +14,12 @@ Both run, from the repository root,
 starts its own `bwrap` sandbox, which cannot start inside another sandbox, so
 a result is claimed only from the first form run outside any other sandbox.
 
-## Status (Lean v4.35.0, 2026-12-12)
+## Status (Lean v4.35.0, 2026-12-20)
 
-- Passes with `--inadvisably-no-sandbox` (exit 0, `Your solution is okay!`:
+- Passes under the comparator's own sandbox: run by the owner outside the
+  development sandbox on 2026-12-20 at `8faf9b3` (`Your solution is okay!`:
   statement match, axiom check, nanoda and the Lean kernel accept all 21).
-- A run under the comparator's own sandbox is NOT YET CONFIRMED for this
-  layout. The previous layout (a separate Lake workspace in this directory
+  It also passes with `--inadvisably-no-sandbox`. The previous layout (a separate Lake workspace in this directory
   that reached the project's build through symlinks) could not pass it: the
   sandbox sees only the workspace it is run in, so the links dangled.
 - Known hazard: the pass depends on an accident of ordering. The toolchain's

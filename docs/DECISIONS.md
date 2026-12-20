@@ -12,6 +12,10 @@ notes and audits under `docs/`, and in the history of `CLAUDE.md` before the
 
 ## 2026-12
 
+- 2026-12-20 [USER] Ran `just validate-products` under the comparator's own
+  sandbox at `8faf9b3`: nanoda and the Lean kernel accept all 21 products.
+  This confirms the root-workspace layout; earlier entries recording the
+  check as passing rested on unsandboxed runs only.
 - 2026-12-12 [AGENT] The validation harness moves into the root Lake
   workspace (`mdd/validation-red`), applying the owner's 2026-12-10 ruling
   for `Soundness/` to the same problem: a separate workspace that reaches the
