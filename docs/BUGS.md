@@ -1384,3 +1384,33 @@ inhibits (`summary`, `event`, `error`, `warning`, `observation`,
 there; the parser refuses the log at the first prose line. Found by an
 independent review, 2026-12-12.
 
+## BUG-062 — ambiguous proof records could select the first field or binding
+Status: fixed
+Pinned-by: none (proof-log reader, covered by `Tests/LogRefusalTests.lean`)
+
+The reader looked up each field independently. An extra `:TFORMULA`,
+`:REWRITES` or `:LMI-TRANSLATED` after the intended value went unnoticed,
+as did a key without a value at the end of a record. A substitution could
+also bind the same name twice or bind a constant. ACL2 rejects those
+substitutions in `translate-substitution` and
+`translate-functional-substitution` in `acl2/history-management.lisp`.
+
+The reader now checks the entire property list before lookup. It checks
+the fields of theorem and hint records against the fork's emitters and
+checks the positional pairing of translated instances with hypotheses.
+The parser and replay share the binding checks. The negative tests edit
+real captures, including the functional instances in `sorts-equivalent`.
+This concerns which record replay reads. It gives no independent assurance
+that ACL2 emitted the right theorem.
+
+## BUG-063 — the reader discarded the forced-assumption count on a proof close
+Status: fixed
+Pinned-by: none (proof-log reader, covered by `Tests/LogRefusalTests.lean`)
+
+In `acl2/prove.lisp`, `process-assumptions` emits `(:QED :FORCED n)`
+before it extracts the obligations. The reader treated this as `(:QED)`.
+The prefix of `cov-force-round` ending with `(:QED :FORCED 1)` built a
+tree for `G2-APP2` even though the following round was absent. This
+demonstrates a tree construction error. No kernel proof follows from that
+observation. The reader now stops at a conditional close. Discharging
+forced assumptions remains open under G4 in `TODO.md`.

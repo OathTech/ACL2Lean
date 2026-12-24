@@ -1,31 +1,14 @@
 import ACL2Lean.ProofLogTypes
 import ACL2Lean.EvalOpt
+import ACL2Lean.ProofLog.Fields
+import ACL2Lean.ProofLog.UseHint
 
 namespace ACL2
 
-
 namespace ProofLog
 
-/-- Look up a keyword in a plist-style s-expression list.
-    Given `[:key1, val1, :key2, val2, ...]`, returns `val` for the matching key. -/
-private def lookupKeyword (kw : String) : List SExpr → Option SExpr
-  | .atom (.keyword k) :: v :: rest =>
-    if k == kw then some v else lookupKeyword kw rest
-  | _ :: rest => lookupKeyword kw rest
-  | [] => none
-
-/-- All (keyword, value) pairs of a plist whose key is NOT in `known` — used to
-    capture unmodeled fields verbatim rather than silently dropping them. -/
-private def plistExtras (known : List String) : List SExpr → List (String × SExpr)
-  | .atom (.keyword k) :: v :: rest =>
-    -- keyword names are stored upcased (readtable :upcase); the extra-field
-    -- KEYS are internal dispatch tags looked up with lowercase literals
-    -- (`.lookup "poolname"` etc.), so canonicalize to lowercase here.
-    let k := k.map Char.toLower
-    if known.contains k then plistExtras known rest
-    else (k, v) :: plistExtras known rest
-  | _ :: rest => plistExtras known rest
-  | [] => []
+private def lookupKeyword (kw : String) (fields : Fields) : Option SExpr :=
+  fields.lookup kw
 
 /-- Extract a string from a symbol or string atom. -/
 private def atomString? : SExpr → Option String
@@ -95,133 +78,127 @@ private def parsePathFrame (pair : SExpr) : Except String PathFrame := do
                     (quote unsupported): {repr fn}"
 
 /-- Parse a single (:REWRITE-STEP :RUNE r :LHS l :RHS r …) s-expression. -/
-private def parseRewriteStep? (s : SExpr) : Except String RewriteStep := do
-  match s.toList? with
-  | some items =>
-    match items with
-    | .atom (.keyword "REWRITE-STEP") :: rest =>
-      let rune ← match lookupKeyword "RUNE" rest with
-        | some r => match parseRune? r with
-          | some rune => pure rune
-          | none => throw s!"REWRITE-STEP: bad :RUNE: {repr r}"
-        | none => throw "REWRITE-STEP: missing :RUNE"
-      let lhs ← match lookupKeyword "LHS" rest with
-        | some s => pure s
-        | none => throw "REWRITE-STEP: missing :LHS"
-      let rhs ← match lookupKeyword "RHS" rest with
-        | some s => pure s
-        | none => throw "REWRITE-STEP: missing :RHS"
-      -- Optional provenance fields. ABSENT :ORIGIN is normal (older/plain
-      -- steps); a PRESENT-but-non-symbol :ORIGIN is a malformed emission and
-      -- hard-fails — origin is a primary replay dispatch key, and "" would
-      -- route the node down the wrong recipe (fail-closed audit N2).
-      let origin ← match lookupKeyword "ORIGIN" rest with
-        -- origin is a dispatch tag (e.g. "preprocess/if-iff"); lowercase it.
-        | some (.atom (.symbol s)) => pure (s.name.map Char.toLower)
-        | some other => throw s!"REWRITE-STEP: malformed :ORIGIN {repr other}"
-        | none => pure ""
-      -- :EQUIV is REQUIRED: the emitter states every step's equivalence
-      -- relation explicitly (all 65 push sites emit it; the two IFF-flavored
-      -- ones are labeled 'iff). The checker does NO inference — a missing or
-      -- malformed :EQUIV is an emission gap and hard-fails (audited 2026-06-10;
-      -- the old default-to-"equal" was fail-open).
-      let equiv ← match lookupKeyword "EQUIV" rest with
-        | some (.atom (.symbol s)) => pure (s.name.map Char.toLower)
-        | some (.cons a rest') =>
-          -- a MULTI-ELEMENT geneqv (S2b option B, 2026-07-25; singletons
-          -- emit their :equiv symbol since the 2026-07-26 re-audit): the
-          -- emitter cannot summarize a ≥2-relation generated equivalence in
-          -- one symbol and emits the verbatim equiv-name list. Parsed
-          -- CANONICALLY — "(iff same-len2)" — because a parser hard-fail has
-          -- BOOK granularity (it killed six unrelated ordered-perms rows).
-          -- Downstream, a compound string is indistinguishable from an
-          -- unknown relation name: every equiv reader compares for exact
-          -- "equal"/EQUAL (re-audit verified all five). NOTE (re-audit F1):
-          -- at COMPOSITE nodes (definition/lambda-body) the equiv gate is
-          -- exempted, so a compound-equiv composite is ATTEMPTED — its
-          -- obligation is proved-or-fails, never assumed (the exemption
-          -- rationale in NodeCore); non-composite steps gate by name.
-          -- Non-symbol elements still hard-fail.
-          match (SExpr.cons a rest').toList? with
-          | some l => do
-            let names ← l.mapM fun e => match e with
-              | .atom (.symbol s) => pure (s.name.map Char.toLower)
-              | other => throw s!"REWRITE-STEP: malformed :EQUIV list element {repr other}"
-            pure ("(" ++ String.intercalate " " names ++ ")")
-          | none => throw s!"REWRITE-STEP: malformed :EQUIV (improper list) {repr (SExpr.cons a rest')}"
-        | some other => throw s!"REWRITE-STEP: malformed :EQUIV {repr other}"
-        | none => throw "REWRITE-STEP: missing :EQUIV — the emitter must state \
-                         the step's equivalence; the checker does not infer it"
-      let runes ← match lookupKeyword "RUNES" rest with
-        | some r => match r.toList? with
-          | some items => items.mapM fun r => match parseRune? r with
-            | some rune => pure rune
-            | none => throw s!"REWRITE-STEP: bad rune in :RUNES: {repr r}"
-          | none => throw s!"REWRITE-STEP: :RUNES not a list: {repr r}"
-        | none => pure []
-      -- :PARENTS gates solidify/IH linking; a present-but-non-list value
-      -- must hard-fail like :RUNES/:SUBST/:PATH, not default to [] (which
-      -- would push a parent-tagged node into the IH-matching path —
-      -- fail-closed audit N3).
-      let parents ← match lookupKeyword "PARENTS" rest with
-        | some r => match r.toList? with
-          | some items => pure items
-          | none => throw s!"REWRITE-STEP: :PARENTS not a list: {repr r}"
-        | none => pure []
-      let subst ← match lookupKeyword "SUBST" rest with
-        | some r => match r.toList? with
-          | some items => items.mapM fun pair =>
-            match pair.toList? with
-            | some [k, v] => pure (k, v)
-            | _ => match pair with  -- dotted pair (k . v) or (k . (v ...))
-              | .cons k v => pure (k, v)
-              | _ => throw s!"REWRITE-STEP: bad :SUBST pair: {repr pair}"
-          | none => throw s!"REWRITE-STEP: :SUBST not a list: {repr r}"
-        | none => pure []
-      let equivTerm := lookupKeyword "EQUIV-TERM" rest
-      let typeSet := parseIntField (lookupKeyword "TYPESET" rest)
-      let trueTs := parseIntField (lookupKeyword "TRUETS" rest)
-      let falseTs := parseIntField (lookupKeyword "FALSETS" rest)
-      -- :LHS-TS/:RHS-TS (R2 fold-in): the EQUAL verdict's two operand
-      -- type-sets, read exactly like :TYPESET above.
-      let lhsTs := parseIntField (lookupKeyword "LHS-TS" rest)
-      let rhsTs := parseIntField (lookupKeyword "RHS-TS" rest)
-      -- :STRONGP (item 2): T/NIL; absent (pre-batch logs / non-recognizer
-      -- origins) reads none. Any other value is a malformed emission.
-      let strongp ← match lookupKeyword "STRONGP" rest with
-        | some (.atom (.symbol s)) =>
-          if s.name == "T" then pure (some true)
-          else throw s!"REWRITE-STEP: malformed :STRONGP {s.name}"
-        | some .nil => pure (some false)
-        | some other => throw s!"REWRITE-STEP: malformed :STRONGP {repr other}"
-        | none => pure none
-      let canon1 := lookupKeyword "CANON1" rest
-      let canon2 := lookupKeyword "CANON2" rest
-      let tauBasis := lookupKeyword "TAU-BASIS" rest
-      let taEntry := match lookupKeyword "TA-ENTRY" rest with
-        | some .nil => none
-        | e => e
-      let path ← match lookupKeyword "PATH" rest with
-        | some r => match r.toList? with
-          | some items => items.mapM parsePathFrame
-          | none => throw s!"REWRITE-STEP: :PATH not a list: {repr r}"
-        | none => pure []
-      -- :SWAPPED-P (fold-back audit V3): T/NIL; absent (pre-fix logs /
-      -- non-if origins) reads as NIL. Any other value is a malformed
-      -- emission — hard-fail.
-      let swapped ← match lookupKeyword "SWAPPED-P" rest with
-        | some (.atom (.symbol s)) =>
-          if s.name == "T" then pure true
-          else throw s!"REWRITE-STEP: malformed :SWAPPED-P {s.name}"
-        | some .nil => pure false
-        | some other => throw s!"REWRITE-STEP: malformed :SWAPPED-P {repr other}"
-        | none => pure false
-      let geneqv ← parseSymbolListField "GENEQV" (lookupKeyword "GENEQV" rest)
-      let crRune ← parseCrRuneField parseRune? (lookupKeyword "CR-RUNE" rest)
-      let argLeaves ← parseArgLeavesField (lookupKeyword "ARG-LEAVES" rest)
-      pure { rune, equiv, lhs, rhs, origin, swapped, runes, parents, subst, equivTerm, crRune, typeSet, trueTs, falseTs, strongp, argLeaves, lhsTs, rhsTs, canon1, canon2, taEntry, tauBasis, geneqv, path }
-    | _ => throw s!"REWRITE-STEP: expected :REWRITE-STEP keyword, got {repr s}"
-  | none => throw s!"REWRITE-STEP: expected list, got {repr s}"
+private def parseRewriteStep (rest : Fields) : Except String RewriteStep := do
+  let rune ← match lookupKeyword "RUNE" rest with
+    | some r => match parseRune? r with
+      | some rune => pure rune
+      | none => throw s!"REWRITE-STEP: bad :RUNE: {repr r}"
+    | none => throw "REWRITE-STEP: missing :RUNE"
+  let lhs ← match lookupKeyword "LHS" rest with
+    | some s => pure s
+    | none => throw "REWRITE-STEP: missing :LHS"
+  let rhs ← match lookupKeyword "RHS" rest with
+    | some s => pure s
+    | none => throw "REWRITE-STEP: missing :RHS"
+  -- Optional provenance fields. ABSENT :ORIGIN is normal (older/plain
+  -- steps); a PRESENT-but-non-symbol :ORIGIN is a malformed emission and
+  -- hard-fails — origin is a primary replay dispatch key, and "" would
+  -- route the node down the wrong recipe (fail-closed audit N2).
+  let origin ← match lookupKeyword "ORIGIN" rest with
+    -- origin is a dispatch tag (e.g. "preprocess/if-iff"); lowercase it.
+    | some (.atom (.symbol s)) => pure (s.name.map Char.toLower)
+    | some other => throw s!"REWRITE-STEP: malformed :ORIGIN {repr other}"
+    | none => pure ""
+  -- :EQUIV is REQUIRED: the emitter states every step's equivalence
+  -- relation explicitly (all 65 push sites emit it; the two IFF-flavored
+  -- ones are labeled 'iff). The checker does NO inference — a missing or
+  -- malformed :EQUIV is an emission gap and hard-fails (audited 2026-06-10;
+  -- the old default-to-"equal" was fail-open).
+  let equiv ← match lookupKeyword "EQUIV" rest with
+    | some (.atom (.symbol s)) => pure (s.name.map Char.toLower)
+    | some (.cons a rest') =>
+      -- a MULTI-ELEMENT geneqv (S2b option B, 2026-07-25; singletons
+      -- emit their :equiv symbol since the 2026-07-26 re-audit): the
+      -- emitter cannot summarize a ≥2-relation generated equivalence in
+      -- one symbol and emits the verbatim equiv-name list. Parsed
+      -- CANONICALLY — "(iff same-len2)" — because a parser hard-fail has
+      -- BOOK granularity (it killed six unrelated ordered-perms rows).
+      -- Downstream, a compound string is indistinguishable from an
+      -- unknown relation name: every equiv reader compares for exact
+      -- "equal"/EQUAL (re-audit verified all five). NOTE (re-audit F1):
+      -- at COMPOSITE nodes (definition/lambda-body) the equiv gate is
+      -- exempted, so a compound-equiv composite is ATTEMPTED — its
+      -- obligation is proved-or-fails, never assumed (the exemption
+      -- rationale in NodeCore); non-composite steps gate by name.
+      -- Non-symbol elements still hard-fail.
+      match (SExpr.cons a rest').toList? with
+      | some l => do
+        let names ← l.mapM fun e => match e with
+          | .atom (.symbol s) => pure (s.name.map Char.toLower)
+          | other => throw s!"REWRITE-STEP: malformed :EQUIV list element {repr other}"
+        pure ("(" ++ String.intercalate " " names ++ ")")
+      | none => throw s!"REWRITE-STEP: malformed :EQUIV (improper list) {repr (SExpr.cons a rest')}"
+    | some other => throw s!"REWRITE-STEP: malformed :EQUIV {repr other}"
+    | none => throw "REWRITE-STEP: missing :EQUIV — the emitter must state \
+                     the step's equivalence; the checker does not infer it"
+  let runes ← match lookupKeyword "RUNES" rest with
+    | some r => match r.toList? with
+      | some items => items.mapM fun r => match parseRune? r with
+        | some rune => pure rune
+        | none => throw s!"REWRITE-STEP: bad rune in :RUNES: {repr r}"
+      | none => throw s!"REWRITE-STEP: :RUNES not a list: {repr r}"
+    | none => pure []
+  -- :PARENTS gates solidify/IH linking; a present-but-non-list value
+  -- must hard-fail like :RUNES/:SUBST/:PATH, not default to [] (which
+  -- would push a parent-tagged node into the IH-matching path —
+  -- fail-closed audit N3).
+  let parents ← match lookupKeyword "PARENTS" rest with
+    | some r => match r.toList? with
+      | some items => pure items
+      | none => throw s!"REWRITE-STEP: :PARENTS not a list: {repr r}"
+    | none => pure []
+  let subst ← match lookupKeyword "SUBST" rest with
+    | some r => match r.toList? with
+      | some items => items.mapM fun pair =>
+        match pair.toList? with
+        | some [k, v] => pure (k, v)
+        | _ => match pair with  -- dotted pair (k . v) or (k . (v ...))
+          | .cons k v => pure (k, v)
+          | _ => throw s!"REWRITE-STEP: bad :SUBST pair: {repr pair}"
+      | none => throw s!"REWRITE-STEP: :SUBST not a list: {repr r}"
+    | none => pure []
+  let equivTerm := lookupKeyword "EQUIV-TERM" rest
+  let typeSet := parseIntField (lookupKeyword "TYPESET" rest)
+  let trueTs := parseIntField (lookupKeyword "TRUETS" rest)
+  let falseTs := parseIntField (lookupKeyword "FALSETS" rest)
+  -- :LHS-TS/:RHS-TS (R2 fold-in): the EQUAL verdict's two operand
+  -- type-sets, read exactly like :TYPESET above.
+  let lhsTs := parseIntField (lookupKeyword "LHS-TS" rest)
+  let rhsTs := parseIntField (lookupKeyword "RHS-TS" rest)
+  -- :STRONGP (item 2): T/NIL; absent (pre-batch logs / non-recognizer
+  -- origins) reads none. Any other value is a malformed emission.
+  let strongp ← match lookupKeyword "STRONGP" rest with
+    | some (.atom (.symbol s)) =>
+      if s.name == "T" then pure (some true)
+      else throw s!"REWRITE-STEP: malformed :STRONGP {s.name}"
+    | some .nil => pure (some false)
+    | some other => throw s!"REWRITE-STEP: malformed :STRONGP {repr other}"
+    | none => pure none
+  let canon1 := lookupKeyword "CANON1" rest
+  let canon2 := lookupKeyword "CANON2" rest
+  let tauBasis := lookupKeyword "TAU-BASIS" rest
+  let taEntry := match lookupKeyword "TA-ENTRY" rest with
+    | some .nil => none
+    | e => e
+  let path ← match lookupKeyword "PATH" rest with
+    | some r => match r.toList? with
+      | some items => items.mapM parsePathFrame
+      | none => throw s!"REWRITE-STEP: :PATH not a list: {repr r}"
+    | none => pure []
+  -- :SWAPPED-P (fold-back audit V3): T/NIL; absent (pre-fix logs /
+  -- non-if origins) reads as NIL. Any other value is a malformed
+  -- emission — hard-fail.
+  let swapped ← match lookupKeyword "SWAPPED-P" rest with
+    | some (.atom (.symbol s)) =>
+      if s.name == "T" then pure true
+      else throw s!"REWRITE-STEP: malformed :SWAPPED-P {s.name}"
+    | some .nil => pure false
+    | some other => throw s!"REWRITE-STEP: malformed :SWAPPED-P {repr other}"
+    | none => pure false
+  let geneqv ← parseSymbolListField "GENEQV" (lookupKeyword "GENEQV" rest)
+  let crRune ← parseCrRuneField parseRune? (lookupKeyword "CR-RUNE" rest)
+  let argLeaves ← parseArgLeavesField (lookupKeyword "ARG-LEAVES" rest)
+  pure { rune, equiv, lhs, rhs, origin, swapped, runes, parents, subst, equivTerm, crRune, typeSet, trueTs, falseTs, strongp, argLeaves, lhsTs, rhsTs, canon1, canon2, taEntry, tauBasis, geneqv, path }
 
 /-- Parse a clausify decision-trace `:PATH` — a list of `(:t . test)` /
     `(:f . test)` conses, outermost-first — into (assumed-true?, test)
@@ -237,29 +214,29 @@ private def parseClausifyPath (s : SExpr) : Except String (List (Bool × SExpr))
 /-- Parse a single trace event from the :REWRITES field. -/
 private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
   match s.toList? with
-  | some items =>
-    match items with
-    | .atom (.keyword "REWRITE-STEP") :: _ =>
-        pure (.rewriteStep (← parseRewriteStep? s))
-    | .atom (.keyword "IF-TEST-TRUE") :: rest =>
+  | some (.atom (.keyword tag) :: raw) =>
+    let rest ← parseFields tag raw
+    match tag with
+    | "REWRITE-STEP" => pure (.rewriteStep (← parseRewriteStep rest))
+    | "IF-TEST-TRUE" =>
         let test ← lookupKeyword "TEST" rest |>.elim (throw "IF-TEST-TRUE: missing :TEST") pure
         let unrewritten ← lookupKeyword "UNREWRITTEN-TEST" rest
           |>.elim (throw "IF-TEST-TRUE: missing :UNREWRITTEN-TEST") pure
         let justification := (lookupKeyword "JUSTIFICATION" rest).getD .nil
         pure (.ifTestTrue test unrewritten justification)
-    | .atom (.keyword "IF-TEST-FALSE") :: rest =>
+    | "IF-TEST-FALSE" =>
         let test ← lookupKeyword "TEST" rest |>.elim (throw "IF-TEST-FALSE: missing :TEST") pure
         let unrewritten ← lookupKeyword "UNREWRITTEN-TEST" rest
           |>.elim (throw "IF-TEST-FALSE: missing :UNREWRITTEN-TEST") pure
         let justification := (lookupKeyword "JUSTIFICATION" rest).getD .nil
         pure (.ifTestFalse test unrewritten justification)
-    | .atom (.keyword "IF-TEST-UNKNOWN") :: rest =>
+    | "IF-TEST-UNKNOWN" =>
         let test ← lookupKeyword "TEST" rest |>.elim (throw "IF-TEST-UNKNOWN: missing :TEST") pure
         let unrewritten ← lookupKeyword "UNREWRITTEN-TEST" rest
           |>.elim (throw "IF-TEST-UNKNOWN: missing :UNREWRITTEN-TEST") pure
         let justification := (lookupKeyword "JUSTIFICATION" rest).getD .nil
         pure (.ifTestUnknown test unrewritten justification)
-    | .atom (.keyword "BEGIN-LITERAL") :: rest =>
+    | "BEGIN-LITERAL" =>
         let index ← match lookupKeyword "INDEX" rest with
           | some (.atom (.number (.int n))) => pure n.toNat
           | some s => throw s!"BEGIN-LITERAL: bad :INDEX: {repr s}"
@@ -270,7 +247,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | some .nil => false
           | _ => true
         pure (.beginLiteral index literal notFlg)
-    | .atom (.keyword "END-LITERAL") :: rest =>
+    | "END-LITERAL" =>
         let index ← match lookupKeyword "INDEX" rest with
           | some (.atom (.number (.int n))) => pure n.toNat
           | some s => throw s!"END-LITERAL: bad :INDEX: {repr s}"
@@ -282,18 +259,18 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | some s => throw s!"END-LITERAL: bad :BRANCHES: {repr s}"
           | none => throw "END-LITERAL: missing :BRANCHES"
         pure (.endLiteral index result branches)
-    | .atom (.keyword "REWRITTEN-LITERAL") :: rest =>
+    | "REWRITTEN-LITERAL" =>
         let original ← lookupKeyword "ORIGINAL" rest
           |>.elim (throw "REWRITTEN-LITERAL: missing :ORIGINAL") pure
         let result ← lookupKeyword "RESULT" rest
           |>.elim (throw "REWRITTEN-LITERAL: missing :RESULT") pure
         pure (.rewrittenLiteral original result)
-    | .atom (.keyword "BEGIN-BRANCH") :: rest =>
+    | "BEGIN-BRANCH" =>
         let segment := (lookupKeyword "SEGMENT" rest).getD .nil
         pure (.beginBranch segment)
-    | .atom (.keyword "END-BRANCH") :: _ =>
+    | "END-BRANCH" =>
         pure .endBranch
-    | .atom (.keyword "CASE-SPLIT") :: rest =>
+    | "CASE-SPLIT" =>
         let litIdx ← match lookupKeyword "LITERAL-INDEX" rest with
           | some (.atom (.number (.int n))) => pure n.toNat
           | some s => throw s!"CASE-SPLIT: bad :LITERAL-INDEX: {repr s}"
@@ -303,7 +280,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | some s => throw s!"CASE-SPLIT: bad :NUM-BRANCHES: {repr s}"
           | none => throw "CASE-SPLIT: missing :NUM-BRANCHES"
         pure (.caseSplit litIdx numBranches)
-    | .atom (.keyword "BRANCH-SUBSTITUTION") :: rest =>
+    | "BRANCH-SUBSTITUTION" =>
         let equivalence ← lookupKeyword "EQUIVALENCE" rest
           |>.elim (throw "BRANCH-SUBSTITUTION: missing :EQUIVALENCE") pure
         let lhs ← lookupKeyword "LHS" rest
@@ -311,14 +288,14 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
         let rhs ← lookupKeyword "RHS" rest
           |>.elim (throw "BRANCH-SUBSTITUTION: missing :RHS") pure
         pure (.branchSubstitution equivalence lhs rhs)
-    | .atom (.keyword "CONTEXT-SUBST") :: rest =>
+    | "CONTEXT-SUBST" =>
         let var ← lookupKeyword "VARIABLE" rest
           |>.elim (throw "CONTEXT-SUBST: missing :VARIABLE") pure
         let value ← lookupKeyword "VALUE" rest
           |>.elim (throw "CONTEXT-SUBST: missing :VALUE") pure
         let justification := (lookupKeyword "JUSTIFICATION" rest).getD .nil
         pure (.contextSubst var value justification)
-    | .atom (.keyword "HYP-RELIEF") :: rest =>
+    | "HYP-RELIEF" =>
         let hyp ← lookupKeyword "HYP" rest
           |>.elim (throw "HYP-RELIEF: missing :HYP") pure
         let origin ← match lookupKeyword "ORIGIN" rest with
@@ -359,7 +336,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
             | none => throw s!"HYP-RELIEF: :TA-DERIVATIONS not a list: {repr r}"
             | some l => pure l
         pure (.hypRelief hyp origin taRunes parents taDerivs)
-    | .atom (.keyword "FC-DERIVATIONS") :: rest =>
+    | "FC-DERIVATIONS" =>
         -- cluster item 4: the clause's approved fc derivations, raw plists
         let derivs ← match lookupKeyword "DERIVATIONS" rest with
           | some d => match d.toList? with
@@ -367,7 +344,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
             | none => throw s!"FC-DERIVATIONS: :DERIVATIONS not a list: {repr d}"
           | none => throw "FC-DERIVATIONS: missing :DERIVATIONS"
         pure (.fcDerivations derivs)
-    | .atom (.keyword "CLAUSIFY-TEST") :: rest =>
+    | "CLAUSIFY-TEST" =>
         let test ← lookupKeyword "TEST" rest
           |>.elim (throw "CLAUSIFY-TEST: missing :TEST") pure
         -- VERDICT/HOW are internal dispatch tags (true/false, assumed/…),
@@ -382,7 +359,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | none => throw "CLAUSIFY-TEST: missing :HOW"
         let path ← parseClausifyPath ((lookupKeyword "PATH" rest).getD .nil)
         pure (.clausifyTest test verdict how path)
-    | .atom (.keyword "CLAUSIFY-LEAF") :: rest =>
+    | "CLAUSIFY-LEAF" =>
         let value ← lookupKeyword "VALUE" rest
           |>.elim (throw "CLAUSIFY-LEAF: missing :VALUE") pure
         let outcome ← match lookupKeyword "OUTCOME" rest with
@@ -405,22 +382,22 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | some _, o => throw s!"CLAUSIFY-LEAF: unexpected :SEGMENT on a \
                                   {o} leaf"
         pure (.clausifyLeaf value outcome path segment)
-    | .atom (.keyword "CLAUSIFY-CONJUNCTION") :: rest =>
+    | "CLAUSIFY-CONJUNCTION" =>
         let l ← lookupKeyword "LEFT" rest
           |>.elim (throw "CLAUSIFY-CONJUNCTION: missing :LEFT") pure
         let r ← lookupKeyword "RIGHT" rest
           |>.elim (throw "CLAUSIFY-CONJUNCTION: missing :RIGHT") pure
         pure (.clausifyConjunction l r)
-    | .atom (.keyword "CLAUSIFY-SATRIANI") :: rest =>
+    | "CLAUSIFY-SATRIANI" =>
         let which ← match lookupKeyword "WHICH" rest with
           -- WHICH is an internal dispatch tag, not a symbol-identity value.
           | some (.atom (.symbol s)) => pure (s.name.map Char.toLower)
           | some s => throw s!"CLAUSIFY-SATRIANI: bad :WHICH: {repr s}"
           | none => throw "CLAUSIFY-SATRIANI: missing :WHICH"
         pure (.clausifySetReshaped s!"satriani-{which}")
-    | .atom (.keyword "CLAUSIFY-SUBSUMPTION-LOOP") :: _ =>
+    | "CLAUSIFY-SUBSUMPTION-LOOP" =>
         pure (.clausifySetReshaped "subsumption-loop")
-    | .atom (.keyword "TYPE-SET-REASONING") :: rest =>
+    | "TYPE-SET-REASONING" =>
         let term ← lookupKeyword "TERM" rest
           |>.elim (throw "TYPE-SET-REASONING: missing :TERM") pure
         let result ← lookupKeyword "RESULT" rest
@@ -430,7 +407,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | _ => true
         let justification := (lookupKeyword "JUSTIFICATION" rest).getD .nil
         pure (.typeSetReasoning term result notFlg justification)
-    | .atom (.keyword "BEGIN-INNER-REWRITE") :: rest =>
+    | "BEGIN-INNER-REWRITE" =>
         -- KIND is an internal dispatch tag (hyp/rhs/…), not a symbol-identity
         -- value — lowercase at the boundary. :TERM (path-emission Phase 1) is
         -- the window's INSTANTIATED input term (a two-term LIST for the
@@ -467,7 +444,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | some other => throw s!"BEGIN-INNER-REWRITE: malformed :SWAPPED-P {repr other}"
           | none => pure false
         pure (.beginInnerRewrite kind swapped term path)
-    | .atom (.keyword "END-INNER-REWRITE") :: rest =>
+    | "END-INNER-REWRITE" =>
         -- KIND is an internal dispatch tag (hyp/rhs/…), not a symbol-identity
         -- value — lowercase at the boundary.
         let kind := match lookupKeyword "KIND" rest with
@@ -475,60 +452,28 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           | some (.atom (.keyword k)) => k.map Char.toLower
           | _ => "unknown"
         pure (.endInnerRewrite kind)
-    | .atom (.keyword "BEGIN-IF-REWRITE") :: rest =>
+    | "BEGIN-IF-REWRITE" =>
         let test ← lookupKeyword "TEST" rest
           |>.elim (throw "BEGIN-IF-REWRITE: missing :TEST") pure
         let unrewrittenTest := (lookupKeyword "UNREWRITTEN-TEST" rest).getD .nil
         pure (.beginIfRewrite test unrewrittenTest)
-    | .atom (.keyword "END-IF-REWRITE") :: rest =>
+    | "END-IF-REWRITE" =>
         let test ← lookupKeyword "TEST" rest
           |>.elim (throw "END-IF-REWRITE: missing :TEST") pure
         let result := (lookupKeyword "RESULT" rest).getD .nil
         pure (.endIfRewrite test result)
-    | .atom (.keyword "USE-HINT") :: rest =>
-        let hyps ← match lookupKeyword "HYPS" rest with
-          | some h => match h.toList? with
-            | some l => pure l
-            | none => throw s!"USE-HINT: :HYPS not a list: {repr h}"
-          | none => throw "USE-HINT: missing :HYPS"
-        let ccl ← match lookupKeyword "CONSTRAINT-CL" rest with
-          | some c => match c.toList? with
-            | some l => pure l
-            | none => throw s!"USE-HINT: :CONSTRAINT-CL not a list: {repr c}"
-          | none => throw "USE-HINT: missing :CONSTRAINT-CL"
-        let appC ← match lookupKeyword "APPLICATION-CLAUSES" rest with
-          | some a => match a.toList? with
-            | some cls => cls.mapM fun c => match c.toList? with
-              | some lits => pure lits
-              | none => throw s!"USE-HINT: application clause not a list: {repr c}"
-            | none => throw s!"USE-HINT: :APPLICATION-CLAUSES not a list: {repr a}"
-          | none => throw "USE-HINT: missing :APPLICATION-CLAUSES"
-        -- :LMI-TRANSLATED (2026-12-12): the lemma instances as ACL2
-        -- TRANSLATED them — the record. Required: a payload without it is
-        -- refused, and so is one carrying the old `:LMI-LST` (the instances
-        -- as the user typed them, which the fork no longer emits under that
-        -- name). `:LMI-TYPED-DISPLAY`, the typed form, is for people reading
-        -- the log and is not read here.
-        if (lookupKeyword "LMI-LST" rest).isSome then
-          throw "USE-HINT: :LMI-LST (lemma instances as typed) — a log from \
-            a fork that predates :LMI-TRANSLATED; recapture"
-        let lmis ← match lookupKeyword "LMI-TRANSLATED" rest with
-          | some l => match l.toList? with
-            | some ls => pure ls
-            | none => throw s!"USE-HINT: :LMI-TRANSLATED not a list: {repr l}"
-          | none => throw "USE-HINT: missing :LMI-TRANSLATED"
-        pure (.useHint hyps ccl appC lmis)
-    | .atom (.keyword "CLAUSIFY-INPUT") :: rest =>
+    | "USE-HINT" => parseUseHint rest
+    | "CLAUSIFY-INPUT" =>
         let term ← lookupKeyword "TERM" rest
           |>.elim (throw "CLAUSIFY-INPUT: missing :TERM") pure
         pure (.clausifyInput term)
-    | .atom (.keyword "CLAUSIFY-NEG") :: rest =>
+    | "CLAUSIFY-NEG" =>
         let cl ← lookupKeyword "CLAUSE" rest
           |>.elim (throw "CLAUSIFY-NEG: missing :CLAUSE") pure
         match cl.toList? with
         | some lits => pure (.clausifyNeg lits)
         | none => throw s!"CLAUSIFY-NEG: clause is not a proper list: {repr cl}"
-    | .atom (.keyword "CLAUSIFY-SPLIT") :: rest =>
+    | "CLAUSIFY-SPLIT" =>
         let lit ← lookupKeyword "LIT" rest
           |>.elim (throw "CLAUSIFY-SPLIT: missing :LIT") pure
         let cl ← lookupKeyword "CLAUSE" rest
@@ -536,7 +481,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
         match cl.toList? with
         | some lits => pure (.clausifySplit lit lits)
         | none => throw s!"CLAUSIFY-SPLIT: clause is not a proper list: {repr cl}"
-    | .atom (.keyword "CLAUSIFY-OUT") :: rest =>
+    | "CLAUSIFY-OUT" =>
         let cls ← lookupKeyword "CLAUSES" rest
           |>.elim (throw "CLAUSIFY-OUT: missing :CLAUSES") pure
         match cls.toList? with
@@ -547,7 +492,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
             | none => throw s!"CLAUSIFY-OUT: clause is not a proper list: {repr c}"
           pure (.clausifyOut parsed)
         | none => throw s!"CLAUSIFY-OUT: clauses is not a proper list: {repr cls}"
-    | .atom (.keyword "CLAUSIFY-EXPAND") :: rest =>
+    | "CLAUSIFY-EXPAND" =>
         let toTerm ← lookupKeyword "TO" rest
           |>.elim (throw "CLAUSIFY-EXPAND: missing :TO") pure
         let fromTerm ← lookupKeyword "FROM" rest
@@ -567,17 +512,17 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           (parseRune? r).elim
             (throw s!"CLAUSIFY-EXPAND: bad rune {repr r}") pure
         pure (.clausifyExpand fromTerm toTerm pos runes)
-    | .atom (.keyword "COMPLEMENT-CLOSE") :: rest =>
+    | "COMPLEMENT-CLOSE" =>
         -- fork-batch item 7: the add-literal complement close.
         let lit ← lookupKeyword "LIT" rest
           |>.elim (throw "COMPLEMENT-CLOSE: missing :LIT") pure
         pure (.complementClose lit)
-    | .atom (.keyword "DEDUP-DROP") :: rest =>
+    | "DEDUP-DROP" =>
         -- fork-batch item E: the add-literal duplicate drop.
         let lit ← lookupKeyword "LIT" rest
           |>.elim (throw "DEDUP-DROP: missing :LIT") pure
         pure (.dedupDrop lit)
-    | .atom (.keyword "TA-SUBST") :: rest =>
+    | "TA-SUBST" =>
         let new_ ← lookupKeyword "NEW" rest
           |>.elim (throw "TA-SUBST: missing :NEW") pure
         let from_ ← lookupKeyword "FROM" rest
@@ -592,6 +537,7 @@ private def parseTraceEvent (s : SExpr) : Except String TraceEvent := do
           |>.elim (throw "TA-SUBST: missing :SUBST-OLD") pure
         pure (.taSubst new_ from_ ts substNew substOld)
     | _ => throw s!"Unknown trace event: {repr s}"
+  | some _ => throw s!"Expected keyword trace event, got: {repr s}"
   | none => throw s!"Expected list trace event, got: {repr s}"
 
 /-- Parse a list of trace events from the :REWRITES field. -/
@@ -605,7 +551,7 @@ private def parseTraceEvents (s : SExpr) : Except String (List TraceEvent) := do
   | none => throw s!"REWRITES: expected list, got {repr s}"
 
 /-- Parse a (:STEP ...) s-expression. -/
-private def parseStep? (items : List SExpr) : Except String ProofStep := do
+private def parseStep? (items : Fields) : Except String ProofStep := do
   let clauseId ← match lookupKeyword "CLAUSEID" items with
     | some s => match atomString? s with
       | some str => pure str
@@ -639,8 +585,12 @@ private def parseStep? (items : List SExpr) : Except String ProofStep := do
       | some cs => pure cs
       | none => throw s!"STEP: :NEWCLAUSES is not a list: {repr s}"
     | none => pure []
-  let extraFields := plistExtras
-    ["clauseid", "processor", "result", "runes", "rewrites", "inputclause", "newclauses"] items
+  -- Keep every extra field. Its dispatch key is lowercase downstream
+  -- (`.lookup "poolname"` etc.), so refuse case aliases before folding.
+  let known := ["CLAUSEID", "PROCESSOR", "RESULT", "RUNES", "REWRITES", "INPUTCLAUSE", "NEWCLAUSES"]
+  let extraFields ← (items.filter fun (k, _) => !known.contains k).mapM fun (k, v) => do
+    unless k == k.toUpper do throw s!"STEP: noncanonical field :{k}"
+    pure (k.toLower, v)
   pure { clauseId, processor, result, runes, traceEvents, inputClause, newClauses, extraFields }
 
 /-- Parse a pool-lst `(1 1 1)` (naturals). -/
@@ -665,7 +615,8 @@ private def parseAlist (s : SExpr) : Except String (List (Symbol × SExpr)) := d
 /-- Parse one `(:TESTS (test…) :ALISTS (alist…))` induction case. -/
 private def parseCase (s : SExpr) : Except String InductionCase := do
   match s.toList? with
-  | some items =>
+  | some raw =>
+    let items ← parseFields "INDUCTION case" raw
     let tests ← match lookupKeyword "TESTS" items with
       | some t => t.toList?.elim (throw s!"INDUCTION case :TESTS not a list: {repr t}") pure
       | none => pure []
@@ -679,7 +630,7 @@ private def parseCase (s : SExpr) : Except String InductionCase := do
 
 /-- Parse a (:INDUCTION ...) s-expression. The measure-justification fields
     (:XTERM/:MEASURE/:REL/:MP/:SUBSET/:CASES) are optional — absent in legacy logs. -/
-private def parseInduction? (items : List SExpr) : Except String InductionStep := do
+private def parseInduction? (items : Fields) : Except String InductionStep := do
   let term ← match lookupKeyword "TERM" items with
     | some s => pure s
     | none => throw "INDUCTION: missing :TERM"
@@ -845,19 +796,23 @@ private def parseRuleSpecEntry (ctx : String) (withMatchFree : Bool)
 private def parseEvent (s : SExpr) : Except String ProofEvent := do
   match s with
   | .cons (.atom (.keyword "STEP")) rest =>
-    match rest.toList? with
-    | some items => return .step (← parseStep? items)
-    | none => throw s!"STEP: expected plist, got {repr rest}"
+    return .step (← parseStep? (← recordFields "STEP" rest))
   | .cons (.atom (.keyword "INDUCTION")) rest =>
-    match rest.toList? with
-    | some items => return .induction (← parseInduction? items)
-    | none => throw s!"INDUCTION: expected plist, got {repr rest}"
-  | .cons (.atom (.keyword "QED")) _ =>
+    return .induction (← parseInduction? (← recordFields "INDUCTION" rest))
+  | .cons (.atom (.keyword "QED")) rest =>
+    let fields ← recordFields "QED" rest
+    checkKeys "QED" fields ["FORCED"]
+    -- process-assumptions in prove.lisp emits this count before extracting
+    -- the obligations. Even a log ending here must not close the proof.
+    if let some n := fields.lookup "FORCED" then
+      throw s!"QED: :FORCED {repr n} requires discharge of forced assumptions \
+               (forcing-round replay is an unsupported frontier)"
     return .qed
   | .cons (.atom (.keyword "ENCAPSULATE-BEGIN")) rest =>
     -- cluster item 2 / R6: bracket OPEN; :SIGS may be NIL (trivial scope)
     match rest.toList? with
-    | some fields =>
+    | some raw =>
+      let fields ← parseFields "ENCAPSULATE-BEGIN" raw
       let sigs ← match lookupKeyword "SIGS" fields with
         | none => pure []
         | some (.atom (.symbol s)) =>
@@ -870,13 +825,15 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
             | _ => throw s!"ENCAPSULATE-BEGIN: non-symbol sig: {repr e}"
       return .encapsulateBegin sigs
     | none => throw s!"ENCAPSULATE-BEGIN: expected plist, got {repr rest}"
-  | .cons (.atom (.keyword "ENCAPSULATE-END")) _ =>
+  | .cons (.atom (.keyword "ENCAPSULATE-END")) rest =>
+    checkKeys "ENCAPSULATE-END" (← recordFields "ENCAPSULATE-END" rest) []
     return .encapsulateEnd
   | .cons (.atom (.keyword "CONSTRAINTS")) rest =>
     -- cluster item 2 / R6: the scope's constraint axioms, verbatim.
     -- :UNKNOWN-CONSTRAINTS hard-fails (fail-closed, ratified).
     match rest.toList? with
-    | some fields =>
+    | some raw =>
+      let fields ← parseFields "CONSTRAINTS" raw
       let fns ← match lookupKeyword "FNS" fields with
         | some l => match l.toList? with
           | none => throw s!"CONSTRAINTS: :FNS not a list: {repr l}"
@@ -895,9 +852,11 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     | none => throw s!"CONSTRAINTS: expected plist, got {repr rest}"
   | .cons (.atom (.keyword "DEFTHM")) rest =>
     match rest.toList? with
-    | some (nameExpr :: fields) =>
+    | some (nameExpr :: raw) =>
       match atomString? nameExpr with
       | some name =>
+        let fields ← parseFields s!"DEFTHM {name}" raw
+        checkKeys s!"DEFTHM {name}" fields ["FORMULA", "SOURCE", "CLASSES", "TFORMULA"]
         -- THE STATEMENT is ACL2's translated term, `:TFORMULA`; a log
         -- without one predates its emission and is refused (recapture).
         -- `:FORMULA` is ACL2's `untranslate` of the same term, read for
@@ -921,7 +880,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     | none => throw s!"DEFTHM: expected plist, got {repr rest}"
   | .cons (.atom (.keyword "DEFUN")) rest =>
     match rest.toList? with
-    | some (nameExpr :: fields) =>
+    | some (nameExpr :: raw) =>
       match nameExpr with
       | .atom (.symbol nameSym) =>
         -- The name's PACKAGE is discarded downstream (`WorldEvent.defun.name` is a
@@ -932,6 +891,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
           throw s!"DEFUN {nameSym.name}: non-default package \
                   {nameSym.package} unsupported (would be lost downstream)"
         let name := nameSym.name
+        let fields ← parseFields s!"DEFUN {name}" raw
         -- :FORMALS is REQUIRED and every formal must be a symbol — a malformed or
         -- absent list hard-fails (no silent drop, no default-to-nullary).
         let formalsSExpr ← (lookupKeyword "FORMALS" fields).elim
@@ -1108,7 +1068,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     | _ => throw s!"GROUND-ZERO-RECOGNIZER-TUPLES: expected a single \
                    payload list, got {repr rest}"
   | .cons (.atom (.keyword "INCLUDE-BOOK-EDGE")) rest =>
-    let items := rest.toList?.getD []
+    let items ← recordFields "INCLUDE-BOOK-EDGE" rest
     let some bookS := lookupKeyword "BOOK" items
       | throw "INCLUDE-BOOK-EDGE: missing :BOOK"
     let some book := atomString? bookS
@@ -1126,7 +1086,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
       | none => throw "INCLUDE-BOOK-EDGE: missing :PARENT"
     return .includeBookEdge book parent
   | .cons (.atom (.keyword "CAPTURE-END")) rest =>
-    let items := rest.toList?.getD []
+    let items ← recordFields "CAPTURE-END" rest
     let some booksS := lookupKeyword "BOOKS" items
       | throw "CAPTURE-END: missing :BOOKS"
     match lookupKeyword "STATUS" items with
@@ -1135,11 +1095,12 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
         {repr other} (incomplete capture)"
     | none => throw "CAPTURE-END: missing :STATUS"
   | .cons (.atom (.keyword "POOL-CONSIDER")) rest =>
-    let some nameS := lookupKeyword "NAME" (rest.toList?.getD [])
+    let items ← recordFields "POOL-CONSIDER" rest
+    let some nameS := lookupKeyword "NAME" items
       | throw "POOL-CONSIDER: missing :NAME"
     return .poolConsider (← parsePoolLst nameS)
   | .cons (.atom (.keyword "POOL-SUBSUMED")) rest =>
-    let items := rest.toList?.getD []
+    let items ← recordFields "POOL-SUBSUMED" rest
     let some nameS := lookupKeyword "NAME" items
       | throw "POOL-SUBSUMED: missing :NAME"
     let some byS := lookupKeyword "BY" items
@@ -1147,9 +1108,10 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     return .poolSubsumed (← parsePoolLst nameS) (← parsePoolLst byS)
   | .cons (.atom (.keyword "TYPE-PRESCRIPTION")) rest =>
     match rest.toList? with
-    | some (nameExpr :: fields) =>
+    | some (nameExpr :: raw) =>
       match atomString? nameExpr with
       | some name =>
+        let fields ← parseFields s!"TYPE-PRESCRIPTION {name}" raw
         let corollary ← (lookupKeyword "COROLLARY" fields).elim
           (throw s!"TYPE-PRESCRIPTION {name}: missing :COROLLARY") pure
         let basicTs := match lookupKeyword "BASICTS" fields with
@@ -1170,7 +1132,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     -- authoritative about the failure but INCOMPLETE about the book.
     -- Fail the PARSE with the ctx: a log containing a failed event must be
     -- fixed at the book/capture, never processed partially.
-    let ctx := (lookupKeyword "CTX" (rest.toList?.getD [])).getD .nil
+    let ctx := (lookupKeyword "CTX" (← recordFields "EVENT-FAILED" rest)).getD .nil
     throw s!"proof log records a FAILED ACL2 event (ctx: {repr ctx}) — the \
              book's event was rejected/failed and the log is incomplete; fix \
              the book (or the capture) and recapture"
@@ -1178,7 +1140,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     -- emit/verify-guards (S1.2, 2026-07-23): the guard-obligation waterfall's
     -- wrapper (previously its :STEP/(:QED) events were ORPHANS). Replay of
     -- guard obligations is a named frontier — fail the parse precisely.
-    let names := (lookupKeyword "NAMES" (rest.toList?.getD [])).getD .nil
+    let names := (lookupKeyword "NAMES" (← recordFields "VERIFY-GUARDS" rest)).getD .nil
     throw s!"proof log contains a VERIFY-GUARDS obligation proof for \
              {repr names} — guard-obligation replay is an unsupported frontier"
   | .cons (.atom (.keyword "FORCING-ROUND")) rest =>
@@ -1186,7 +1148,7 @@ private def parseEvent (s : SExpr) : Except String ProofEvent := do
     -- boundary (was untagged English prose that broke parsing —
     -- cov-force-round pin). Reconstruction of forcing rounds is a named
     -- frontier: parse hard-fails here, precisely, until round support lands.
-    let round := (lookupKeyword "ROUND" (rest.toList?.getD [])).getD .nil
+    let round := (lookupKeyword "ROUND" (← recordFields "FORCING-ROUND" rest)).getD .nil
     throw s!"proof log contains a FORCING ROUND (round {repr round}) — \
              forcing-round replay is an unsupported frontier"
   | _ => throw s!"Unknown proof log event: {repr s}"

@@ -329,9 +329,10 @@ elab "fork_emission_pins% " : term => do
        ("cov-use-translated", useTranslatedLog, 2, 2)] do
     let (res, _) ← ACL2.Replay.Runner.runBook nm content none
     unless res.replayed == expR && res.total == expT &&
-        res.integrityFails.isEmpty do
+        res.replayedCond == 0 && res.integrityFails.isEmpty do
       throwError "pattern pin {nm}: replayed {res.replayed}/{res.total} \
-        (expected {expR}/{expT}); integrity: {res.integrityFails.toList}\n\
+        ({res.replayedCond} conditional, expected {expR}/{expT} unconditional), \
+        integrity: {res.integrityFails.toList}\n\
         {"\n".intercalate res.lines.toList}"
   unless (outputInhibitedLog.splitOn "(:QED)").length == 6 do
     throwError "pattern pin cov-output-inhibited: expected 5 (:QED) records \

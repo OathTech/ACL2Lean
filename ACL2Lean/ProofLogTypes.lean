@@ -5,7 +5,7 @@ import ACL2Lean.Parser
 
 The structured-trace datatypes — `RewriteStep`, `TraceEvent`, `ProofStep`,
 `Justification`, the rule-spec records, `ProofEvent`, `ProofLog` — with no
-parsing code; `ProofLog.lean` holds the parsers over these. -/
+parsing code. The parsers live in `ProofLog.lean` and `ProofLog/`. -/
 
 namespace ACL2
 

@@ -212,7 +212,9 @@ charter or the archive carry the record.
       [master plan](docs/plans/2026-09-05_master-plan.md) scopes the checked GL
       pilot, real x86 state laws, popcount correctness, and second-program reuse.
 
-- [ ] **G4 — Forcing-round emission + composition.** Emit per-assumption
+- [ ] **G4 — Forcing-round emission + composition.** Handle
+      `(:QED :FORCED n)` (currently refused, BUG-063) together with the
+      resulting obligations. Emit per-assumption
       `(type-alist, term, assumnotes)` + the round-(k+1) clause list at
       extract-and-clausify-assumptions (single hook); replay rounds locally
       and discharge force-site hypotheses with the round proofs (the

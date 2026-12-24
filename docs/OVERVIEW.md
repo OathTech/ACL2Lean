@@ -39,7 +39,9 @@ proof search is this repository's code**, and can contain bugs.
    enforces the convention, so the whole delta against upstream ACL2 is
    greppable.
 3. **Proof-log parser** (`ACL2Lean/ProofLog.lean`) — log text → structured
-   trace events.
+   trace events. The reader rejects duplicate keys and incomplete field
+   pairs before lookup. It stops at `(:QED :FORCED n)` while discharge of
+   forced assumptions is unsupported.
 4. **Proof-tree reconstruction** (`ACL2Lean/ClauseTree.lean`,
    `ACL2Lean/ProofTree.lean`) — events → a single proof tree for the whole
    development: the clause tree ACL2's waterfall actually is, with per-literal
@@ -63,7 +65,9 @@ proof search is this repository's code**, and can contain bugs.
    the same way: `:LMI-TRANSLATED` holds them as ACL2 translated them (the
    substitution it applied, every term a translated term), and
    `:LMI-TYPED-DISPLAY`, what the user typed, is for display and is not
-   read. The replay applies the translated substitution to the cited
+   read. The reader requires one translated instance per hypothesis and
+   distinct substitution keys. Plain instances must bind legal variables.
+   The replay applies the translated substitution to the cited
    statement and requires the result to be exactly the instance ACL2 added
    (`:HYPS`); where it is not (ACL2's `sublis-var` evaluates ground
    subterms while substituting, which the log does not record), the replay

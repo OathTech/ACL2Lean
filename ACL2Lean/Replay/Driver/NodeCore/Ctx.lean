@@ -264,10 +264,7 @@ def lmiInstance? : SExpr → Option (String × List (Symbol × SExpr))
   | .atom (.symbol s) => some (s.name, [])
   | .cons (.atom (.keyword "INSTANCE"))
       (.cons (.atom (.symbol s)) pairsS) => do
-    let pairs ← pairsS.toList?
-    let σ ← pairs.mapM fun p => match p with
-      | .cons (.atom (.symbol v)) (.cons t .nil) => some (v, t)
-      | _ => none
+    let σ ← (ProofLog.instanceBindings pairsS).toOption
     some (s.name, σ)
   | _ => none
 
@@ -279,17 +276,10 @@ def lmiInstance? : SExpr → Option (String × List (Symbol × SExpr))
 def lmiFnInstance? : SExpr → Option (String × List (Symbol × List Symbol × SExpr))
   | .cons (.atom (.keyword "FUNCTIONAL-INSTANCE"))
       (.cons (.atom (.symbol s)) pairsS) => do
-    let pairs ← pairsS.toList?
-    let σ ← pairs.mapM fun p => match p with
-      | .cons (.atom (.symbol fn))
-          (.cons (.cons (.atom (.symbol lam))
-            (.cons formalsE (.cons body .nil))) .nil) => do
-        guard (lam.name == "LAMBDA")
-        let formals ← (← formalsE.toList?).mapM fun f => match f with
-          | .atom (.symbol v) => some v
-          | _ => none
-        some (fn, formals, body)
-      | _ => none
+    let pairs ← (ProofLog.instanceBindings pairsS (functional := true)).toOption
+    let σ ← pairs.mapM fun (fn, term) => do
+      let (formals, body) ← (ProofLog.instanceLambda term).toOption
+      some (fn, formals, body)
     some (s.name, σ)
   | _ => none
 

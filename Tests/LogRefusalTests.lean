@@ -30,22 +30,57 @@ private def parseFailsWith (log needle : String) : Bool :=
   | .error e => (e.splitOn needle).length > 1
   | .ok _ => false
 
-/-- `simpleLog` with its one occurrence of `old` replaced by `new`; `none`
-    if `old` does not occur exactly once (so a test cannot pass by tampering
-    nothing). -/
-private def tamper (old new : String) : Option String :=
-  match simpleLog.splitOn old with
+/-- Replace exactly one occurrence in a real capture. A test must fail if
+    its target is missing or ambiguous. -/
+private def replaceOnce (log old new : String) : Option String :=
+  match log.splitOn old with
   | [pre, post] => some (pre ++ new ++ post)
   | _ => none
 
+private def tamper := replaceOnce simpleLog
+
+private def refusesEdit (log old new needle : String) : Bool :=
+  (replaceOnce log old new).any fun edited => parseFailsWith edited needle
+
 private def tamperFailsWith (old new needle : String) : Bool :=
-  match tamper old new with
-  | some log => parseFailsWith log needle
-  | none => false
+  refusesEdit simpleLog old new needle
+
+/-- Both placements must give the same refusal. A first-match reader
+    could otherwise silently consume the original and ignore the edit. -/
+private def refusesBothOrders (log original extra needle : String) : Bool :=
+  refusesEdit log original (original ++ " " ++ extra) needle &&
+  refusesEdit log original (extra ++ " " ++ original) needle
 
 -- the untampered log parses, ground-zero snapshots of builtins included
 #guard (ProofLog.parse simpleLog).toOption.isSome
 #guard (simpleLog.splitOn "(:DEFUN NOT :FORMALS (P) :BODY (IF P 'NIL 'T) :SOURCE :GROUND-ZERO)").length = 2
+
+-- A duplicate can also be inside a defun or a rewrite in a STEP.
+#guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS" "(:DEFUN MY-LEN :FORMALS (Y) :FORMALS"
+  "DEFUN MY-LEN: duplicate :FORMALS"
+#guard tamperFailsWith "(:REWRITE-STEP :PATH ((2 . EQUAL) (1 . MY-LEN) (1 . MY-APP))"
+  "(:REWRITE-STEP :PATH NIL :PATH ((2 . EQUAL) (1 . MY-LEN) (1 . MY-APP))"
+  "REWRITE-STEP: duplicate :PATH"
+#guard tamperFailsWith "(:STEP :CLAUSEID \"Goal\" :PROCESSOR SETTLED-DOWN-CLAUSE"
+  "(:STEP :|rewrites| NIL :CLAUSEID \"Goal\" :PROCESSOR SETTLED-DOWN-CLAUSE"
+  "STEP: noncanonical field :rewrites"
+
+-- The fork closes an ordinary proof with (:QED). Stop at the actual
+-- conditional close of cov-force-round, before the later prose that the
+-- S-expression reader refuses on this fork. Losing the rest of the log
+-- must never turn the conditional close into an ordinary one.
+private def forceLog : String :=
+  include_str "../acl2_samples/pattern-tests/cov-force-round.proof-log"
+
+#guard match forceLog.splitOn "(:FORCING-ROUND " with
+  | [beforeRound, _] =>
+    beforeRound.trimAsciiEnd.endsWith "(:QED :FORCED 1)" &&
+    parseFailsWith beforeRound "QED: :FORCED 1"
+  | _ => false
+#guard tamperFailsWith "(:QED)" "(:QED :FORCED 1 :FORCED 0)" "QED: duplicate :FORCED"
+#guard tamperFailsWith "(:QED)" "(:QED :OTHER)" "QED: missing value for :OTHER"
+#guard refusesEdit (include_str "../acl2_samples/pattern-tests/cov-encapsulate.proof-log")
+  "(:ENCAPSULATE-END)" "(:ENCAPSULATE-END :SIGS NIL)" "ENCAPSULATE-END: unexpected :SIGS"
 
 -- an ADMITTED defun renamed to a builtin
 #guard tamperFailsWith "(:DEFUN MY-LEN :FORMALS" "(:DEFUN CAR :FORMALS"
@@ -148,6 +183,13 @@ private def buildFailsWith (log needle : String) : Bool :=
 #guard tamperFailsWith
   " :TFORMULA (EQUAL (MY-LEN (MY-APP X Y)) (BINARY-+ (MY-LEN X) (MY-LEN Y))))" ")"
   "DEFTHM MY-LEN-MY-APP: missing :TFORMULA"
+#guard refusesBothOrders simpleLog
+  ":TFORMULA (EQUAL (MY-LEN (MY-APP X Y)) (BINARY-+ (MY-LEN X) (MY-LEN Y)))"
+  ":TFORMULA NIL" "DEFTHM MY-LEN-MY-APP: duplicate :TFORMULA"
+#guard refusesBothOrders simpleLog ":SOURCE :LOCAL" ":SOURCE :INCLUDE-BOOK"
+  "DEFTHM MY-LEN-MY-APP: duplicate :SOURCE"
+#guard tamperFailsWith ":DEFTHM MY-LEN-MY-APP :FORMULA" ":DEFTHM MY-LEN-MY-APP :OTHER NIL :FORMULA"
+  "DEFTHM MY-LEN-MY-APP: unexpected :OTHER"
 -- a `:TFORMULA` that is not the proof's Goal clause: refused when the tree
 -- is built (here the untranslated form stands where the translated should)
 #guard (tamper
@@ -202,10 +244,7 @@ private def inhibitedTheoremThenAdmissionLog : String :=
 private def hintsLog : String :=
   include_str "../acl2_samples/recon-tests/05-hints.proof-log"
 
-private def tamperHints (old new : String) : Option String :=
-  match hintsLog.splitOn old with
-  | [pre, post] => some (pre ++ new ++ post)
-  | _ => none
+private def tamperHints := replaceOnce hintsLog
 
 #guard (ProofLog.parse hintsLog).toOption.isSome
 #guard (hintsLog.splitOn
@@ -221,5 +260,75 @@ private def tamperHints (old new : String) : Option String :=
   match ProofLog.parse log, ProofLog.parse hintsLog with
   | .ok a, .ok b => toString (repr a) == toString (repr b)
   | _, _ => false
+
+-- A real :INSTANCE where the substitution ACL2 applied differs from the
+-- typed one. Only the translated bindings are subject to these checks.
+private def useLog : String :=
+  include_str "../acl2_samples/pattern-tests/cov-use-translated.proof-log"
+
+private def translated :=
+  ":LMI-TRANSLATED ((:INSTANCE APP-ASSOC (A (CONS '1 (CONS '2 'NIL))) (B (BINARY-APPEND U V))))"
+
+#guard (ProofLog.parse useLog).toOption.isSome
+#guard refusesBothOrders useLog translated ":LMI-TRANSLATED NIL"
+  "USE-HINT: duplicate :LMI-TRANSLATED"
+#guard refusesEdit useLog translated (translated ++ " " ++ translated)
+  "USE-HINT: duplicate :LMI-TRANSLATED"
+#guard refusesBothOrders useLog ":CONSTRAINT-CL ('T)" ":CONSTRAINT-CL NIL"
+  "USE-HINT: duplicate :CONSTRAINT-CL"
+#guard refusesEdit useLog translated (":HYPS NIL " ++ translated)
+  "USE-HINT: duplicate :HYPS"
+#guard refusesEdit useLog translated (translated ++ " :LMI-LST NIL")
+  "USE-HINT: :LMI-LST (lemma instances as typed)"
+#guard refusesEdit useLog ":APPLICATION-CLAUSES NIL)" ":APPLICATION-CLAUSES NIL :LMI-LST)"
+  "USE-HINT: missing value for :LMI-LST"
+#guard refusesEdit useLog translated ("NIL " ++ translated)
+  "USE-HINT: expected a keyword"
+#guard refusesEdit useLog translated (translated ++ " :OTHER NIL")
+  "USE-HINT: unexpected :OTHER"
+#guard refusesEdit useLog translated ":LMI-TRANSLATED NIL"
+  "USE-HINT: 0 :LMI-TRANSLATED entries for 1 :HYPS"
+#guard refusesEdit useLog ":APPLICATION-CLAUSES NIL)" ")"
+  "USE-HINT: missing :APPLICATION-CLAUSES"
+#guard refusesEdit useLog ":APPLICATION-CLAUSES NIL)" ":APPLICATION-CLAUSES (X))"
+  "USE-HINT: application clause not a list"
+#guard refusesEdit useLog ":ORIGIN USE-HINT/PAYLOAD" ":ORIGIN OTHER"
+  "USE-HINT: expected :ORIGIN USE-HINT/PAYLOAD"
+#guard refusesEdit useLog ":ORIGIN USE-HINT/PAYLOAD :EQUIV EQUAL" ":ORIGIN USE-HINT/PAYLOAD :EQUIV IFF"
+  "USE-HINT: expected :EQUIV EQUAL"
+-- The STEP surrounding a hint must not be able to hide another trace.
+#guard refusesEdit useLog ":REWRITES ((:COMPLEMENT-CLOSE"
+  ":REWRITES NIL :REWRITES ((:COMPLEMENT-CLOSE" "STEP: duplicate :REWRITES"
+
+#guard refusesBothOrders useLog "(A (CONS '1 (CONS '2 'NIL)))" "(A '7)"
+  "USE-HINT: :INSTANCE binds A twice"
+#guard refusesEdit useLog "(B (BINARY-APPEND U V))" "(B (BINARY-APPEND U V)) (T '7)"
+  "USE-HINT: :INSTANCE cannot bind T"
+#guard refusesEdit useLog "(B (BINARY-APPEND U V))" "(B (BINARY-APPEND U V)) (*C* '7)"
+  "USE-HINT: :INSTANCE cannot bind *C*"
+#guard refusesEdit useLog "(B (BINARY-APPEND U V))" "(B (BINARY-APPEND U V)) (&REST '7)"
+  "USE-HINT: :INSTANCE cannot bind &REST"
+#guard refusesEdit useLog "(B (BINARY-APPEND U V))" "(B (BINARY-APPEND U V)) (NIL '7)"
+  "USE-HINT: malformed :INSTANCE binding"
+#guard refusesEdit useLog "(B (BINARY-APPEND U V))" "(B (BINARY-APPEND U V) '7)"
+  "USE-HINT: malformed :INSTANCE binding"
+
+-- The display is still inert even if it mentions an illegal binding.
+#guard (replaceOnce useLog "(A (LIST 1 2))" "(T '7)").any fun edited =>
+  match ProofLog.parse useLog, ProofLog.parse edited with
+  | .ok a, .ok b => toString (repr a) == toString (repr b)
+  | _, _ => false
+
+-- The same distinctness check applies to function names. A translated
+-- lambda also has a list of distinct, legal formals.
+private def sortsLog : String :=
+  include_str "../acl2_samples/sorting/sorts-equivalent.proof-log"
+private def fiHead := ":LMI-TRANSLATED ((:FUNCTIONAL-INSTANCE STRONG-SSORTFN1-IS-SSORTFN2 "
+private def fiFirst := fiHead ++ "(SSORTFN1 (LAMBDA (X) (MSORT X)))"
+
+#guard refusesEdit sortsLog fiFirst (fiFirst ++ " (SSORTFN1 (LAMBDA (Y) (ISORT Y)))")
+  "USE-HINT: :FUNCTIONAL-INSTANCE binds SSORTFN1 twice"
+#guard refusesEdit sortsLog fiFirst (fiHead ++ "(SSORTFN1 (LAMBDA (X X) (MSORT X)))")
+  "USE-HINT: invalid :FUNCTIONAL-INSTANCE lambda formals"
 
 end ACL2.Tests.LogRefusals
